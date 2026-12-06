@@ -1,0 +1,55 @@
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Yu Gothic",sans-serif;background:#20232d;color:#f3f4f7}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1320px;margin:auto;padding:24px}a{color:inherit}nav a{text-decoration:none;color:#b9c6d8}h1{font-size:clamp(1.5rem,3vw,2.4rem);margin:28px 0 8px}h1 small{font-size:.48em;font-weight:400;color:#aeb7c7}p{color:#b9c0ca;line-height:1.7}form{display:flex;flex-wrap:wrap;align-items:end;gap:12px;padding:18px 0 20px;border-bottom:1px solid #505461}label{display:grid;gap:6px;font-size:.8rem;color:#cbd2dc}select,button{min-width:145px;padding:9px 11px;border:1px solid #666d7b;border-radius:7px;background:#2b2f3a;color:#fff;font:inherit}button{min-width:auto;cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px;margin:20px 0 80px}.card{display:block;overflow:hidden;border:1px solid #5c6370;border-radius:9px;background:#272a35;text-decoration:none}.card:hover,.card:focus-visible{border-color:#d4dbe6;outline:none}.card img{display:block;width:100%;height:210px;object-fit:contain;background:#111}.meta{display:grid;gap:4px;padding:10px;font-size:.82rem}.meta strong{font-size:.92rem}.muted{color:#aab3c0}#count{min-height:1.5em}@media(max-width:600px){.wrap{padding:16px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.card img{height:160px}select{min-width:130px}}
+.gallery-link{display:inline-block;margin:0 0 12px;padding:11px 15px;border:1px solid #b6becb;border-radius:7px;text-decoration:none}.gallery-link:hover,.gallery-link:focus-visible{background:#3b4250}.gallery-link[aria-disabled="true"]{opacity:.45;pointer-events:none}
+
+/* Small-format version of the project page's bookmat presentation. */
+.card{min-width:0;padding:10px;border-color:#505662;border-radius:8px;background:#242731}
+.thumb-stage{height:250px;display:flex;align-items:center;justify-content:center}
+.mini-mat{position:relative;display:block;width:100%;aspect-ratio:305/254;background:linear-gradient(135deg,rgba(255,255,255,.85),transparent 22%),linear-gradient(315deg,rgba(208,203,193,.42),transparent 28%),#eeece5;border:1px solid rgba(255,255,255,.38);box-shadow:0 2px 2px #0008,0 8px 18px #0006}
+.mini-mat.is-portrait{width:68%;aspect-ratio:254/305}
+.mini-mat::before{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(102deg,rgba(63,57,48,.018) 0 1px,transparent 1px 5px),linear-gradient(90deg,#ffffff28,transparent 10%,transparent 90%,#443e350f);mix-blend-mode:multiply}
+.mini-mat__window{position:absolute;display:block;left:50%;top:50%;width:63.6066%;aspect-ratio:1;padding:2px;transform:translate(-50%,-50%);overflow:hidden;background:#f2efe8;box-shadow:0 -1px 1px #4a453d3b,0 1px 0 #fffc}
+.mini-mat__window::after{content:"";position:absolute;inset:2px;pointer-events:none;box-shadow:inset 0 4px 5px -5px #000a,inset 4px 0 5px -5px #0008,inset 0 -1px 2px #fffd}
+.mini-mat__window img{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
+.meta{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-height:25px;padding:7px 2px 0;white-space:nowrap;overflow:hidden}
+.meta strong{font-size:.66rem;font-weight:500;letter-spacing:.04em;color:#e2e5e9}
+.marks{overflow:hidden;text-overflow:ellipsis;font-size:.55rem;letter-spacing:.02em;color:#919aa6}
+@media(max-width:600px){.card{padding:6px}.thumb-stage{height:160px}.meta{display:grid;gap:2px}.marks{font-size:.52rem}}
+
+/* Compact, always-visible tag palette and frameless photo contact sheet. */
+.wrap{max-width:1500px;padding:18px 22px}
+h1{margin:18px 0 14px}
+form{display:block;padding:0 0 9px;border:0}
+.filter-groups{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px 14px;align-items:start}
+.filter-group{min-width:0;margin:0;padding:8px 10px 10px;border:1px solid #434955;border-radius:8px}
+.filter-group legend{padding:0 5px;color:#9da7b5;font-size:.65rem;letter-spacing:.09em}
+.filter-buttons{display:flex;flex-wrap:wrap;gap:5px}
+.filter-chip{min-width:0;padding:5px 8px;border:1px solid #505867;border-radius:4px;background:#272d38;color:#bfc7d2;font-size:.69rem;line-height:1.2;cursor:pointer}
+.filter-chip:hover,.filter-chip:focus-visible{border-color:#e0e5ed;color:#fff}
+.filter-chip[aria-pressed="true"]{border-color:#e6e9ed;background:#e6e9ed;color:#1d2530}
+.clear-filters{margin:10px 0 0;padding:4px 8px;border:0;background:none;color:#8f99a8;font-size:.65rem}
+.gallery-link{margin:3px 0 6px;padding:6px 0;border:0;color:#c7d0dc;font-size:.73rem}
+.gallery-link:hover,.gallery-link:focus-visible{background:none;text-decoration:underline}
+.grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:4px 8px;margin:4px 0 40px}
+.card{padding:4px;border:0;border-radius:0;background:transparent}
+.card:hover,.card:focus-visible{border:0;background:#ffffff0b}
+.thumb-stage{height:206px}
+.mini-mat{max-width:245px}
+.mini-mat.is-portrait{width:62%;max-width:155px}
+.meta{min-height:0;padding:3px 1px 0}
+.meta strong{font-size:.58rem;color:#9da7b5}
+@media(max-width:600px){.wrap{padding:12px}.filter-groups{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.filter-group{padding:6px}.filter-chip{font-size:.62rem;padding:4px 6px}.grid{gap:3px}.thumb-stage{height:150px}.mini-mat.is-portrait{width:70%}}
+
+/* Group by typographic rhythm, without enclosing boxes or captions. */
+.filter-groups{gap:17px 24px}
+.filter-group{padding:0;border:0;border-radius:0}
+.filter-group legend{padding:0 0 7px;color:#aab4c3;font-size:.67rem;font-weight:600;letter-spacing:.12em}
+.filter-buttons{gap:5px}
+.filter-chip{border-color:#434b59;background:#252b35}
+.card{padding:0}
+.card:hover,.card:focus-visible{background:transparent}
+.thumb-stage{height:204px}
+@media(max-width:600px){.filter-groups{gap:12px 16px}.filter-group{padding:0}.thumb-stage{height:148px}}
+
+/* Same gallery wall as the existing bookmat project pages. */
+:root{background:#171716}
+body{min-height:100vh;background:radial-gradient(circle at 50% 12%,rgba(255,255,255,.055),transparent 34rem),#171716}

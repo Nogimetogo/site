@@ -328,6 +328,9 @@ if (navObserver) {
 }
 document.querySelectorAll(".reveal").forEach((item) => revealObserver.observe(item));
 const categoryParam = new URLSearchParams(window.location.search).get("category");
+if (["Street", "Velo", "Urban"].includes(categoryParam)) {
+  window.location.replace(`./photo-explore.html?series=${encodeURIComponent(categoryParam)}`);
+}
 const requestedCategory = categoryParam === "Photograph" ? "Conceptual Photograph" : categoryParam === "Art/Press" ? "Art" : categoryParam;
 const initialCategory = categoryButtons.some((button) => button.dataset.category === requestedCategory)
   ? requestedCategory

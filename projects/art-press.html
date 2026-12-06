@@ -41,10 +41,38 @@
     </div>
 
     <script src="../data/projects.js?v=20261206-new-series"></script>
+    <script src="../data/photo-tags-site.js"></script>
     <script>
       const params = new URLSearchParams(window.location.search);
       const slug = params.get("slug");
-      const project = (window.nogimeProjects || []).find((item) => item.slug === slug);
+      const requestedPhoto = Number(params.get("photo"));
+      const tagReturn = params.get("return");
+      const tagFields = ["series", "group", "year", "place", "photographConcept", "subjects", "visualMethods", "colorMode"];
+      const tagValue = (photo, field) => {
+        if (field === "year") return photo.date ? [photo.date.slice(0, 4)] : [];
+        const value = photo[field];
+        return Array.isArray(value) ? value : value ? [value] : [];
+      };
+      const tagQuery = new URLSearchParams();
+      for (const field of tagFields) {
+        for (const value of params.getAll(field)) if (value) tagQuery.append(field, value);
+      }
+      let project = (window.nogimeProjects || []).find((item) => item.slug === slug);
+      if (slug === "tag-search") {
+        const catalogPhotos = window.nogimePhotoTagsSite || [];
+        const matches = catalogPhotos.filter((photo) =>
+          tagFields.every((field) => !tagQuery.has(field) || tagQuery.getAll(field).some((value) => tagValue(photo, field).includes(value)))
+        );
+        const labels = [...tagQuery].map(([field, value]) => value);
+        project = {
+          slug, title: labels.length ? labels.join(" / ") : "タグで選んだ写真",
+          category: "Photograph", kicker: "Photograph / Tag Search", year: "",
+          summary: [`検索結果 ${matches.length} 枚`],
+          images: matches.map((photo) => photo.siteImage),
+          imageCaptions: matches.map((photo) => `${photo.group} · ${String(photo.position).padStart(3, "0")}`),
+          presentation: "bookmat-fit-responsive", portraitMats: true, zoomable: true,
+        };
+      }
 
       function assetUrl(path) {
         if (!path) return "";
@@ -54,9 +82,15 @@
 
       if (project) {
         document.title = `${project.title} | Nogime togo`;
-      const returnUrl = "../index.html?category=" + encodeURIComponent(project.category) + "#gallery";
-      document.body.dataset.returnUrl = returnUrl;
-      document.querySelector('a[href*="category=Art%2FPress"]').href = returnUrl;
+      const returnUrl = slug === "tag-search"
+        ? "../photo-explore.html" + (tagQuery.size ? `?${tagQuery}` : "")
+        : ["Street", "Velo", "Urban"].includes(project.category)
+          ? "../photo-explore.html?series=" + encodeURIComponent(project.category) + "&group=" + encodeURIComponent(project.title)
+          : "../index.html?category=" + encodeURIComponent(project.category) + "#gallery";
+      const safeTagReturn = tagReturn && /^\/(?:[^?#]*\/)?photo-explore\.html(?:\?[^#]*)?$/.test(tagReturn)
+        ? tagReturn : null;
+      document.body.dataset.returnUrl = safeTagReturn || returnUrl;
+      document.querySelector('a[href*="category=Art%2FPress"]').href = safeTagReturn || returnUrl;
         document.querySelector("[data-project-kicker]").textContent = project.kicker || project.category;
         document.querySelector("[data-project-year]").textContent = project.year;
         document.querySelector("[data-project-title]").textContent = project.title;
@@ -95,7 +129,8 @@
 
         lightbox.addEventListener("click", (event) => {
           event.stopPropagation();
-          closeLightbox();
+          if (safeTagReturn) window.location.href = safeTagReturn;
+          else closeLightbox();
         });
 
         const summary = document.querySelector("[data-project-summary]");
@@ -112,7 +147,7 @@
           const img = document.createElement("img");
           img.src = assetUrl(image);
           img.alt = project.imageCaptions?.[index] || `${project.title} image ${index + 1}`;
-          img.loading = index < 2 ? "eager" : "lazy";
+          img.loading = index < 2 || index + 1 === requestedPhoto ? "eager" : "lazy";
           img.decoding = "async";
           img.addEventListener("error", () => {
             figure.remove();
@@ -169,6 +204,11 @@
             figure.append(caption);
           }
           images.append(figure);
+          if (index + 1 === requestedPhoto && project.zoomable) {
+            const showRequestedPhoto = () => openLightbox(img);
+            if (img.complete && img.naturalWidth) showRequestedPhoto();
+            else img.addEventListener("load", showRequestedPhoto, { once: true });
+          }
         });
       }
 
