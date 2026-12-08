@@ -6,8 +6,11 @@
   const results = document.querySelector('#results');
   const galleryLink = document.querySelector('#view-gallery');
   const groups = document.querySelector('#filter-groups');
-  const slider = document.querySelector('#chronology-slider');
-  const sliderValue = document.querySelector('#chronology-value');
+  const dateFrom = document.querySelector("#date-from");
+  const dateTo = document.querySelector("#date-to");
+  const dateRangeValue = document.querySelector("#date-range-value");
+  const captureDates = [...new Set(photos.map(photo => photo.captureDate).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date || "")))].sort();
+  const captureDateIndex = new Map(captureDates.map((date, index) => [date, index]));
   const displaySeries = series => ['Street', 'Urban'].includes(series) ? 'Street / Urban' : series;
   const labels = { series: 'シリーズ', group: '作品', year: '撮影年', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
   const fields = Object.keys(labels);
@@ -24,9 +27,6 @@
     for (const value of [...new Set(legacySeries.map(displaySeries))]) params.append('series', value);
   }
   const projectOrder = [...new Set(photos.map(photo => photo.group))];
-  const getTimeline = (selectedSeries) => projectOrder.filter(name =>
-    photos.some(photo => photo.group === name && (!selectedSeries.length || selectedSeries.includes(displaySeries(photo.series))))
-  );
   for (const field of fields) {
     const options = [...new Set(photos.flatMap(photo => values(photo, field)))].sort((a, b) => field === 'group' ? projectOrder.indexOf(b) - projectOrder.indexOf(a) : a.localeCompare(b, 'ja'));
     if (!options.length) continue;
@@ -79,14 +79,24 @@
       toggle.hidden = available.length <= 6;
       toggle.textContent = expanded ? '閉じる' : 'もっと見る';
     });
-    const timeline = getTimeline(selected.series);
-    slider.max = String(Math.max(0, timeline.length - 1));
-    const activeGroup = selected.group.length === 1 ? selected.group[0] : null;
-    slider.value = String(Math.max(0, activeGroup ? timeline.indexOf(activeGroup) : timeline.length - 1));
-    sliderValue.textContent = activeGroup || '全期間';
-    const timelineIndex = activeGroup ? timeline.indexOf(activeGroup) : timeline.length - 1;
+    const dateAvailable = captureDates.length > 0;
+    dateFrom.disabled = dateTo.disabled = !dateAvailable;
+    dateFrom.min = dateTo.min = "0";
+    dateFrom.max = dateTo.max = String(Math.max(0, captureDates.length - 1));
+    if (dateAvailable) {
+      const fromIndex = Math.min(Number(dateFrom.value), Number(dateTo.value));
+      const toIndex = Math.max(Number(dateFrom.value), Number(dateTo.value));
+      dateFrom.value = String(fromIndex); dateTo.value = String(toIndex);
+      document.querySelector("#date-min").textContent = captureDates[0];
+      document.querySelector("#date-max").textContent = captureDates.at(-1);
+      dateRangeValue.textContent = `${captureDates[fromIndex]} — ${captureDates[toIndex]}`;
+    } else {
+      dateRangeValue.textContent = "撮影日データなし";
+      document.querySelector("#date-min").textContent = document.querySelector("#date-max").textContent = "";
+    }
     const filtered = photos.filter(photo => fields.every(field => !selected[field].length || selected[field].some(value => values(photo, field).includes(value))))
-      .filter(photo => timelineIndex < 0 || timeline.indexOf(photo.group) <= timelineIndex);
+      .filter(photo => !dateAvailable || (captureDateIndex.has(photo.captureDate) && captureDateIndex.get(photo.captureDate) >= Number(dateFrom.value) && captureDateIndex.get(photo.captureDate) <= Number(dateTo.value)))
+      .sort((a, b) => (a.captureDate || '').localeCompare(b.captureDate || '') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
     results.replaceChildren();
     for (const photo of filtered) {
       const card = document.createElement('a');
@@ -134,7 +144,6 @@
     for (const [key, value] of query) galleryUrl.searchParams.append(key, value);
     galleryLink.href = galleryUrl.href;
     galleryLink.setAttribute('aria-disabled', String(filtered.length === 0));
-    if (activeGroup) query.set('group', activeGroup);
     history.replaceState(null, '', location.pathname + (query.size ? `?${query}` : ''));
   };
   groups.addEventListener('click', (event) => {
@@ -152,13 +161,14 @@
     }
     render();
   });
-  slider.addEventListener('input', () => {
-    const selectedSeries = [...groups.querySelectorAll('.filter-chip[data-field="series"][aria-pressed="true"]')].map(item => item.dataset.value);
-    const timeline = getTimeline(selectedSeries);
-    const chosen = timeline[Number(slider.value)];
-    groups.querySelectorAll('.filter-chip[data-field="group"]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.value === chosen)));
+  const clampDateRange = (changed) => {
+    if (Number(dateFrom.value) > Number(dateTo.value)) {
+      if (changed === dateFrom) dateTo.value = dateFrom.value; else dateFrom.value = dateTo.value;
+    }
     render();
-  });
+  };
+  dateFrom.addEventListener("input", () => clampDateRange(dateFrom));
+  dateTo.addEventListener("input", () => clampDateRange(dateTo));
   form.addEventListener('reset', (event) => {
     event.preventDefault();
     groups.querySelectorAll('.filter-chip').forEach(button => button.setAttribute('aria-pressed', 'false'));

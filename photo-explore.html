@@ -10,10 +10,11 @@
   <main class="wrap">
     <nav><a href="./index.html">← トップに戻る</a></nav>
     <h1>Art photograph</h1>
-    <section class="chronology" aria-label="作品掲載順で絞り込む">
-      <div class="chronology-heading"><span>作品掲載順</span><output id="chronology-value"></output></div>
-      <input id="chronology-slider" type="range" min="0" max="0" value="0" aria-label="最初の作品から最後の作品まで">
-      <div class="chronology-ends"><span>最初</span><span>最後</span></div>
+    <section class="chronology" aria-label="撮影日の範囲で絞り込む">
+      <div class="chronology-heading"><span>撮影日の範囲</span><output id="date-range-value"></output></div>
+      <label class="date-bound">開始日<input id="date-from" type="range" min="0" max="0" value="0" aria-label="撮影日の開始日"></label>
+      <label class="date-bound">終了日<input id="date-to" type="range" min="0" max="0" value="0" aria-label="撮影日の終了日"></label>
+      <div class="chronology-ends"><span id="date-min"></span><span id="date-max"></span></div>
     </section>
     <form id="filters" aria-label="写真を絞り込む">
       <div id="filter-groups" class="filter-groups"></div>
@@ -22,7 +23,7 @@
     <a id="view-gallery" class="gallery-link" href="projects/art-press.html?slug=tag-search">選んだ写真を作品ページで見る →</a>
     <div id="results" class="grid"></div>
   </main>
-  <script src="data/photo-tags-site.js?v=art-photograph-search-1"></script>
-  <script src="photo-explore.js?v=art-photograph-search-3"></script>
+  <script src="data/photo-tags-site.js?v=capture-date-2"></script>
+  <script src="photo-explore.js?v=capture-date-2"></script>
 </body>
 </html>
