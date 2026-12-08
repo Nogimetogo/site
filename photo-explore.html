@@ -4,12 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Art photograph | Nogime togo</title>
-  <link rel="stylesheet" href="photo-explore.css?v=art-photograph-search-1">
+  <link rel="stylesheet" href="photo-explore.css?v=art-photograph-mobile-1">
 </head>
 <body data-catalog="site">
   <main class="wrap">
     <nav><a href="./index.html">← トップに戻る</a></nav>
     <h1>Art photograph</h1>
+    <section class="chronology" aria-label="作品掲載順で絞り込む">
+      <div class="chronology-heading"><span>作品掲載順</span><output id="chronology-value"></output></div>
+      <input id="chronology-slider" type="range" min="0" max="0" value="0" aria-label="最初の作品から最後の作品まで">
+      <div class="chronology-ends"><span>最初</span><span>最後</span></div>
+    </section>
     <form id="filters" aria-label="写真を絞り込む">
       <div id="filter-groups" class="filter-groups"></div>
       <button class="clear-filters" type="reset">すべて解除</button>
@@ -18,6 +23,6 @@
     <div id="results" class="grid"></div>
   </main>
   <script src="data/photo-tags-site.js?v=art-photograph-search-1"></script>
-  <script src="photo-explore.js?v=art-photograph-search-1"></script>
+  <script src="photo-explore.js?v=art-photograph-search-3"></script>
 </body>
 </html>

@@ -50,6 +50,7 @@
       const tagFields = ["series", "group", "year", "place", "photographConcept", "subjects", "visualMethods", "colorMode"];
       const tagValue = (photo, field) => {
         if (field === "year") return photo.date ? [photo.date.slice(0, 4)] : [];
+        if (field === "series") return [["Street", "Urban"].includes(photo.series) ? "Street / Urban" : photo.series];
         const value = photo[field];
         return Array.isArray(value) ? value : value ? [value] : [];
       };
@@ -85,7 +86,7 @@
       const returnUrl = slug === "tag-search"
         ? "../photo-explore.html" + (tagQuery.size ? `?${tagQuery}` : "")
         : ["Street", "Velo", "Urban"].includes(project.category)
-          ? "../photo-explore.html?series=" + encodeURIComponent(project.category) + "&group=" + encodeURIComponent(project.title)
+          ? "../photo-explore.html?series=" + encodeURIComponent(["Street", "Urban"].includes(project.category) ? "Street / Urban" : project.category) + "&group=" + encodeURIComponent(project.title)
           : "../index.html?category=" + encodeURIComponent(project.category) + "#gallery";
       const safeTagReturn = tagReturn && /^\/(?:[^?#]*\/)?photo-explore\.html(?:\?[^#]*)?$/.test(tagReturn)
         ? tagReturn : null;
