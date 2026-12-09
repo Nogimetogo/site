@@ -26,6 +26,8 @@
     params.delete('series');
     for (const value of [...new Set(legacySeries.map(displaySeries))]) params.append('series', value);
   }
+  dateFrom.value = params.get('captureFrom') ?? '0';
+  dateTo.value = params.get('captureTo') ?? String(Math.max(0, captureDates.length - 1));
   const projectOrder = [...new Set(photos.map(photo => photo.group))];
   for (const field of fields) {
     const options = [...new Set(photos.flatMap(photo => values(photo, field)))].sort((a, b) => field === 'group' ? projectOrder.indexOf(b) - projectOrder.indexOf(a) : a.localeCompare(b, 'ja'));
@@ -84,19 +86,19 @@
     dateFrom.min = dateTo.min = "0";
     dateFrom.max = dateTo.max = String(Math.max(0, captureDates.length - 1));
     if (dateAvailable) {
-      const fromIndex = Math.min(Number(dateFrom.value), Number(dateTo.value));
-      const toIndex = Math.max(Number(dateFrom.value), Number(dateTo.value));
+      const fromIndex = Math.max(0, Math.min(Number(dateFrom.value), captureDates.length - 1));
+      const toIndex = Math.max(fromIndex, Math.min(Number(dateTo.value), captureDates.length - 1));
       dateFrom.value = String(fromIndex); dateTo.value = String(toIndex);
       document.querySelector("#date-min").textContent = captureDates[0];
       document.querySelector("#date-max").textContent = captureDates.at(-1);
-      dateRangeValue.textContent = `${captureDates[fromIndex]} — ${captureDates[toIndex]}`;
+      dateRangeValue.textContent = `${captureDates[fromIndex]} — ${captureDates[toIndex]}（日付あり ${photos.filter(photo => captureDateIndex.has(photo.captureDate)).length}点）`;
     } else {
       dateRangeValue.textContent = "撮影日データなし";
       document.querySelector("#date-min").textContent = document.querySelector("#date-max").textContent = "";
     }
     const filtered = photos.filter(photo => fields.every(field => !selected[field].length || selected[field].some(value => values(photo, field).includes(value))))
-      .filter(photo => !dateAvailable || (captureDateIndex.has(photo.captureDate) && captureDateIndex.get(photo.captureDate) >= Number(dateFrom.value) && captureDateIndex.get(photo.captureDate) <= Number(dateTo.value)))
-      .sort((a, b) => (a.captureDate || '').localeCompare(b.captureDate || '') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
+      .filter(photo => !dateAvailable || (Number(dateFrom.value) === 0 && Number(dateTo.value) === captureDates.length - 1) || (captureDateIndex.has(photo.captureDate) && captureDateIndex.get(photo.captureDate) >= Number(dateFrom.value) && captureDateIndex.get(photo.captureDate) <= Number(dateTo.value)))
+      .sort((a, b) => (a.captureDate || '9999-12-31').localeCompare(b.captureDate || '9999-12-31') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
     results.replaceChildren();
     for (const photo of filtered) {
       const card = document.createElement('a');
@@ -138,6 +140,10 @@
     }
     const query = new URLSearchParams();
     for (const field of fields) for (const value of selected[field]) query.append(field, value);
+    if (dateAvailable) {
+      query.set('captureFrom', dateFrom.value);
+      query.set('captureTo', dateTo.value);
+    }
     const galleryUrl = new URL('projects/art-press.html', location.href);
     galleryUrl.searchParams.set('slug', 'tag-search');
     if (catalogName !== 'pilot') galleryUrl.searchParams.set('catalog', catalogName);

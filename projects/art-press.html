@@ -61,9 +61,13 @@
       let project = (window.nogimeProjects || []).find((item) => item.slug === slug);
       if (slug === "tag-search") {
         const catalogPhotos = window.nogimePhotoTagsSite || [];
+        const captureDates = [...new Set(catalogPhotos.map((photo) => photo.captureDate).filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date || "")))].sort();
+        const captureFrom = params.has("captureFrom") ? Number(params.get("captureFrom")) : 0;
+        const captureTo = params.has("captureTo") ? Number(params.get("captureTo")) : captureDates.length - 1;
         const matches = catalogPhotos.filter((photo) =>
           tagFields.every((field) => !tagQuery.has(field) || tagQuery.getAll(field).some((value) => tagValue(photo, field).includes(value)))
-        );
+        ).filter((photo) => captureDates.length === 0 || (captureFrom === 0 && captureTo >= captureDates.length - 1) || (captureDates.includes(photo.captureDate) && captureDates.indexOf(photo.captureDate) >= captureFrom && captureDates.indexOf(photo.captureDate) <= captureTo))
+          .sort((a, b) => (a.captureDate || "9999-12-31").localeCompare(b.captureDate || "9999-12-31") || a.group.localeCompare(b.group, "ja") || a.position - b.position);
         const labels = [...tagQuery].map(([field, value]) => value);
         project = {
           slug, title: labels.length ? labels.join(" / ") : "タグで選んだ写真",
