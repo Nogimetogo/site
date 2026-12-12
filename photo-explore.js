@@ -1,6 +1,10 @@
 (() => {
   'use strict';
-  const catalogName = document.body.dataset.catalog || 'pilot';
+  const root = document.querySelector('[data-catalog]');
+  const catalogName = root?.dataset.catalog || 'pilot';
+  // トップページ（WORKS の Street / Urban）に組み込んだときは、戻り先を photo-explore.html（トップへ転送）にする
+  const embedded = Boolean(root && root !== document.body);
+  const returnPath = embedded ? location.pathname.replace(/[^/]*$/, '') + 'photo-explore.html' : location.pathname;
   const photos = ({ full: window.nogimePhotoTagsFull, site: window.nogimePhotoTagsSite, pilot: window.nogimePhotoTags })[catalogName] || [];
   const form = document.querySelector('#filters');
   const results = document.querySelector('#results');
@@ -145,10 +149,18 @@
     const filtered = photos.filter(photo => fields.every(field => !filterValues[field].length || filterValues[field].some(value => values(photo, field).includes(value))))
       .filter(photo => !dateAvailable || (Number(dateFrom.value) === 0 && Number(dateTo.value) === captureDates.length - 1) || (captureDateIndex.has(photo.captureDate) && captureDateIndex.get(photo.captureDate) >= Number(dateFrom.value) && captureDateIndex.get(photo.captureDate) <= Number(dateTo.value)))
       .sort((a, b) => (a.captureDate || '9999-12-31').localeCompare(b.captureDate || '9999-12-31') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
+    const address = new URLSearchParams();
+    for (const value of selectedGroups) address.append('subjectGroups', value);
+    for (const field of fields) for (const value of selected[field]) address.append(field, value);
+    if (dateAvailable) {
+      address.set('captureFrom', dateFrom.value);
+      address.set('captureTo', dateTo.value);
+    }
+    const returnUrl = returnPath + (address.size ? `?${address}` : '');
     results.replaceChildren();
     if (previousCount !== filtered.length) {
       countNumber.textContent = String(filtered.length);
-      countNumber.setAttribute('aria-label', `${filtered.length}点`);
+      countNumber.setAttribute('aria-label', `${filtered.length} Photographs`);
       if (previousCount !== null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
         countNumber.animate([{ transform: 'translateY(5px)', opacity: .35 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 180, easing: 'ease-out' });
       }
@@ -159,7 +171,7 @@
       card.className = 'card';
       const destination = new URL(photo.projectUrl, location.href);
       destination.searchParams.set('photo', String(photo.position));
-      destination.searchParams.set('return', location.pathname + location.search);
+      destination.searchParams.set('return', returnUrl);
       card.href = destination.href;
       card.setAttribute('aria-label', `${photo.group} ${photo.position}枚目の作品ページ`);
       const img = document.createElement('img');
@@ -198,22 +210,16 @@
       query.set('captureFrom', dateFrom.value);
       query.set('captureTo', dateTo.value);
     }
-    const address = new URLSearchParams();
-    for (const value of selectedGroups) address.append('subjectGroups', value);
-    for (const field of fields) for (const value of selected[field]) address.append(field, value);
-    if (dateAvailable) {
-      address.set('captureFrom', dateFrom.value);
-      address.set('captureTo', dateTo.value);
-    }
     const galleryUrl = new URL('projects/art-press.html', location.href);
     galleryUrl.searchParams.set('slug', 'tag-search');
     if (catalogName !== 'pilot') galleryUrl.searchParams.set('catalog', catalogName);
     for (const [key, value] of query) galleryUrl.searchParams.append(key, value);
-    galleryUrl.searchParams.set('return', location.pathname + (address.size ? `?${address}` : ''));
+    galleryUrl.searchParams.set('return', returnUrl);
     galleryLink.href = galleryUrl.href;
     galleryLink.setAttribute('aria-disabled', String(filtered.length === 0));
     if (!dateAvailable) { address.delete('captureFrom'); address.delete('captureTo'); }
-    history.replaceState(null, '', location.pathname + (address.size ? `?${address}` : ''));
+    if (embedded) history.replaceState(history.state, '', location.pathname + (address.size ? `?${address}` : '') + '#photo-search');
+    else history.replaceState(null, '', location.pathname + (address.size ? `?${address}` : ''));
   };
   groups.addEventListener('click', (event) => {
     const toggle = event.target.closest('.filter-toggle');
@@ -256,4 +262,5 @@
   });
   render();
   updateSliderStack();
+  window.nogimePhotoSearch = { render };
 })();

@@ -6,6 +6,7 @@
     <title>Nogime togo | Portfolio</title>
     <meta name="description" content="Nogime togoの写真、建築、アート作品をまとめたポートフォリオサイト。">
     <link rel="stylesheet" href="./styles.css?v=20261212-logo-restore-1">
+    <link rel="stylesheet" href="./photo-search.css?v=works-embed-2">
   </head>
   <body>
     <header class="site-header">
@@ -101,7 +102,7 @@
           <div class="category-tabs" aria-label="Content category">
             <button class="is-active" type="button" data-category="Conceptual Photograph">Conceptual Photograph</button>
             <button type="button" data-category="Architecture">Architecture</button>
-            <a href="./photo-explore.html?series=Street%20%2F%20Urban">Street / Urban</a>
+            <a href="#photo-search" role="button" aria-expanded="false" aria-controls="photo-search" data-photo-search-toggle>Street / Urban</a>
             <button type="button" data-category="Art">Art</button>
             <button type="button" data-category="Press">Press</button>
           </div>
@@ -132,6 +133,24 @@
             </article>
           </section>
         </div>
+        <section id="photo-search" class="photo-search" data-catalog="site" aria-label="Street / Urban の写真検索" hidden>
+          <p class="photo-search__status" role="status"></p>
+          <section class="chronology" aria-label="撮影日の範囲で絞り込む">
+            <div class="chronology-heading"><span>撮影日の範囲</span><output id="date-range-value"></output></div>
+            <div class="date-range-control" id="date-range-control">
+              <div class="date-range-track"><span id="date-range-fill"></span></div>
+              <input id="date-from" type="range" min="0" max="0" value="0" aria-label="撮影日の開始日">
+              <input id="date-to" type="range" min="0" max="0" value="0" aria-label="撮影日の終了日">
+            </div>
+            <div class="chronology-ends"><span id="date-min"></span><span id="date-max"></span></div>
+          </section>
+          <form id="filters" aria-label="写真を絞り込む">
+            <div id="filter-groups" class="filter-groups"></div>
+            <button class="clear-filters" type="reset">すべて解除</button>
+          </form>
+          <p id="match-count" class="match-count" aria-live="polite" aria-atomic="true"><a id="view-gallery" class="count-link" href="./projects/art-press.html?slug=tag-search" title="選んだ写真を作品ページで見る"><span id="match-count-number">0</span> Photographs<span class="count-link-arrow" aria-hidden="true">→</span></a></p>
+          <div id="results" class="grid"></div>
+        </section>
         <div class="masonry-grid" aria-label="Selected works"></div>
       </section>
 
@@ -187,6 +206,7 @@
     <script src="./data/architecture-projects.js?v=works-seven-categories"></script>
     <script src="./data/projects.js?v=20261206-new-series"></script>
     <script src="./main.js?v=street-urban-combined"></script>
+    <script src="./works-photo-search.js?v=works-embed-1"></script>
   </body>
 </html>
 

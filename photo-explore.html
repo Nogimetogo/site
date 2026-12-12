@@ -4,30 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Art photograph | Nogime togo</title>
-  <link rel="stylesheet" href="photo-explore.css?v=subject-groups-2">
+  <!-- 写真検索はトップページ WORKS の「Street / Urban」に移動。絞り込み条件を保ったまま転送する。 -->
+  <script>location.replace('./index.html' + location.search + '#photo-search');</script>
+  <noscript><meta http-equiv="refresh" content="0; url=./index.html#gallery"></noscript>
 </head>
-<body data-catalog="site">
-  <main class="wrap">
-    <nav><a href="./index.html">← トップに戻る</a></nav>
-    <h1>Art photograph</h1>
-    <section class="chronology" aria-label="撮影日の範囲で絞り込む">
-      <div class="chronology-heading"><span>撮影日の範囲</span><output id="date-range-value"></output></div>
-      <div class="date-range-control" id="date-range-control">
-        <div class="date-range-track"><span id="date-range-fill"></span></div>
-        <input id="date-from" type="range" min="0" max="0" value="0" aria-label="撮影日の開始日">
-        <input id="date-to" type="range" min="0" max="0" value="0" aria-label="撮影日の終了日">
-      </div>
-      <div class="chronology-ends"><span id="date-min"></span><span id="date-max"></span></div>
-    </section>
-    <form id="filters" aria-label="写真を絞り込む">
-      <div id="filter-groups" class="filter-groups"></div>
-      <button class="clear-filters" type="reset">すべて解除</button>
-    </form>
-    <a id="view-gallery" class="gallery-link" href="projects/art-press.html?slug=tag-search">選んだ写真を作品ページで見る →</a>
-    <p id="match-count" class="match-count" aria-live="polite" aria-atomic="true"><span id="match-count-number">0</span> 点</p>
-    <div id="results" class="grid"></div>
-  </main>
-  <script src="data/photo-tags-site.js?v=tags-20261212-subject-groups"></script>
-  <script src="photo-explore.js?v=subject-groups-2"></script>
+<body>
+  <p><a href="./index.html#photo-search">写真検索はトップページに移動しました</a></p>
 </body>
 </html>
