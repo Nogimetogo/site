@@ -8,7 +8,7 @@
   const status = panel.querySelector('.photo-search__status');
   const categoryButtons = [...document.querySelectorAll('.category-tabs button')];
   const searchKeys = ['series', 'group', 'year', 'place', 'photographConcept', 'subjects', 'subjectGroups', 'visualMethods', 'colorMode', 'captureFrom', 'captureTo'];
-  const sources = ['./data/photo-tags-site.js?v=tags-20261212-subject-groups', './photo-explore.js?v=works-embed-1'];
+  const sources = ['./data/photo-tags-site.js?v=tags-20261212-subject-groups', './photo-explore.js?v=works-embed-3'];
   let loading = null;
   const loadScript = (src) => new Promise((resolve, reject) => {
     const script = document.createElement('script');

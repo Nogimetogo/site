@@ -18,10 +18,16 @@
   let previousCount = null;
   const captureDates = [...new Set(photos.map(photo => photo.captureDate).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date || "")))].sort();
   const captureDateIndex = new Map(captureDates.map((date, index) => [date, index]));
+  // 台帳データの並びは追加順（後ろほど新しい）。トップページでは、絞り込みなしのとき新しく追加した100枚だけを出す
+  const latestLimit = 100;
+  const addedOrder = new Map(photos.map((photo, index) => [photo, index]));
+  const groupAddedOrder = new Map(photos.map((photo, index) => [photo.group, index]));
   const displaySeries = series => ['Street', 'Urban'].includes(series) ? 'Street / Urban' : series;
   const shortDate = date => date ? date.slice(2).replaceAll('-', '') : '';
   const labels = { series: 'シリーズ', group: '作品', year: '撮影年', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
   const fields = Object.keys(labels);
+  // トップページの検索では「シリーズ」「作品」の欄を出さない。URLで指定された条件（Street / Urban、Velo など）は絞り込みに使う
+  const hiddenFields = embedded ? ['series', 'group'] : [];
   const subjectGroupOrder = ['人', '建物', '乗り物', '自然', '道・線路'];
   const subjectGroupOf = { 人物: '人', 人影: '人', 建物: '建物', 屋根: '建物', 窓: '建物', 階段: '建物', 自転車: '乗り物', 車: '乗り物', バス: '乗り物', 樹木: '自然', 草木: '自然', 花: '自然', 水面: '自然', 空: '自然', 動物: '自然', 道: '道・線路', 線路: '道・線路', 橋: '道・線路' };
   const groupRank = value => { const index = subjectGroupOrder.indexOf(subjectGroupOf[value] ?? value); return index < 0 ? subjectGroupOrder.length : index; };
@@ -48,6 +54,7 @@
   dateTo.value = params.get('captureTo') ?? String(Math.max(0, captureDates.length - 1));
   const projectOrder = [...new Set(photos.map(photo => photo.group))];
   for (const field of fields) {
+    if (hiddenFields.includes(field)) continue;
     const options = [...new Set(photos.flatMap(photo => values(photo, field)))].sort((a, b) => sortOptions(field, a, b));
     if (!options.length) continue;
     const group = document.createElement('fieldset');
@@ -96,7 +103,7 @@
     groups.append(group);
   }
   const render = () => {
-    const selected = Object.fromEntries(fields.map(field => [field, [...groups.querySelectorAll(`.filter-chip[data-field="${field}"][aria-pressed="true"]`)].map(button => button.dataset.value)]));
+    const selected = Object.fromEntries(fields.map(field => [field, hiddenFields.includes(field) ? params.getAll(field) : [...groups.querySelectorAll(`.filter-chip[data-field="${field}"][aria-pressed="true"]`)].map(button => button.dataset.value)]));
     groups.querySelectorAll('.filter-chip').forEach(button => { button.hidden = false; });
     groups.querySelectorAll('.filter-chip[data-field="group"]').forEach(button => {
       const project = photos.find(photo => photo.group === button.dataset.value);
@@ -166,7 +173,16 @@
       }
       previousCount = filtered.length;
     }
-    for (const photo of filtered) {
+    const unfiltered = fields.every(field => hiddenFields.includes(field) || !selected[field].length) && !selectedGroups.length
+      && (!dateAvailable || (Number(dateFrom.value) === 0 && Number(dateTo.value) === captureDates.length - 1));
+    const showLatest = embedded && unfiltered && filtered.length > latestLimit;
+    const shown = showLatest
+      ? [...filtered].sort((a, b) => addedOrder.get(b) - addedOrder.get(a)).slice(0, latestLimit)
+        .sort((a, b) => groupAddedOrder.get(b.group) - groupAddedOrder.get(a.group) || a.position - b.position)
+      : filtered;
+    const countNote = document.querySelector('#match-count-note');
+    if (countNote) countNote.hidden = !showLatest;
+    for (const photo of shown) {
       const card = document.createElement('a');
       card.className = 'card';
       const destination = new URL(photo.projectUrl, location.href);
