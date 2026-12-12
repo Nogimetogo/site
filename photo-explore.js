@@ -30,6 +30,8 @@
     params.delete('series');
     for (const value of [...new Set(legacySeries.map(displaySeries))]) params.append('series', value);
   }
+  dateFrom.min = dateTo.min = '0';
+  dateFrom.max = dateTo.max = String(Math.max(0, captureDates.length - 1));
   dateFrom.value = params.get('captureFrom') ?? '0';
   dateTo.value = params.get('captureTo') ?? String(Math.max(0, captureDates.length - 1));
   const projectOrder = [...new Set(photos.map(photo => photo.group))];
