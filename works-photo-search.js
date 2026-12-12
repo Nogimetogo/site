@@ -8,7 +8,7 @@
   const status = panel.querySelector('.photo-search__status');
   const categoryButtons = [...document.querySelectorAll('.category-tabs button')];
   const searchKeys = ['series', 'group', 'year', 'place', 'photographConcept', 'subjects', 'subjectGroups', 'visualMethods', 'colorMode', 'captureFrom', 'captureTo'];
-  const sources = ['./data/photo-tags-site.js?v=tags-20261212-ledger', './data/photo-duplicates-site.js?v=dedupe-20261212', './photo-explore.js?v=place-order-1'];
+  const sources = ['./data/photo-tags-site.js?v=tags-20261212-ledger', './data/photo-duplicates-site.js?v=dedupe-20261212', './photo-explore.js?v=no-hidden-group-1'];
   let loading = null;
   const loadScript = (src) => new Promise((resolve, reject) => {
     const script = document.createElement('script');

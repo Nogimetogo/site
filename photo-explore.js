@@ -46,6 +46,9 @@
     return Array.isArray(value) ? value : value ? [value] : [];
   };
   const params = new URLSearchParams(location.search);
+  // トップページでは「作品」の欄を出さないので、作品ページの戻りリンクなどで付いた group 指定は使わない
+  // （見えない作品の絞り込みが残り、年タグなどを選んでも0枚になるため）
+  if (embedded) params.delete('group');
   const legacySeries = params.getAll('series');
   if (legacySeries.some(value => ['Street', 'Urban'].includes(value))) {
     params.delete('series');
