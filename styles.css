@@ -77,10 +77,36 @@ textarea:focus:not(:focus-visible) {
 }
 
 .brand {
-  font-size: 38px;
-  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+  font-family: "Arial Narrow", "Roboto Condensed", Arial, sans-serif;
+  font-size: 29px;
+  font-weight: 700;
+  letter-spacing: .16em;
+  line-height: 1;
   white-space: nowrap;
+  text-decoration: none;
 }
+
+.brand-mark {
+  position: relative;
+  display: inline-block;
+  width: 25px;
+  height: 25px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg) scale(.82);
+}
+
+.brand-mark::before,
+.brand-mark::after {
+  position: absolute;
+  content: "";
+  background: currentColor;
+}
+
+.brand-mark::before { top: 4px; bottom: 4px; left: 11px; width: 1px; }
+.brand-mark::after { top: 11px; right: 4px; left: 4px; height: 1px; }
 
 .brand-tagline {
   margin: 0;

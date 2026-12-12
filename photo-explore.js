@@ -9,9 +9,13 @@
   const dateFrom = document.querySelector("#date-from");
   const dateTo = document.querySelector("#date-to");
   const dateRangeValue = document.querySelector("#date-range-value");
+  const dateRangeFill = document.querySelector("#date-range-fill");
+  const countNumber = document.querySelector("#match-count-number");
+  let previousCount = null;
   const captureDates = [...new Set(photos.map(photo => photo.captureDate).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date || "")))].sort();
   const captureDateIndex = new Map(captureDates.map((date, index) => [date, index]));
   const displaySeries = series => ['Street', 'Urban'].includes(series) ? 'Street / Urban' : series;
+  const shortDate = date => date ? date.slice(2).replaceAll('-', '') : '';
   const labels = { series: 'シリーズ', group: '作品', year: '撮影年', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
   const fields = Object.keys(labels);
   const values = (photo, field) => {
@@ -89,17 +93,30 @@
       const fromIndex = Math.max(0, Math.min(Number(dateFrom.value), captureDates.length - 1));
       const toIndex = Math.max(fromIndex, Math.min(Number(dateTo.value), captureDates.length - 1));
       dateFrom.value = String(fromIndex); dateTo.value = String(toIndex);
-      document.querySelector("#date-min").textContent = captureDates[0];
-      document.querySelector("#date-max").textContent = captureDates.at(-1);
-      dateRangeValue.textContent = `${captureDates[fromIndex]} — ${captureDates[toIndex]}（日付あり ${photos.filter(photo => captureDateIndex.has(photo.captureDate)).length}点）`;
+      document.querySelector("#date-min").textContent = shortDate(captureDates[0]);
+      document.querySelector("#date-max").textContent = shortDate(captureDates.at(-1));
+      dateRangeValue.textContent = `${shortDate(captureDates[fromIndex])} — ${shortDate(captureDates[toIndex])}`;
+      const denominator = Math.max(1, captureDates.length - 1);
+      dateRangeFill.style.left = `${fromIndex / denominator * 100}%`;
+      dateRangeFill.style.width = `${(toIndex - fromIndex) / denominator * 100}%`;
     } else {
-      dateRangeValue.textContent = "撮影日データなし";
+      dateRangeValue.textContent = "撮影日なし";
+      dateRangeFill.style.left = "0%";
+      dateRangeFill.style.width = "0%";
       document.querySelector("#date-min").textContent = document.querySelector("#date-max").textContent = "";
     }
     const filtered = photos.filter(photo => fields.every(field => !selected[field].length || selected[field].some(value => values(photo, field).includes(value))))
       .filter(photo => !dateAvailable || (Number(dateFrom.value) === 0 && Number(dateTo.value) === captureDates.length - 1) || (captureDateIndex.has(photo.captureDate) && captureDateIndex.get(photo.captureDate) >= Number(dateFrom.value) && captureDateIndex.get(photo.captureDate) <= Number(dateTo.value)))
       .sort((a, b) => (a.captureDate || '9999-12-31').localeCompare(b.captureDate || '9999-12-31') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
     results.replaceChildren();
+    if (previousCount !== filtered.length) {
+      countNumber.textContent = String(filtered.length);
+      countNumber.setAttribute('aria-label', `${filtered.length}点`);
+      if (previousCount !== null && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        countNumber.animate([{ transform: 'translateY(5px)', opacity: .35 }, { transform: 'translateY(0)', opacity: 1 }], { duration: 180, easing: 'ease-out' });
+      }
+      previousCount = filtered.length;
+    }
     for (const photo of filtered) {
       const card = document.createElement('a');
       card.className = 'card';
@@ -150,7 +167,9 @@
     for (const [key, value] of query) galleryUrl.searchParams.append(key, value);
     galleryLink.href = galleryUrl.href;
     galleryLink.setAttribute('aria-disabled', String(filtered.length === 0));
-    history.replaceState(null, '', location.pathname + (query.size ? `?${query}` : ''));
+    const address = new URLSearchParams(query);
+    if (!dateAvailable) { address.delete('captureFrom'); address.delete('captureTo'); }
+    history.replaceState(null, '', location.pathname + (address.size ? `?${address}` : ''));
   };
   groups.addEventListener('click', (event) => {
     const toggle = event.target.closest('.filter-toggle');
@@ -173,12 +192,19 @@
     }
     render();
   };
-  dateFrom.addEventListener("input", () => clampDateRange(dateFrom));
-  dateTo.addEventListener("input", () => clampDateRange(dateTo));
+  const updateSliderStack = () => {
+    const same = Number(dateFrom.value) === Number(dateTo.value);
+    const fromAtTop = same ? false : Number(dateFrom.value) >= Number(dateTo.value) - 1;
+    dateFrom.style.zIndex = fromAtTop ? '3' : '2';
+    dateTo.style.zIndex = fromAtTop ? '2' : '3';
+  };
+  dateFrom.addEventListener("input", () => { clampDateRange(dateFrom); updateSliderStack(); });
+  dateTo.addEventListener("input", () => { clampDateRange(dateTo); updateSliderStack(); });
   form.addEventListener('reset', (event) => {
     event.preventDefault();
     groups.querySelectorAll('.filter-chip').forEach(button => button.setAttribute('aria-pressed', 'false'));
     render();
   });
   render();
+  updateSliderStack();
 })();
