@@ -26,7 +26,6 @@
   const fields = Object.keys(labels);
   // トップページの検索では「シリーズ」「作品」の欄を出さない。URLで指定された条件（Street / Urban、Velo など）は絞り込みに使う
   const hiddenFields = embedded ? ['series', 'group'] : [];
-  const swipeRows = matchMedia(embedded ? '(max-width: 600px)' : 'not all');
   const subjectGroupOrder = ['人', '建物', '乗り物', '自然', '道・線路'];
   const subjectGroupOf = { 人物: '人', 人影: '人', 建物: '建物', 屋根: '建物', 窓: '建物', 階段: '建物', 自転車: '乗り物', 車: '乗り物', バス: '乗り物', 樹木: '自然', 草木: '自然', 花: '自然', 水面: '自然', 空: '自然', 動物: '自然', 道: '道・線路', 線路: '道・線路', 橋: '道・線路' };
   const groupRank = value => { const index = subjectGroupOrder.indexOf(subjectGroupOf[value] ?? value); return index < 0 ? subjectGroupOrder.length : index; };
@@ -138,8 +137,7 @@
       const toggle = group.querySelector('.filter-toggle');
       if (!toggle) return;
       const available = [...group.querySelectorAll('.filter-chip')].filter(button => !button.hidden);
-      // スマホのトップページでは各カテゴリを横スクロールの1行にするので、全部のタグを出す
-      const expanded = toggle.getAttribute('aria-expanded') === 'true' || swipeRows.matches;
+      const expanded = toggle.getAttribute('aria-expanded') === 'true';
       let visibleCount = 0;
       // 撮影日は、閉じているときは西暦だけ（選んだ年月は出す）
       const isMonth = button => embedded && button.dataset.field === 'year' && button.dataset.value.length > 4;
@@ -290,7 +288,6 @@
     groups.querySelectorAll('.filter-chip').forEach(button => button.setAttribute('aria-pressed', 'false'));
     render();
   });
-  swipeRows.addEventListener('change', () => render());
   render();
   updateSliderStack();
   window.nogimePhotoSearch = { render };

@@ -64,8 +64,7 @@
 .photo-search .mini-mat__window img{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
 
 @media(max-width:600px){
-  .photo-search .filter-groups{grid-template-columns:1fr;gap:14px}
-  .photo-search .filter-chip{min-height:36px;padding:8px 10px;font-size:12px}
+  .photo-search .filter-chip{min-height:34px;padding:7px 9px;font-size:12px}
   .photo-search .filter-toggle,.photo-search .clear-filters{min-height:40px;padding:8px 4px}
   .photo-search .chronology{margin-bottom:14px}
   .photo-search .date-range-control{margin-inline:22px}
@@ -76,33 +75,18 @@
   .photo-search .mini-mat.is-portrait{width:70%}
 }
 
-/* Phone: tags stay above the photos; each category is one row that scrolls sideways, so the photos are close. */
-@media(max-width:600px){
-  .photo-search .filter-groups{gap:10px}
-  .photo-search .filter-buttons{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-inline:-2px;padding:0 2px 2px}
-  .photo-search .filter-buttons::-webkit-scrollbar{display:none}
-  .photo-search .filter-chip{flex:none;white-space:nowrap}
-  .photo-search .filter-toggle{display:none}
-  .photo-search .clear-filters{margin-top:4px}
-}
-
 /* Tags only: category names are kept for screen readers, categories are separated by space. */
 .photo-search .filter-group legend{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .photo-search .filter-groups{gap:22px 28px}
-@media(max-width:600px){.photo-search .filter-groups{gap:18px}}
 
 /* PC: categories flow one after another; only a slightly wider gap separates them. */
-@media(min-width:601px){
-  .photo-search .filter-groups{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 18px}
-  .photo-search .filter-group{flex:0 1 auto;max-width:100%}
-  .photo-search .filter-toggle{margin-top:4px}
-}
+.photo-search .filter-groups{display:flex;flex-wrap:wrap;align-items:flex-start;gap:5px 12px}
+.photo-search .filter-group{flex:0 1 auto;max-width:100%}
 
 /* "More" tags: a chevron at the right end of the tag row (rotates when open). */
-.photo-search .filter-toggle--chevron{display:inline-flex;align-items:center;justify-content:center;align-self:center;width:26px;min-height:26px;margin:0;padding:0;color:var(--muted)}
+.photo-search .filter-toggle--chevron{display:inline-flex;align-items:center;justify-content:center;align-self:center;width:30px;min-height:30px;margin:0;padding:0;color:var(--muted)}
 .photo-search .filter-toggle--chevron[hidden]{display:none}
 .photo-search .filter-toggle--chevron svg{transition:transform .3s}
 .photo-search .filter-toggle--chevron[aria-expanded="true"] svg{transform:rotate(180deg)}
 .photo-search .filter-toggle--chevron:hover,.photo-search .filter-toggle--chevron:focus-visible{color:var(--ink);text-decoration:none}
 @media(prefers-reduced-motion:reduce){.photo-search .filter-toggle--chevron svg{transition:none}}
-@media(max-width:600px){.photo-search .filter-toggle--chevron{display:none}}
