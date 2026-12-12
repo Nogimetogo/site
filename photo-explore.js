@@ -31,6 +31,7 @@
   const groupRank = value => { const index = subjectGroupOrder.indexOf(subjectGroupOf[value] ?? value); return index < 0 ? subjectGroupOrder.length : index; };
   const sortOptions = (field, a, b) => {
     if (field === 'group') return projectOrder.indexOf(b) - projectOrder.indexOf(a);
+    if (field === 'place') return (placeCount.get(b)?.size || 0) - (placeCount.get(a)?.size || 0) || a.localeCompare(b, 'ja');
     if (field === 'subjects') return groupRank(a) - groupRank(b) || a.localeCompare(b, 'ja');
     // 撮影日：西暦（古い順）を先に、年月 YYYY/MM（新しい順）をその後に
     if (field === 'year') return (a.length - b.length) || (a.length > 4 ? b.localeCompare(a) : a.localeCompare(b));
@@ -61,6 +62,17 @@
   dateFrom.value = params.get('captureFrom') ?? '0';
   dateTo.value = params.get('captureTo') ?? String(Math.max(0, captureDates.length - 1));
   const projectOrder = [...new Set(photos.map(photo => photo.group))];
+  // 場所タグは写真の枚数が多い順（URLの条件で決まる範囲、同じ写真の重複は1枚として数える）
+  // （そのタグを選んだときに出る枚数と同じ数え方。重複の代表側に場所タグがないことがあるため、タグごとに写真のキーを集める）
+  const placeCount = new Map();
+  for (const photo of photos) {
+    if (!hiddenFields.every(field => !params.getAll(field).length || params.getAll(field).some(value => values(photo, field).includes(value)))) continue;
+    const key = duplicates[photo.id] || photo.id;
+    for (const value of values(photo, 'place')) {
+      if (!placeCount.has(value)) placeCount.set(value, new Set());
+      placeCount.get(value).add(key);
+    }
+  }
   for (const field of fields) {
     if (hiddenFields.includes(field)) continue;
     const options = [...new Set(photos.flatMap(photo => values(photo, field)))].sort((a, b) => sortOptions(field, a, b));
