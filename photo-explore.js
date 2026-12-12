@@ -5,6 +5,8 @@
   // トップページ（WORKS の Street / Urban）に組み込んだときは、戻り先を photo-explore.html（トップへ転送）にする
   const embedded = Boolean(root && root !== document.body);
   const returnPath = embedded ? location.pathname.replace(/[^/]*$/, '') + 'photo-explore.html' : location.pathname;
+  // 同じ写真が別の作品に入っているとき、検索結果には1枚だけ出す（data/photo-duplicates-site.js）
+  const duplicates = (catalogName === 'site' && window.nogimePhotoDuplicatesSite) || {};
   const photos = ({ full: window.nogimePhotoTagsFull, site: window.nogimePhotoTagsSite, pilot: window.nogimePhotoTags })[catalogName] || [];
   const form = document.querySelector('#filters');
   const results = document.querySelector('#results');
@@ -18,25 +20,26 @@
   let previousCount = null;
   const captureDates = [...new Set(photos.map(photo => photo.captureDate).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date || "")))].sort();
   const captureDateIndex = new Map(captureDates.map((date, index) => [date, index]));
-  // 台帳データの並びは追加順（後ろほど新しい）。トップページでは、絞り込みなしのとき新しく追加した100枚だけを出す
-  const latestLimit = 100;
-  const addedOrder = new Map(photos.map((photo, index) => [photo, index]));
-  const groupAddedOrder = new Map(photos.map((photo, index) => [photo.group, index]));
   const displaySeries = series => ['Street', 'Urban'].includes(series) ? 'Street / Urban' : series;
   const shortDate = date => date ? date.slice(2).replaceAll('-', '') : '';
-  const labels = { series: 'シリーズ', group: '作品', year: '撮影年', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
+  const labels = { series: 'シリーズ', group: '作品', year: '撮影日', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
   const fields = Object.keys(labels);
   // トップページの検索では「シリーズ」「作品」の欄を出さない。URLで指定された条件（Street / Urban、Velo など）は絞り込みに使う
   const hiddenFields = embedded ? ['series', 'group'] : [];
+  const swipeRows = matchMedia(embedded ? '(max-width: 600px)' : 'not all');
   const subjectGroupOrder = ['人', '建物', '乗り物', '自然', '道・線路'];
   const subjectGroupOf = { 人物: '人', 人影: '人', 建物: '建物', 屋根: '建物', 窓: '建物', 階段: '建物', 自転車: '乗り物', 車: '乗り物', バス: '乗り物', 樹木: '自然', 草木: '自然', 花: '自然', 水面: '自然', 空: '自然', 動物: '自然', 道: '道・線路', 線路: '道・線路', 橋: '道・線路' };
   const groupRank = value => { const index = subjectGroupOrder.indexOf(subjectGroupOf[value] ?? value); return index < 0 ? subjectGroupOrder.length : index; };
   const sortOptions = (field, a, b) => {
     if (field === 'group') return projectOrder.indexOf(b) - projectOrder.indexOf(a);
     if (field === 'subjects') return groupRank(a) - groupRank(b) || a.localeCompare(b, 'ja');
+    // 撮影日：西暦（古い順）を先に、年月 YYYY/MM（新しい順）をその後に
+    if (field === 'year') return (a.length - b.length) || (a.length > 4 ? b.localeCompare(a) : a.localeCompare(b));
     return a.localeCompare(b, 'ja');
   };
   const values = (photo, field) => {
+    // トップページでは撮影年を台帳で確定した撮影日（captureDate）から作る。撮影日がない写真は年タグに入れない
+    if (field === 'year' && embedded) return /^\d{4}-\d{2}-\d{2}$/.test(photo.captureDate || '') ? [photo.captureDate.slice(0, 4), photo.captureDate.slice(0, 7).replace('-', '/')] : [];
     if (field === 'year') return photo.date ? [photo.date.slice(0, 4)] : [];
     if (field === 'series') return [displaySeries(photo.series)];
     const value = photo[field];
@@ -47,6 +50,12 @@
   if (legacySeries.some(value => ['Street', 'Urban'].includes(value))) {
     params.delete('series');
     for (const value of [...new Set(legacySeries.map(displaySeries))]) params.append('series', value);
+  }
+  // トップページで絞り込みの指定がないときは、直近の撮影月（YYYY/MM）を選んだ状態で開く
+  if (embedded && !fields.some(field => !hiddenFields.includes(field) && params.has(field)) && !params.has('subjectGroups')) {
+    const scope = photos.filter(photo => hiddenFields.every(field => !params.getAll(field).length || params.getAll(field).some(value => values(photo, field).includes(value))));
+    const months = scope.flatMap(photo => values(photo, 'year').filter(value => value.length > 4)).sort();
+    if (months.length) params.append('year', months.at(-1));
   }
   dateFrom.min = dateTo.min = '0';
   dateFrom.max = dateTo.max = String(Math.max(0, captureDates.length - 1));
@@ -96,9 +105,16 @@
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'filter-toggle';
-      toggle.textContent = 'もっと見る';
       toggle.setAttribute('aria-expanded', 'false');
-      group.append(toggle);
+      if (embedded) {
+        // トップページでは矢印だけのボタンを、タグの並びの右端に置く
+        toggle.classList.add('filter-toggle--chevron');
+        toggle.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg>';
+        buttons.append(toggle);
+      } else {
+        toggle.textContent = 'もっと見る';
+        group.append(toggle);
+      }
     }
     groups.append(group);
   }
@@ -122,17 +138,23 @@
       const toggle = group.querySelector('.filter-toggle');
       if (!toggle) return;
       const available = [...group.querySelectorAll('.filter-chip')].filter(button => !button.hidden);
-      const expanded = toggle.getAttribute('aria-expanded') === 'true';
+      // スマホのトップページでは各カテゴリを横スクロールの1行にするので、全部のタグを出す
+      const expanded = toggle.getAttribute('aria-expanded') === 'true' || swipeRows.matches;
       let visibleCount = 0;
+      // 撮影日は、閉じているときは西暦だけ（選んだ年月は出す）
+      const isMonth = button => embedded && button.dataset.field === 'year' && button.dataset.value.length > 4;
+      const hasMonths = available.some(isMonth);
       available.forEach(button => {
         const selected = button.getAttribute('aria-pressed') === 'true';
-        button.hidden = !expanded && !selected && visibleCount >= 6;
+        button.hidden = !expanded && !selected && (hasMonths ? isMonth(button) : visibleCount >= 6);
         if (!button.hidden && !selected) visibleCount += 1;
       });
-      toggle.hidden = available.length <= 6;
-      toggle.textContent = expanded ? '閉じる' : 'もっと見る';
+      toggle.hidden = hasMonths ? false : available.length <= 6;
+      if (embedded) toggle.setAttribute('aria-label', expanded ? 'タグを閉じる' : 'ほかのタグを見る');
+      else toggle.textContent = expanded ? '閉じる' : 'もっと見る';
     });
-    const dateAvailable = captureDates.length > 0;
+    // トップページでは撮影日のバーを使わず、撮影年タグで絞り込む
+    const dateAvailable = !embedded && captureDates.length > 0;
     dateFrom.disabled = dateTo.disabled = !dateAvailable;
     dateFrom.min = dateTo.min = "0";
     dateFrom.max = dateTo.max = String(Math.max(0, captureDates.length - 1));
@@ -155,7 +177,8 @@
     const filterValues = { ...selected, subjects: subjectFilter };
     const filtered = photos.filter(photo => fields.every(field => !filterValues[field].length || filterValues[field].some(value => values(photo, field).includes(value))))
       .filter(photo => !dateAvailable || (Number(dateFrom.value) === 0 && Number(dateTo.value) === captureDates.length - 1) || (captureDateIndex.has(photo.captureDate) && captureDateIndex.get(photo.captureDate) >= Number(dateFrom.value) && captureDateIndex.get(photo.captureDate) <= Number(dateTo.value)))
-      .sort((a, b) => (a.captureDate || '9999-12-31').localeCompare(b.captureDate || '9999-12-31') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
+      .sort((a, b) => (a.captureDate || '9999-12-31').localeCompare(b.captureDate || '9999-12-31') || a.group.localeCompare(b.group, 'ja') || a.position - b.position)
+      .filter((seen => photo => { const key = duplicates[photo.id] || photo.id; if (seen.has(key)) return false; seen.add(key); return true; })(new Set()));
     const address = new URLSearchParams();
     for (const value of selectedGroups) address.append('subjectGroups', value);
     for (const field of fields) for (const value of selected[field]) address.append(field, value);
@@ -173,16 +196,7 @@
       }
       previousCount = filtered.length;
     }
-    const unfiltered = fields.every(field => hiddenFields.includes(field) || !selected[field].length) && !selectedGroups.length
-      && (!dateAvailable || (Number(dateFrom.value) === 0 && Number(dateTo.value) === captureDates.length - 1));
-    const showLatest = embedded && unfiltered && filtered.length > latestLimit;
-    const shown = showLatest
-      ? [...filtered].sort((a, b) => addedOrder.get(b) - addedOrder.get(a)).slice(0, latestLimit)
-        .sort((a, b) => groupAddedOrder.get(b.group) - groupAddedOrder.get(a.group) || a.position - b.position)
-      : filtered;
-    const countNote = document.querySelector('#match-count-note');
-    if (countNote) countNote.hidden = !showLatest;
-    for (const photo of shown) {
+    for (const photo of filtered) {
       const card = document.createElement('a');
       card.className = 'card';
       const destination = new URL(photo.projectUrl, location.href);
@@ -276,6 +290,7 @@
     groups.querySelectorAll('.filter-chip').forEach(button => button.setAttribute('aria-pressed', 'false'));
     render();
   });
+  swipeRows.addEventListener('change', () => render());
   render();
   updateSliderStack();
   window.nogimePhotoSearch = { render };

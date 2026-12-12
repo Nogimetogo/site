@@ -76,28 +76,14 @@
   .photo-search .mini-mat.is-portrait{width:70%}
 }
 
-/* Phone: tags in a narrow column on the left, photos beside them, compact date range on top. */
+/* Phone: tags stay above the photos; each category is one row that scrolls sideways, so the photos are close. */
 @media(max-width:600px){
-  .photo-search{display:grid;grid-template-columns:118px minmax(0,1fr);grid-template-areas:"status status" "date date" "filters count" "filters results";grid-template-rows:auto auto auto 1fr;column-gap:12px}
-  .photo-search__status{grid-area:status}
-  .photo-search .chronology{grid-area:date;max-width:none;margin:0 0 10px}
-  .photo-search .chronology-heading{font-size:12px}
-  .photo-search .chronology-heading output{font-size:11px}
-  .photo-search .date-range-control{height:30px;margin:2px 10px 0}
-  .photo-search .date-range-track{top:13px}
-  .photo-search .date-range-control input[type=range]{height:30px}
-  .photo-search .chronology-ends{display:none}
-  .photo-search form{grid-area:filters;align-self:start;position:sticky;top:calc(var(--header-height) + 8px);max-height:calc(100vh - var(--header-height) - 16px);max-height:calc(100dvh - var(--header-height) - 16px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--line) transparent;padding:0 6px 12px 0;border-right:1px solid var(--line)}
-  .photo-search .filter-groups{gap:14px}
-  .photo-search .filter-group legend{padding-bottom:6px;font-size:10px}
-  .photo-search .filter-buttons{gap:4px}
-  .photo-search .filter-chip{min-height:32px;padding:6px 7px;font-size:11px}
-  .photo-search .filter-toggle,.photo-search .clear-filters{min-height:34px;padding:6px 2px;font-size:10px}
-  .photo-search .match-count{grid-area:count;margin:0;font-size:12px}
-  .photo-search #match-count-number{font-size:16px}
-  .photo-search .count-link{min-height:36px;padding:0}
-  .photo-search .grid{grid-area:results;align-self:start;grid-template-columns:1fr;gap:6px;margin-top:2px}
-  .photo-search .thumb-stage{height:186px}
+  .photo-search .filter-groups{gap:10px}
+  .photo-search .filter-buttons{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin-inline:-2px;padding:0 2px 2px}
+  .photo-search .filter-buttons::-webkit-scrollbar{display:none}
+  .photo-search .filter-chip{flex:none;white-space:nowrap}
+  .photo-search .filter-toggle{display:none}
+  .photo-search .clear-filters{margin-top:4px}
 }
 
 /* Tags only: category names are kept for screen readers, categories are separated by space. */
@@ -105,7 +91,18 @@
 .photo-search .filter-groups{gap:22px 28px}
 @media(max-width:600px){.photo-search .filter-groups{gap:18px}}
 
-/* Default view note: only the newest 100 photos are shown until a filter is chosen. */
-.photo-search .match-count__note{display:inline-block;margin-left:12px;color:var(--muted);font-size:11px;letter-spacing:.04em}
-.photo-search .match-count__note[hidden]{display:none}
-@media(max-width:600px){.photo-search .match-count__note{display:block;margin:0 0 6px}}
+/* PC: categories flow one after another; only a slightly wider gap separates them. */
+@media(min-width:601px){
+  .photo-search .filter-groups{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 18px}
+  .photo-search .filter-group{flex:0 1 auto;max-width:100%}
+  .photo-search .filter-toggle{margin-top:4px}
+}
+
+/* "More" tags: a chevron at the right end of the tag row (rotates when open). */
+.photo-search .filter-toggle--chevron{display:inline-flex;align-items:center;justify-content:center;align-self:center;width:26px;min-height:26px;margin:0;padding:0;color:var(--muted)}
+.photo-search .filter-toggle--chevron[hidden]{display:none}
+.photo-search .filter-toggle--chevron svg{transition:transform .3s}
+.photo-search .filter-toggle--chevron[aria-expanded="true"] svg{transform:rotate(180deg)}
+.photo-search .filter-toggle--chevron:hover,.photo-search .filter-toggle--chevron:focus-visible{color:var(--ink);text-decoration:none}
+@media(prefers-reduced-motion:reduce){.photo-search .filter-toggle--chevron svg{transition:none}}
+@media(max-width:600px){.photo-search .filter-toggle--chevron{display:none}}

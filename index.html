@@ -6,7 +6,7 @@
     <title>Nogime togo | Portfolio</title>
     <meta name="description" content="Nogime togoの写真、建築、アート作品をまとめたポートフォリオサイト。">
     <link rel="stylesheet" href="./styles.css?v=20261212-logo-restore-1">
-    <link rel="stylesheet" href="./photo-search.css?v=works-embed-5">
+    <link rel="stylesheet" href="./photo-search.css?v=works-embed-9">
   </head>
   <body>
     <header class="site-header">
@@ -135,7 +135,7 @@
         </div>
         <section id="photo-search" class="photo-search" data-catalog="site" aria-label="Street / Urban の写真検索" hidden>
           <p class="photo-search__status" role="status"></p>
-          <section class="chronology" aria-label="撮影日の範囲で絞り込む">
+          <section class="chronology" aria-label="撮影日の範囲で絞り込む" hidden>
             <div class="chronology-heading"><span>撮影日の範囲</span><output id="date-range-value"></output></div>
             <div class="date-range-control" id="date-range-control">
               <div class="date-range-track"><span id="date-range-fill"></span></div>
@@ -146,9 +146,8 @@
           </section>
           <form id="filters" aria-label="写真を絞り込む">
             <div id="filter-groups" class="filter-groups"></div>
-            <button class="clear-filters" type="reset">すべて解除</button>
           </form>
-          <p id="match-count" class="match-count" aria-live="polite" aria-atomic="true"><a id="view-gallery" class="count-link" href="./projects/art-press.html?slug=tag-search" title="選んだ写真を作品ページで見る"><span id="match-count-number">0</span> Photographs<span class="count-link-arrow" aria-hidden="true">→</span></a><span id="match-count-note" class="match-count__note" hidden>新着100枚を表示中</span></p>
+          <p id="match-count" class="match-count" aria-live="polite" aria-atomic="true"><a id="view-gallery" class="count-link" href="./projects/art-press.html?slug=tag-search" title="選んだ写真を作品ページで見る"><span id="match-count-number">0</span> Photographs<span class="count-link-arrow" aria-hidden="true">→</span></a></p>
           <div id="results" class="grid"></div>
         </section>
         <div class="masonry-grid" aria-label="Selected works"></div>
@@ -206,7 +205,7 @@
     <script src="./data/architecture-projects.js?v=works-seven-categories"></script>
     <script src="./data/projects.js?v=20261206-new-series"></script>
     <script src="./main.js?v=street-urban-combined"></script>
-    <script src="./works-photo-search.js?v=works-embed-3"></script>
+    <script src="./works-photo-search.js?v=works-embed-7"></script>
   </body>
 </html>
 
