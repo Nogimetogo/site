@@ -89,12 +89,18 @@
         const ids = (params.get("ids") || "").split(",").filter((id) => /^[\w-]+$/.test(id)).slice(0, 200);
         const matches = ids.map((id) => byId.get(`site-${id}`)).filter(Boolean);
         const title = (params.get("title") || "").slice(0, 160);
+        // トップの ROTHKOSCOPE で生成した色面を1枚目にする（同じ検索結果のときだけ）
+        let art = null;
+        try {
+          const saved = JSON.parse(localStorage.getItem("nogime-rothkoscope-art") || "null");
+          if (saved && saved.ids === (params.get("ids") || "") && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(saved.src || "")) art = saved.src;
+        } catch (error) { art = null; }
         project = {
           slug, title: title || "ROTHKOSCOPE",
           category: "Photograph", kicker: "Photograph / ROTHKOSCOPE", year: "",
           summary: [`検索結果 ${matches.length} 枚`],
-          images: matches.map((photo) => photo.siteImage),
-          imageCaptions: matches.map((photo) => `${photo.group} · ${String(photo.position).padStart(3, "0")}`),
+          images: [...(art ? [art] : []), ...matches.map((photo) => photo.siteImage)],
+          imageCaptions: [...(art ? [title || "ROTHKOSCOPE"] : []), ...matches.map((photo) => `${photo.group} · ${String(photo.position).padStart(3, "0")}`)],
           presentation: "bookmat-fit-responsive", portraitMats: true, zoomable: true,
         };
       }
@@ -121,6 +127,8 @@
         document.querySelector("[data-project-kicker]").textContent = project.kicker || project.category;
         document.querySelector("[data-project-year]").textContent = project.year;
         document.querySelector("[data-project-title]").textContent = project.title;
+        // ROTHKOSCOPE の長い番号がスマホで横にはみ出さないよう、どこでも折り返せるようにする
+        if (slug === "rothkoscope") document.querySelector("[data-project-title]").style.overflowWrap = "anywhere";
         document.querySelector("[data-project-images]").setAttribute("aria-label", `${project.title} images`);
         const usesBookmat = project.presentation?.startsWith("bookmat");
         document.body.classList.toggle("art-gallery-page", usesBookmat);

@@ -2380,3 +2380,71 @@ body.has-image-lightbox {
   .category-tabs button,
   .category-tabs a { grid-area: auto; min-height: 58px; font-size: 18px; }
 }
+
+/* NEWS（2026-12-12）：直近3件だけ1行ずつ表示し、残りは下向き矢印のボタンで開く。区切り線はなし */
+.news-section {
+  min-height: auto;
+  align-items: start;
+}
+
+.news-list article {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 5px 0;
+  border-bottom: 0;
+}
+
+.news-list article a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.news-list article time {
+  white-space: nowrap;
+}
+
+.news-list article[hidden] {
+  display: none;
+}
+
+.news-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 30px;
+  margin: 4px 0 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.news-more:hover,
+.news-more:focus-visible {
+  color: var(--ink);
+}
+
+.news-more svg {
+  transition: transform .3s;
+}
+
+.news-more[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+@media (max-width: 900px) {
+  .news-section {
+    gap: 14px;
+    padding-bottom: 28px;
+  }
+
+  .news-list article {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    font-size: 13px;
+  }
+}

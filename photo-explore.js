@@ -42,6 +42,8 @@
     if (field === 'year' && embedded) return /^\d{4}-\d{2}-\d{2}$/.test(photo.captureDate || '') ? [photo.captureDate.slice(0, 4), photo.captureDate.slice(0, 7).replace('-', '/')] : [];
     if (field === 'year') return photo.date ? [photo.date.slice(0, 4)] : [];
     if (field === 'series') return [displaySeries(photo.series)];
+    // 色の欄では「カラー」タグは出さない（モノクロや色味・明るさのタグは残す）
+    if (field === 'colorMode') return (Array.isArray(photo.colorMode) ? photo.colorMode : photo.colorMode ? [photo.colorMode] : []).filter(value => value !== 'カラー');
     const value = photo[field];
     return Array.isArray(value) ? value : value ? [value] : [];
   };
@@ -115,7 +117,7 @@
       buttons.append(button);
     }
     group.append(buttons);
-    if (options.length > 6 && field !== 'subjects') {
+    if (options.length > 4 && field !== 'subjects') {
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'filter-toggle';
@@ -132,6 +134,7 @@
     }
     groups.append(group);
   }
+  const narrow = matchMedia('(max-width: 600px)');
   const render = () => {
     const selected = Object.fromEntries(fields.map(field => [field, hiddenFields.includes(field) ? params.getAll(field) : [...groups.querySelectorAll(`.filter-chip[data-field="${field}"][aria-pressed="true"]`)].map(button => button.dataset.value)]));
     groups.querySelectorAll('.filter-chip').forEach(button => { button.hidden = false; });
@@ -154,15 +157,17 @@
       const available = [...group.querySelectorAll('.filter-chip')].filter(button => !button.hidden);
       const expanded = toggle.getAttribute('aria-expanded') === 'true';
       let visibleCount = 0;
+      // 閉じているときに出すタグの数：スマホでは1行に収まる4つまで
+      const limit = narrow.matches ? 4 : 6;
       // 撮影日は、閉じているときは西暦だけ（選んだ年月は出す）
       const isMonth = button => embedded && button.dataset.field === 'year' && button.dataset.value.length > 4;
       const hasMonths = available.some(isMonth);
       available.forEach(button => {
         const selected = button.getAttribute('aria-pressed') === 'true';
-        button.hidden = !expanded && !selected && (hasMonths ? isMonth(button) : visibleCount >= 6);
+        button.hidden = !expanded && !selected && (hasMonths ? isMonth(button) : visibleCount >= limit);
         if (!button.hidden && !selected) visibleCount += 1;
       });
-      toggle.hidden = hasMonths ? false : available.length <= 6;
+      toggle.hidden = hasMonths ? false : available.length <= limit;
       if (embedded) toggle.setAttribute('aria-label', expanded ? 'タグを閉じる' : 'ほかのタグを見る');
       else toggle.textContent = expanded ? '閉じる' : 'もっと見る';
     });
@@ -305,5 +310,6 @@
   });
   render();
   updateSliderStack();
+  narrow.addEventListener('change', render);
   window.nogimePhotoSearch = { render };
 })();

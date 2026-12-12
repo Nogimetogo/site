@@ -203,6 +203,13 @@
       };
       updateHref();
       ['pointerenter', 'focus', 'click'].forEach((type) => link.addEventListener(type, updateHref));
+      // まとめて見るページで、いま生成した色面を1枚目に出す（同じ結果の ids と組にして保存）
+      link.addEventListener('click', () => {
+        try {
+          const art = panel.querySelector('canvas');
+          localStorage.setItem('nogime-rothkoscope-art', JSON.stringify({ ids: ids.join(','), src: art.toDataURL('image/jpeg', 0.9) }));
+        } catch (error) { /* 保存できないときは色面なしで開く */ }
+      });
       link.setAttribute('aria-disabled', String(!shown.length));
       count.replaceChildren(link, ` · ${complexityLabel(complexity)}`);
       for (const [, photo] of shown) {

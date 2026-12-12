@@ -64,14 +64,15 @@
 .photo-search .mini-mat__window img{display:block;width:100%;height:100%;object-fit:contain;background:transparent}
 
 @media(max-width:600px){
-  .photo-search .filter-chip{min-height:34px;padding:7px 9px;font-size:12px}
+  .photo-search .filter-chip{min-height:34px;padding:7px 7px;font-size:12px}
   .photo-search .filter-toggle,.photo-search .clear-filters{min-height:40px;padding:8px 4px}
   .photo-search .chronology{margin-bottom:14px}
   .photo-search .date-range-control{margin-inline:22px}
   .photo-search .chronology-ends{padding-inline:22px}
   .photo-search .count-link{min-height:42px;align-items:center}
   .photo-search .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-  .photo-search .thumb-stage{height:150px}
+  /* 台紙の高さは列の幅で変わるので、枠を台紙に合わせて伸ばし、下の段の写真と重ならないようにする */
+  .photo-search .thumb-stage{height:auto;min-height:150px}
   .photo-search .mini-mat.is-portrait{width:70%}
 }
 
@@ -90,3 +91,6 @@
 .photo-search .filter-toggle--chevron[aria-expanded="true"] svg{transform:rotate(180deg)}
 .photo-search .filter-toggle--chevron:hover,.photo-search .filter-toggle--chevron:focus-visible{color:var(--ink);text-decoration:none}
 @media(prefers-reduced-motion:reduce){.photo-search .filter-toggle--chevron svg{transition:none}}
+
+/* スマホ：閉じているときの4つのタグと矢印が1行に収まるよう、矢印を少し細くする */
+@media(max-width:600px){.photo-search .filter-toggle--chevron{width:24px}}
