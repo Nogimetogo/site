@@ -192,6 +192,9 @@
             const [width, height] = project.imageDimensions?.[index] || [];
             if (width && height) {
               sizeBookmat(width, height);
+            } else if (img.complete && img.naturalWidth) {
+              // A cached image can be ready before its load event, so size the window now.
+              sizeBookmat(img.naturalWidth, img.naturalHeight);
             } else {
               img.addEventListener("load", () => sizeBookmat(img.naturalWidth, img.naturalHeight), { once: true });
             }
