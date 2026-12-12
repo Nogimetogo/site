@@ -18,6 +18,14 @@
   const shortDate = date => date ? date.slice(2).replaceAll('-', '') : '';
   const labels = { series: 'シリーズ', group: '作品', year: '撮影年', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
   const fields = Object.keys(labels);
+  const subjectGroupOrder = ['人', '建物', '乗り物', '自然', '道・線路'];
+  const subjectGroupOf = { 人物: '人', 人影: '人', 建物: '建物', 屋根: '建物', 窓: '建物', 階段: '建物', 自転車: '乗り物', 車: '乗り物', バス: '乗り物', 樹木: '自然', 草木: '自然', 花: '自然', 水面: '自然', 空: '自然', 動物: '自然', 道: '道・線路', 線路: '道・線路', 橋: '道・線路' };
+  const groupRank = value => { const index = subjectGroupOrder.indexOf(subjectGroupOf[value] ?? value); return index < 0 ? subjectGroupOrder.length : index; };
+  const sortOptions = (field, a, b) => {
+    if (field === 'group') return projectOrder.indexOf(b) - projectOrder.indexOf(a);
+    if (field === 'subjects') return groupRank(a) - groupRank(b) || a.localeCompare(b, 'ja');
+    return a.localeCompare(b, 'ja');
+  };
   const values = (photo, field) => {
     if (field === 'year') return photo.date ? [photo.date.slice(0, 4)] : [];
     if (field === 'series') return [displaySeries(photo.series)];
@@ -36,15 +44,32 @@
   dateTo.value = params.get('captureTo') ?? String(Math.max(0, captureDates.length - 1));
   const projectOrder = [...new Set(photos.map(photo => photo.group))];
   for (const field of fields) {
-    const options = [...new Set(photos.flatMap(photo => values(photo, field)))].sort((a, b) => field === 'group' ? projectOrder.indexOf(b) - projectOrder.indexOf(a) : a.localeCompare(b, 'ja'));
+    const options = [...new Set(photos.flatMap(photo => values(photo, field)))].sort((a, b) => sortOptions(field, a, b));
     if (!options.length) continue;
     const group = document.createElement('fieldset');
     group.className = 'filter-group';
     const heading = document.createElement('legend');
     heading.textContent = labels[field];
     group.append(heading);
+    if (field === 'subjects') {
+      // 被写体：最初は大分類だけを出し、大分類を選ぶとその下の語が出る
+      const majors = document.createElement('div');
+      majors.className = 'filter-buttons';
+      const requested = new Set([...params.getAll('subjectGroups'), ...params.getAll('subjects').map(value => subjectGroupOf[value])]);
+      for (const value of subjectGroupOrder.filter(major => options.some(option => subjectGroupOf[option] === major))) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'filter-chip';
+        button.dataset.field = 'subjectGroups';
+        button.dataset.value = value;
+        button.textContent = value;
+        button.setAttribute('aria-pressed', String(requested.has(value)));
+        majors.append(button);
+      }
+      group.append(majors);
+    }
     const buttons = document.createElement('div');
-    buttons.className = 'filter-buttons';
+    buttons.className = field === 'subjects' ? 'filter-buttons filter-buttons--sub' : 'filter-buttons';
     for (const value of options) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -56,7 +81,7 @@
       buttons.append(button);
     }
     group.append(buttons);
-    if (options.length > 6) {
+    if (options.length > 6 && field !== 'subjects') {
       const toggle = document.createElement('button');
       toggle.type = 'button';
       toggle.className = 'filter-toggle';
@@ -73,6 +98,15 @@
       const project = photos.find(photo => photo.group === button.dataset.value);
       button.hidden = Boolean(selected.series.length && project && !selected.series.includes(displaySeries(project.series)));
     });
+    const selectedGroups = [...groups.querySelectorAll('.filter-chip[data-field="subjectGroups"][aria-pressed="true"]')].map(button => button.dataset.value);
+    groups.querySelectorAll('.filter-chip[data-field="subjects"]').forEach(button => {
+      button.hidden = !selectedGroups.includes(subjectGroupOf[button.dataset.value]);
+    });
+    const subPanel = groups.querySelector('.filter-buttons--sub');
+    if (subPanel) subPanel.hidden = !selectedGroups.length;
+    // 絞り込みに使う被写体：選んだ語。語を選んでいない大分類は、その下の語すべて
+    const chosenSubjects = selected.subjects;
+    const subjectFilter = [...chosenSubjects, ...Object.keys(subjectGroupOf).filter(value => selectedGroups.includes(subjectGroupOf[value]) && !chosenSubjects.some(chosen => subjectGroupOf[chosen] === subjectGroupOf[value]))];
     groups.querySelectorAll('.filter-group').forEach(group => {
       const toggle = group.querySelector('.filter-toggle');
       if (!toggle) return;
@@ -107,7 +141,8 @@
       dateRangeFill.style.width = "0%";
       document.querySelector("#date-min").textContent = document.querySelector("#date-max").textContent = "";
     }
-    const filtered = photos.filter(photo => fields.every(field => !selected[field].length || selected[field].some(value => values(photo, field).includes(value))))
+    const filterValues = { ...selected, subjects: subjectFilter };
+    const filtered = photos.filter(photo => fields.every(field => !filterValues[field].length || filterValues[field].some(value => values(photo, field).includes(value))))
       .filter(photo => !dateAvailable || (Number(dateFrom.value) === 0 && Number(dateTo.value) === captureDates.length - 1) || (captureDateIndex.has(photo.captureDate) && captureDateIndex.get(photo.captureDate) >= Number(dateFrom.value) && captureDateIndex.get(photo.captureDate) <= Number(dateTo.value)))
       .sort((a, b) => (a.captureDate || '9999-12-31').localeCompare(b.captureDate || '9999-12-31') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
     results.replaceChildren();
@@ -158,18 +193,25 @@
       results.append(card);
     }
     const query = new URLSearchParams();
-    for (const field of fields) for (const value of selected[field]) query.append(field, value);
+    for (const field of fields) for (const value of filterValues[field]) query.append(field, value);
     if (dateAvailable) {
       query.set('captureFrom', dateFrom.value);
       query.set('captureTo', dateTo.value);
+    }
+    const address = new URLSearchParams();
+    for (const value of selectedGroups) address.append('subjectGroups', value);
+    for (const field of fields) for (const value of selected[field]) address.append(field, value);
+    if (dateAvailable) {
+      address.set('captureFrom', dateFrom.value);
+      address.set('captureTo', dateTo.value);
     }
     const galleryUrl = new URL('projects/art-press.html', location.href);
     galleryUrl.searchParams.set('slug', 'tag-search');
     if (catalogName !== 'pilot') galleryUrl.searchParams.set('catalog', catalogName);
     for (const [key, value] of query) galleryUrl.searchParams.append(key, value);
+    galleryUrl.searchParams.set('return', location.pathname + (address.size ? `?${address}` : ''));
     galleryLink.href = galleryUrl.href;
     galleryLink.setAttribute('aria-disabled', String(filtered.length === 0));
-    const address = new URLSearchParams(query);
     if (!dateAvailable) { address.delete('captureFrom'); address.delete('captureTo'); }
     history.replaceState(null, '', location.pathname + (address.size ? `?${address}` : ''));
   };
@@ -184,6 +226,11 @@
       groups.querySelectorAll('.filter-chip[data-field="group"][aria-pressed="true"]').forEach(item => {
         const project = photos.find(photo => photo.group === item.dataset.value);
         if (selectedSeries.length && project && !selectedSeries.includes(displaySeries(project.series))) item.setAttribute('aria-pressed', 'false');
+      });
+    }
+    if (button.dataset.field === 'subjectGroups' && button.getAttribute('aria-pressed') === 'false') {
+      groups.querySelectorAll('.filter-chip[data-field="subjects"][aria-pressed="true"]').forEach(item => {
+        if (subjectGroupOf[item.dataset.value] === button.dataset.value) item.setAttribute('aria-pressed', 'false');
       });
     }
     render();
