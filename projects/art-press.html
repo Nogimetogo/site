@@ -83,6 +83,21 @@
           presentation: "bookmat-fit-responsive", portraitMats: true, zoomable: true,
         };
       }
+      if (slug === "rothkoscope") {
+        // ROTHKOSCOPE の検索結果：ids に写真IDを結果の順で並べて渡す
+        const byId = new Map((window.nogimePhotoTagsSite || []).map((photo) => [photo.id, photo]));
+        const ids = (params.get("ids") || "").split(",").filter((id) => /^[\w-]+$/.test(id)).slice(0, 200);
+        const matches = ids.map((id) => byId.get(`site-${id}`)).filter(Boolean);
+        const title = (params.get("title") || "").slice(0, 160);
+        project = {
+          slug, title: title || "ROTHKOSCOPE",
+          category: "Photograph", kicker: "Photograph / ROTHKOSCOPE", year: "",
+          summary: [`検索結果 ${matches.length} 枚`],
+          images: matches.map((photo) => photo.siteImage),
+          imageCaptions: matches.map((photo) => `${photo.group} · ${String(photo.position).padStart(3, "0")}`),
+          presentation: "bookmat-fit-responsive", portraitMats: true, zoomable: true,
+        };
+      }
 
       function assetUrl(path) {
         if (!path) return "";
@@ -92,7 +107,9 @@
 
       if (project) {
         document.title = `${project.title} | Nogime togo`;
-      const returnUrl = slug === "tag-search"
+      const returnUrl = slug === "rothkoscope"
+        ? "../index.html#rothkoscope"
+        : slug === "tag-search"
         ? "../photo-explore.html" + (() => { const q = new URLSearchParams(tagQuery); if (params.has("captureFrom")) q.set("captureFrom", params.get("captureFrom")); if (params.has("captureTo")) q.set("captureTo", params.get("captureTo")); return q.size ? `?${q}` : ""; })()
         : ["Street", "Velo", "Urban"].includes(project.category)
           ? "../photo-explore.html?series=" + encodeURIComponent(["Street", "Urban"].includes(project.category) ? "Street / Urban" : project.category) + "&group=" + encodeURIComponent(project.title)

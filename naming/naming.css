@@ -1,0 +1,11 @@
+/* ROTHKOSCOPE 作品キャプション：番号（小さく控えめ）と作品名の二段。色面より目立たせない */
+.rothkoscope__caption{grid-column:2;grid-row:3;margin:2px 0 0;min-height:4.6em;color:var(--ink);line-height:1.5;transition:opacity 1.2s ease,filter 1.2s ease}
+.rothkoscope__caption.is-changing{opacity:0;filter:blur(3px);transition-duration:.6s}
+.rothkoscope__number{display:block;font-size:10px;letter-spacing:.12em;color:var(--muted)}
+.rothkoscope__title{display:block;font-size:14px;letter-spacing:.08em;font-weight:400}
+.rothkoscope__title-en{display:block;margin-top:1px;font-size:11px;letter-spacing:.04em;color:var(--muted);font-style:italic}
+@media(prefers-reduced-motion:reduce){.rothkoscope__caption{transition:none}}
+@media(max-width:600px){
+  .rothkoscope__caption{min-height:6.2em}
+  .rothkoscope__title{font-size:13px}
+}

@@ -7,6 +7,8 @@
     <meta name="description" content="Nogime togoの写真、建築、アート作品をまとめたポートフォリオサイト。">
     <link rel="stylesheet" href="./styles.css?v=20261212-logo-restore-1">
     <link rel="stylesheet" href="./photo-search.css?v=works-embed-10">
+    <link rel="stylesheet" href="./rothkoscope.css?v=rothkoscope-20261212">
+    <link rel="stylesheet" href="./naming/naming.css?v=rothkoscope-20261212">
   </head>
   <body>
     <header class="site-header">
@@ -105,6 +107,7 @@
             <a href="#photo-search" role="button" aria-expanded="false" aria-controls="photo-search" data-photo-search-toggle>Street / Urban</a>
             <button type="button" data-category="Art">Art</button>
             <button type="button" data-category="Press">Press</button>
+            <a href="#rothkoscope" role="button" aria-expanded="false" aria-controls="rothkoscope" data-rothkoscope-toggle>ROTHKOSCOPE</a>
           </div>
           <section class="architecture-counter" aria-label="Works counters">
             <article class="architecture-counter__metric" data-counter-category="Architecture">
@@ -149,6 +152,22 @@
           </form>
           <p id="match-count" class="match-count" aria-live="polite" aria-atomic="true"><a id="view-gallery" class="count-link" href="./projects/art-press.html?slug=tag-search" title="選んだ写真を作品ページで見る"><span id="match-count-number">0</span> Photographs<span class="count-link-arrow" aria-hidden="true">→</span></a></p>
           <div id="results" class="grid"></div>
+        </section>
+        <section id="rothkoscope" class="rothkoscope" aria-label="ROTHKOSCOPE" hidden>
+          <p class="rothkoscope__status" role="status"></p>
+          <div class="rothkoscope__studio">
+            <div class="rothkoscope__bars">
+              <div class="rothkoscope__strip" data-tone="muted" role="group" aria-label="Muted colors"></div>
+              <div class="rothkoscope__strip" data-tone="bright" role="group" aria-label="Bright colors"></div>
+            </div>
+            <canvas class="rothkoscope__canvas" width="420" height="630" tabindex="0" role="button" aria-label="Randomize colors and composition"></canvas>
+            <div class="rothkoscope__views" role="group" aria-label="Palette view">
+              <button type="button" data-view="gradient" aria-pressed="true">Gradient</button>
+              <button type="button" data-view="chart" aria-pressed="false">Chart</button>
+            </div>
+          </div>
+          <p class="rothkoscope__count" aria-live="polite"></p>
+          <div class="photo-search rothkoscope__photos"><div class="grid rothkoscope__results"></div></div>
         </section>
         <div class="masonry-grid" aria-label="Selected works"></div>
       </section>
@@ -206,6 +225,11 @@
     <script src="./data/projects.js?v=20261206-new-series"></script>
     <script src="./main.js?v=street-urban-combined"></script>
     <script src="./works-photo-search.js?v=tags-20261212-ledger"></script>
+    <script src="./naming/naming-config.js?v=rothkoscope-20261212"></script>
+    <script src="./naming/naming-dictionary.js?v=rothkoscope-20261212"></script>
+    <script src="./naming/naming-templates.js?v=rothkoscope-20261212"></script>
+    <script src="./naming/naming-engine.js?v=rothkoscope-20261212"></script>
+    <script src="./rothkoscope.js?v=rothkoscope-20261212"></script>
   </body>
 </html>
 
