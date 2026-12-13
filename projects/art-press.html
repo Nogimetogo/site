@@ -128,7 +128,22 @@
         document.querySelector("[data-project-year]").textContent = project.year;
         document.querySelector("[data-project-title]").textContent = project.title;
         // ROTHKOSCOPE の長い番号がスマホで横にはみ出さないよう、どこでも折り返せるようにする
-        if (slug === "rothkoscope") document.querySelector("[data-project-title]").style.overflowWrap = "anywhere";
+        if (slug === "rothkoscope") {
+          const heading = document.querySelector("[data-project-title]");
+          heading.style.overflowWrap = "anywhere";
+          // 番号（No.…）は小さい文字で1行に、作品名は改行してその下に出す
+          const parts = project.title.match(/^(No\.\S+)\s+(.+)$/);
+          if (parts) {
+            const number = document.createElement("span");
+            number.textContent = parts[1];
+            number.style.cssText = "display:block;font-size:.3em;line-height:1.4;white-space:nowrap;overflow-wrap:normal;margin-bottom:.35em;letter-spacing:.04em";
+            const name = document.createElement("span");
+            name.textContent = parts[2];
+            name.style.display = "block";
+            heading.replaceChildren(number, name);
+            heading.setAttribute("aria-label", project.title);
+          }
+        }
         document.querySelector("[data-project-images]").setAttribute("aria-label", `${project.title} images`);
         const usesBookmat = project.presentation?.startsWith("bookmat");
         document.body.classList.toggle("art-gallery-page", usesBookmat);
