@@ -2,11 +2,11 @@
   'use strict';
   const root = document.querySelector('[data-catalog]');
   const catalogName = root?.dataset.catalog || 'pilot';
-  // トップページ（WORKS の Street / Urban）に組み込んだときは、戻り先を photo-explore.html（トップへ転送）にする
+  // トップページ（WORKS の Art Photograph）に組み込んだときは、戻り先を photo-explore.html（トップへ転送）にする
   const embedded = Boolean(root && root !== document.body);
   const returnPath = embedded ? location.pathname.replace(/[^/]*$/, '') + 'photo-explore.html' : location.pathname;
-  // 同じ写真が別の作品に入っているとき、検索結果には1枚だけ出す（data/photo-duplicates-site.js）
-  const duplicates = (catalogName === 'site' && window.nogimePhotoDuplicatesSite) || {};
+  // 2026-12-13 Art Photograph 1シリーズにまとめ、同じ写真は1枚だけになった（重複表 photo-duplicates-site.js は廃止）
+  const duplicates = {};
   const photos = ({ full: window.nogimePhotoTagsFull, site: window.nogimePhotoTagsSite, pilot: window.nogimePhotoTags })[catalogName] || [];
   const form = document.querySelector('#filters');
   const results = document.querySelector('#results');
@@ -20,11 +20,13 @@
   let previousCount = null;
   const captureDates = [...new Set(photos.map(photo => photo.captureDate).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date || "")))].sort();
   const captureDateIndex = new Map(captureDates.map((date, index) => [date, index]));
-  const displaySeries = series => ['Street', 'Urban'].includes(series) ? 'Street / Urban' : series;
+  // 旧シリーズ（Street / Urban / Velo）の指定は Art Photograph として扱う
+  const legacySeriesNames = ['Street', 'Urban', 'Street / Urban', 'Velo'];
+  const displaySeries = series => legacySeriesNames.includes(series) ? 'Art Photograph' : series;
   const shortDate = date => date ? date.slice(2).replaceAll('-', '') : '';
-  const labels = { series: 'シリーズ', group: '作品', year: '撮影日', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
+  const labels = { series: 'シリーズ', group: '作品', year: '撮影日', theme: 'テーマ', place: '場所', photographConcept: 'Photograph Concept', subjects: '被写体', visualMethods: '表現', colorMode: '色' };
   const fields = Object.keys(labels);
-  // トップページの検索では「シリーズ」「作品」の欄を出さない。URLで指定された条件（Street / Urban、Velo など）は絞り込みに使う
+  // トップページの検索では「シリーズ」「作品」の欄を出さない。URLで指定された条件は絞り込みに使う
   const hiddenFields = embedded ? ['series', 'group'] : [];
   const subjectGroupOrder = ['人', '建物', '乗り物', '自然', '道・線路'];
   const subjectGroupOf = { 人物: '人', 人影: '人', 建物: '建物', 屋根: '建物', 窓: '建物', 階段: '建物', 自転車: '乗り物', 車: '乗り物', バス: '乗り物', 樹木: '自然', 草木: '自然', 花: '自然', 水面: '自然', 空: '自然', 動物: '自然', 道: '道・線路', 線路: '道・線路', 橋: '道・線路' };
@@ -52,9 +54,11 @@
   // （見えない作品の絞り込みが残り、年タグなどを選んでも0枚になるため）
   if (embedded) params.delete('group');
   const legacySeries = params.getAll('series');
-  if (legacySeries.some(value => ['Street', 'Urban'].includes(value))) {
+  if (legacySeries.some(value => legacySeriesNames.includes(value))) {
     params.delete('series');
     for (const value of [...new Set(legacySeries.map(displaySeries))]) params.append('series', value);
+    // 旧 Velo シリーズは、自転車に乗りながら撮影した写真のタグ「velo」で絞り込む
+    if (legacySeries.includes('Velo') && !params.getAll('theme').includes('velo')) params.append('theme', 'velo');
   }
   // トップページで絞り込みの指定がないときは、直近の撮影月（YYYY/MM）を選んだ状態で開く
   if (embedded && !fields.some(field => !hiddenFields.includes(field) && params.has(field)) && !params.has('subjectGroups')) {

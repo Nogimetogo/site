@@ -183,7 +183,7 @@ function getPhotographCoverTheme(project) {
 
 function renderProjects(category) {
   galleryGrid.innerHTML = "";
-  galleryGrid.classList.toggle("is-art-gallery", ["Art", "Press", "Street", "Velo", "Urban"].includes(category));
+  galleryGrid.classList.toggle("is-art-gallery", ["Art", "Press", "Art Photograph"].includes(category));
   galleryGrid.classList.toggle("is-photograph-gallery", category === "Conceptual Photograph");
   setCounterActiveCategory(category);
 
@@ -328,7 +328,7 @@ if (navObserver) {
 }
 document.querySelectorAll(".reveal").forEach((item) => revealObserver.observe(item));
 const categoryParam = new URLSearchParams(window.location.search).get("category");
-if (["Street", "Velo", "Urban"].includes(categoryParam)) {
+if (["Street", "Velo", "Urban", "Art Photograph"].includes(categoryParam)) {
   window.location.replace(`./photo-explore.html?series=${encodeURIComponent(categoryParam)}`);
 }
 const requestedCategory = categoryParam === "Photograph" ? "Conceptual Photograph" : categoryParam === "Art/Press" ? "Art" : categoryParam;

@@ -1,4 +1,4 @@
-/* Street / Urban photo search, opened under the WORKS tabs on the top page. */
+/* Art Photograph photo search, opened under the WORKS tabs on the top page. */
 .category-tabs a.is-active{border-color:var(--ink);background:var(--ink);color:var(--paper)}
 .gallery-section.is-photo-search .masonry-grid,
 .gallery-section.is-photo-search .architecture-counter{display:none}

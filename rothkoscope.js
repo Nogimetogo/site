@@ -6,8 +6,8 @@
   const section = document.querySelector('#gallery');
   if (!toggle || !panel || !section) return;
   const status = panel.querySelector('.rothkoscope__status');
-  const DATA_SRC = './data/photo-colors-site.js?v=rothkoscope-20261212';
-  const TAGS_SRC = './data/photo-tags-site.js?v=tags-20261212-ledger';
+  const DATA_SRC = './data/photo-colors-site.js?v=rothkoscope-ap-20261213';
+  const TAGS_SRC = './data/photo-tags-site.js?v=tags-ap-20261213';
   const MAX_RESULTS = 60;
   const MAX_COLORS = 6;
   let loading = null;

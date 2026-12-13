@@ -1,4 +1,4 @@
-// WORKS の「Street / Urban」を押すと、その下に写真検索を開く。
+// WORKS の「Art Photograph」を押すと、その下に写真検索を開く。
 (() => {
   'use strict';
   const toggle = document.querySelector('[data-photo-search-toggle]');
@@ -7,8 +7,8 @@
   if (!toggle || !panel || !section) return;
   const status = panel.querySelector('.photo-search__status');
   const categoryButtons = [...document.querySelectorAll('.category-tabs button')];
-  const searchKeys = ['series', 'group', 'year', 'place', 'photographConcept', 'subjects', 'subjectGroups', 'visualMethods', 'colorMode', 'captureFrom', 'captureTo'];
-  const sources = ['./data/photo-tags-site.js?v=tags-20261212-ledger', './data/photo-duplicates-site.js?v=dedupe-20261212', './photo-explore.js?v=20261212-site-fixes-1'];
+  const searchKeys = ['series', 'group', 'year', 'place', 'theme', 'photographConcept', 'subjects', 'subjectGroups', 'visualMethods', 'colorMode', 'captureFrom', 'captureTo'];
+  const sources = ['./data/photo-tags-site.js?v=tags-ap-20261213', './photo-explore.js?v=ap-20261213'];
   let loading = null;
   const loadScript = (src) => new Promise((resolve, reject) => {
     const script = document.createElement('script');
@@ -29,7 +29,7 @@
   const open = ({ scroll = false } = {}) => {
     const url = new URL(location.href);
     const alreadyLoaded = Boolean(window.nogimePhotoSearch);
-    if (!alreadyLoaded && !searchKeys.some((key) => url.searchParams.has(key))) url.searchParams.set('series', 'Street / Urban');
+    if (!alreadyLoaded && !searchKeys.some((key) => url.searchParams.has(key))) url.searchParams.set('series', 'Art Photograph');
     url.searchParams.delete('category');
     url.hash = 'photo-search';
     history.replaceState(history.state, '', url);
