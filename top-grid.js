@@ -135,6 +135,8 @@ const topGrid = () => {
     const ks = tree.children, x0 = Math.min(...ks.map((k) => k.rect.x)), y0 = Math.min(...ks.map((k) => k.rect.y));
     tree.rect = { x: x0, y: y0, w: Math.max(...ks.map((k) => k.rect.x + k.rect.w)) - x0, h: Math.max(...ks.map((k) => k.rect.y + k.rect.h)) - y0 };
   }
+  // 大枠を動かす・広げる刻み：方眼の1/4マス
+  const q4 = (v) => Math.round(v * 4) / 4;
   const catOf = (n) => { let m = n; while (m.parent && m.parent.depth > 0) m = m.parent; return m.depth ? m.name : ''; };
   // 枠どうしは重ねない：重なる位置・大きさには動かない（ひとつ手前で止まる）
   const overlaps = (c, nc) => tree.children.some((k) => k !== c && nc.x < k.cell.x + k.cell.w && k.cell.x < nc.x + nc.w && nc.y < k.cell.y + k.cell.h && k.cell.y < nc.y + nc.h);
@@ -1095,14 +1097,14 @@ const topGrid = () => {
     }
     if (moveDrag && moveDrag.id === e.pointerId) {
       const c = moveDrag.c, S = moveDrag.start;
-      const nx = S.x + Math.round((wx(e.clientX) - moveDrag.wx) / U), ny = S.y + Math.round((wy(e.clientY) - moveDrag.wy) / U);
+      const nx = S.x + q4((wx(e.clientX) - moveDrag.wx) / U), ny = S.y + q4((wy(e.clientY) - moveDrag.wy) / U);
       const nc = { ...S, x: clamp(nx, -4, COLS + 3), y: clamp(ny, -6, 23) };
       if ((nc.x !== c.cell.x || nc.y !== c.cell.y) && !overlaps(c, nc)) { c.cell = nc; placeOne(c); relayoutOpen(tree); }
       return;
     }
     if (frameDrag && frameDrag.id === e.pointerId) {
       const c = frameDrag.c, S = frameDrag.start, ed = frameDrag.ed;
-      const gx = Math.round((wx(e.clientX) - OX) / U), gy = Math.round((wy(e.clientY) - OY) / U);
+      const gx = q4((wx(e.clientX) - OX) / U), gy = q4((wy(e.clientY) - OY) / U);
       let L = S.x, Rr = S.x + S.w, Tt = S.y, B = S.y + S.h;
       if (ed.l) L = Math.min(gx, Rr - 1); if (ed.r) Rr = Math.max(gx, L + 1);
       if (ed.t) Tt = Math.min(gy, B - 1); if (ed.b) B = Math.max(gy, Tt + 1);
