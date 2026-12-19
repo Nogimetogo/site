@@ -225,6 +225,15 @@ body.is-reading .veil.b { opacity:0; }
 .rk-frame .rothkoscope__status { position:absolute; left:10px; top:6px; margin:0; font-size:11px; }
 .rk-frame .rothkoscope__studio { grid-template-columns:auto auto; gap:8px 14px; justify-content:center; }
 .rk-frame .rothkoscope__canvas { width:auto; height:calc(var(--dh) - 20px - var(--caption) - 8px); aspect-ratio:2 / 3; }
-.rk-frame .rothkoscope__caption { max-width:calc((var(--dh) - 48px) * 2 / 3); }
+.rk-frame .rothkoscope__caption { max-width:calc((var(--dh) - 72px) * 2 / 3); }
 .read .rk-results { cursor:auto; --paper:#f7f7f5; --header-height:72px; }
 .read .rk-results .rothkoscope__count { margin-top:0; }
+/* ROTHKOSCOPE：枠の中の名前は折り返して全部見せる（番号の行と名前の行） */
+.rk-frame .rothkoscope { --caption:44px; }
+.rk-frame .rothkoscope__caption { height:auto; min-height:var(--caption); white-space:normal; overflow:visible; text-overflow:clip; line-height:1.35; align-self:end; }
+.rk-frame .rothkoscope__number { display:block; font-size:9px; }
+.rk-frame .rothkoscope__title { display:block; margin:0; font-size:12px; overflow-wrap:anywhere; }
+.rk-frame .rothkoscope__title-en { display:none; }
+/* 作品ページの題名：番号は小さく1行、名前はその下（art-press.html と同じ） */
+.read .project-title .rk-num { display:block; font-size:.3em; line-height:1.4; white-space:nowrap; margin-bottom:.35em; letter-spacing:.04em; }
+.read .project-title .rk-name { display:block; overflow-wrap:anywhere; }
