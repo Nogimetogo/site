@@ -52,7 +52,7 @@ const topGrid = () => {
     n.parent = parent; n.depth = depth; n.t = 0; n.open = false; n.name = n.name || n.title;
     // 作品の中に、さらに写真が入っている（近づくと分裂して出てくる）
     // Art Photograph は作品の中を4枚に分けず、寄ったらそのまま閲覧ウィンドウ（縦スクロール）へ
-    if (parent && parent.name === 'Art Photograph') { n.scrollOnly = true; n.capTitle = true; }
+    if (parent && parent.name === 'Art Photograph') { n.scrollOnly = true; }   // サムネイルに題名は出さない（Togo 12-19）
     // Conceptual Photograph は写真集。表紙は今のサイトの本の表紙、寄ると閲覧ウィンドウで本がひらく
     if (parent && parent.name === 'Conceptual Photograph' && n.book) n.scrollOnly = true;
     if (n.pics && depth >= 3 && !n.scrollOnly) {
@@ -573,9 +573,17 @@ const topGrid = () => {
     const num = String(n.idx + 1).padStart(2, '0');
     if (!n.text) g.fillText(`${num}  ${n.name}`, x, y + fs + 8, pw - 16);
     if (big && n.jp && !(n.open && n.allKids)) { g.font = `${fs * .9}px ${SANS}`; g.fillStyle = MUTED; g.fillText(n.jp, x, y + fs * 2.6 + 8); }
-    if (big && n.open && n.hiddenN > 0) {   // 枠に入りきらない作品の数（広げると現れる）
+    if (big) n.keyBtn = null;
+    if (big && n.open && n.hiddenN > 0) {   // 枠に入りきらない作品の数と、枠を1マス広げる鍵型ボタン
+      const band = U / 4 * view.s, bs = clamp(band * .62, 18, 26), bx = sx(R.x + R.w) - 28 - bs, by = y + (band - bs) / 2;
+      if (pw > 120) {
+        n.keyBtn = { x: bx - 6, y: by - 6, w: bs + 12, h: bs + 12 };   // 押せる範囲は少し広く
+        g.strokeStyle = 'rgba(32,32,32,.28)'; g.lineWidth = 1; g.strokeRect(bx + .5, by + .5, bs - 1, bs - 1);
+        const q = bs * .26, cx = bx + bs / 2, cy = by + bs / 2;
+        pen(cx + q, cy - q, cx + q, cy + q, .9, 1.4, n.idx * 3.1); pen(cx + q, cy + q, cx - q, cy + q, .9, 1.4, n.idx * 3.1 + 1);
+      }
       g.font = `${fs * .85}px ${SANS}`; g.fillStyle = MUTED; g.textAlign = 'right';
-      g.fillText(`${n.children.length} / ${n.allKids.length}`, sx(R.x + R.w) - Math.min(14, pw * .06), y + fs + 8); g.textAlign = 'left';
+      g.fillText(`${n.children.length} / ${n.allKids.length}`, pw > 120 ? bx - 8 : sx(R.x + R.w) - Math.min(14, pw * .06), y + fs + 8); g.textAlign = 'left';
     }
     g.globalAlpha = 1;
   }
@@ -871,6 +879,7 @@ const topGrid = () => {
       });
     })(tree);
     drawNode(tree, clamp((intro - .7) / .3));
+    placeRothko();
     // 履歴の継ぎ目：一度ひらいた区画の境界が、細い線として残る
     if (wayMode === 'trace') visited.forEach((v) => {
       if (v.open || !v.ops) return;
@@ -965,9 +974,37 @@ const topGrid = () => {
   }
   // 元サイトの Art Photograph の写真検索と ROTHKOSCOPE（top-grid.html の #site-embeds にある元のままの部品）
   const embedHost = document.getElementById('site-embeds');
+  // ROTHKOSCOPE：ラボ（色の帯と色面）は方眼の枠の中に置いて、その場で操作する。合う写真は閲覧ウィンドウに並べる
+  const rkFrame = document.getElementById('rkFrame'), rkPanel = document.getElementById('rothkoscope'), rkToggle = document.querySelector('[data-rothkoscope-toggle]');
+  const rkResults = document.createElement('div'); rkResults.className = 'rothkoscope rk-results'; embedHost.append(rkResults);
+  const rkNode = tree.children.find((c) => c.rothko);
+  let rkState = 0;
+  function ensureRothko() {
+    if (rkState) return; rkState = 1;
+    rkFrame.append(rkPanel); rkToggle.click();   // 元の rothkoscope.js で読み込み・起動
+    const t = setInterval(() => {
+      if (!rkPanel.querySelector('.rothkoscope__swatch')) return;
+      clearInterval(t); rkState = 2;
+      rkResults.append(rkPanel.querySelector('.rothkoscope__count'), rkPanel.querySelector('.rothkoscope__photos'));
+      rkPanel.querySelector('canvas').click();   // 最初の色面はランダム（色面を押したときと同じ）
+    }, 200);
+  }
+  const RK_W = 360;   // 枠の中のラボの組み幅（px）。枠の大きさに合わせて拡大縮小する
+  function placeRothko() {
+    if (!rkNode) return;
+    const R = rkNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
+    const on = pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;
+    if (on) ensureRothko();
+    rkFrame.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    const dh = RK_W * (R.h - band) / R.w;
+    rkFrame.style.width = RK_W + 'px'; rkFrame.style.height = dh + 'px'; rkFrame.style.setProperty('--dh', dh + 'px');
+    rkFrame.style.transform = `translate(${X}px, ${Y}px) scale(${pw / RK_W})`;
+    rkFrame.style.pointerEvents = focus === rkNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ操作できる（それまでは方眼の移動・拡大）
+  }
   const embeds = {
     search: { panel: document.getElementById('photo-search'), toggle: document.querySelector('[data-photo-search-toggle]') },
-    rothko: { panel: document.getElementById('rothkoscope'), toggle: document.querySelector('[data-rothkoscope-toggle]') },
+    rothko: { panel: rkResults, toggle: null },
   };
   // 作品の写真をクリックすると大きく見る（art-press.html の image-lightbox と同じ）
   const lightbox = document.getElementById('lightbox'), lightboxContent = lightbox.firstElementChild;
@@ -1002,8 +1039,9 @@ const topGrid = () => {
     if (body && !n.rothko) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
     rArt.append(head);
     const em = n.search ? embeds.search : n.rothko ? embeds.rothko : null;
+    if (n.rothko) ensureRothko();
     if (em && em.panel) {   // 元のサイトの部品をそのまま置いて、元のボタンで開く
-      rArt.append(em.panel); em.toggle.click();
+      rArt.append(em.panel); if (em.toggle) em.toggle.click();
     } else if (isList) {   // NEWS・PROFILE：文字の一覧
       n.children.forEach((k) => {
         const art = document.createElement('section'); art.className = 'txt';
@@ -1233,7 +1271,18 @@ const topGrid = () => {
     if (e.key !== 'Escape') return;
     if (lightbox.classList.contains('is-open')) lightbox.click(); else if (readFor) backFromRead(); else if (focus.parent) go(focus.parent);
   });
+  // 鍵型ボタン：押すたびに枠を1マス広げる（右→下→左→上の順に、ほかの枠に重ならない向きへ）
+  function growFrame(c) {
+    const { x, y, w, h } = c.cell;
+    const tries = [{ x, y, w: w + 1, h }, { x, y, w, h: h + 1 }, { x: x - 1, y, w: w + 1, h }, { x, y: y - 1, w, h: h + 1 }];
+    const nc = tries.find((t) => t.x >= -4 && t.x + t.w <= COLS + 4 && t.y >= -6 && t.y + t.h <= 24 && !overlaps(c, t));
+    if (!nc) return;
+    c.cell = nc; c.pinned = true; placeOne(c); relayoutOpen(tree);
+    if (focus === c) fitTo(c, 500);
+  }
   function tap(X, Y) {
+    const kb = tree.children.find((c) => c.keyBtn && X >= c.keyBtn.x && X <= c.keyBtn.x + c.keyBtn.w && Y >= c.keyBtn.y && Y <= c.keyBtn.y + c.keyBtn.h);
+    if (kb && (!readFor || Y < readTop())) { growFrame(kb); return; }
     if (readFor) {   // 作品ページを開いているとき：上の方眼をクリックすると戻る。カテゴリーの一覧（検索など）を見ているときは、押した作品へ
       const h = hitTest(X, Y);
       if (readFor.depth === 1 && h && h !== readFor && isAncestor(readFor, h)) go(h); else backFromRead();
@@ -1291,8 +1340,8 @@ const topGrid = () => {
     }
     focusT = clamp(focusT + .02);
     // 寄って一つのコンテンツが選ばれた状態（太枠で分かれ、指を離して止まった）になったら、そのまま縦スクロールの閲覧ウィンドウを開く
-    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 600) {
-      const pick = [...soloList].reverse().find((k) => (k.sub || (k.work && k.open && k.t >= 1) || k.scrollOnly) && Math.max(k.rect.w * view.s / W, k.rect.h * view.s / (H * .45)) > .6);
+    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 1400) {   // 分割は早く、作品ページが開くのは止まってから1.4秒
+      const pick = [...soloList].reverse().find((k) => (k.sub || (k.work && k.open && k.t >= 1) || k.scrollOnly) && Math.max(k.rect.w * view.s / W, k.rect.h * view.s / (H * .45)) > .78);
       const tgt = pick && (pick.sub ? pick.parent : pick);
       if (pick && tgt !== focus && tgt !== dismissed) go(pick);
       if (!pick) dismissed = null;

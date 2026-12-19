@@ -219,3 +219,12 @@ body.is-reading .project-return.on-dark { color:rgba(238,234,225,.42); }
 body.is-reading .veil.b { opacity:0; }
 .read .project-meta { max-width:none; }
 .read .project-summary { max-width:760px; }
+/* ---- ROTHKOSCOPE：方眼の枠の中にラボ（色の帯・色面・名前）を置く。枠の大きさに合わせて拡大縮小 ---- */
+.rk-frame { position:fixed; left:0; top:0; z-index:3; display:none; transform-origin:0 0; overflow:hidden; --paper:#f7f7f5; --header-height:72px; }
+.rk-frame .rothkoscope { height:100%; display:flex; align-items:center; justify-content:center; padding:10px; animation:none; position:relative; }
+.rk-frame .rothkoscope__status { position:absolute; left:10px; top:6px; margin:0; font-size:11px; }
+.rk-frame .rothkoscope__studio { grid-template-columns:auto auto; gap:8px 14px; justify-content:center; }
+.rk-frame .rothkoscope__canvas { width:auto; height:calc(var(--dh) - 20px - var(--caption) - 8px); aspect-ratio:2 / 3; }
+.rk-frame .rothkoscope__caption { max-width:calc((var(--dh) - 48px) * 2 / 3); }
+.read .rk-results { cursor:auto; --paper:#f7f7f5; --header-height:72px; }
+.read .rk-results .rothkoscope__count { margin-top:0; }
