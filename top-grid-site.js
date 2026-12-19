@@ -21,8 +21,10 @@ window.SITE_READY = (async () => {
       spreads: p.spreads ? p.spreads.map((o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' && v.includes('/') ? './' + v.replace(/^\.?\//, '') : v]))) : null };
     return w;
   };
-  const works = CATS.map(([name, way]) => ({ name, way, children: all.filter((p) => p.category === name).map(work) }));
-  works.push({ title: 'ROTHKOSCOPE', year: '色で写真を探す', img: 'assets/top-grid/rothkoscope.jpg', url: './index.html?view=rothkoscope#rothkoscope', summary: '写真を色で探すツール。', c: '#efeeec', cf: .482 });
+  // Art Photograph は元サイトと同じく、タグボタンで写真を絞り込む検索（search）を閲覧ウィンドウに置く
+  const works = CATS.map(([name, way]) => ({ name, way, search: name === 'Art Photograph', children: all.filter((p) => p.category === name).map(work) }));
+  // ROTHKOSCOPE は元サイトの色検索をそのまま閲覧ウィンドウに置く
+  works.push({ title: 'ROTHKOSCOPE', year: 'Color search', img: 'assets/top-grid/rothkoscope.jpg', rothko: true, summary: '写真を色で探すツール。', c: '#efeeec', cf: .482 });
 
   let news = [];
   try {

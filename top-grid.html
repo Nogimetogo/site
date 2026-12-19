@@ -6,8 +6,11 @@
 <title>Nogime togo</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="Nogime togo（ノギメトゴウ）の写真、建築、アート作品。方眼の入口から、寄るほど作品が分かれていく。">
-<link rel="stylesheet" href="./book.css?v=20261218">
-<link rel="stylesheet" href="./top-grid.css?v=20261218">
+<link rel="stylesheet" href="./book.css?v=20261219">
+<link rel="stylesheet" href="./photo-search.css?v=20261212-site-fixes-1">
+<link rel="stylesheet" href="./rothkoscope.css?v=rothkoscope-20261212-dots">
+<link rel="stylesheet" href="./naming/naming.css?v=20261212-site-fixes-1">
+<link rel="stylesheet" href="./top-grid.css?v=20261219">
 </head>
 <body>
 <header>
@@ -15,21 +18,65 @@
     <a class="brand" href="./top-grid.html" aria-label="Nogime togo home">Nogime togo</a>
     <p class="brand-tagline">Draw | Build | Place</p>
   </div>
+  <nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
+    <a href="#works" data-go="WORKS">WORKS</a>
+    <a href="#news" data-go="NEWS">NEWS</a>
+    <a href="#profile" data-go="PROFILE">PROFILE</a>
+    <a href="#contact" data-go="CONTACT">CONTACT</a>
+    <a href="#ways" class="ways-toggle" role="button" aria-expanded="false">分け方</a>
+    <div class="ways" id="ways"><span>分け方</span></div>
+  </nav>
   <button class="menu-button" type="button" aria-expanded="false" aria-controls="primaryNav">MENU</button>
 </header>
-<nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
-  <a href="#works" data-go="WORKS">WORKS</a>
-  <a href="#news" data-go="NEWS">NEWS</a>
-  <a href="#profile" data-go="PROFILE">PROFILE</a>
-  <a href="#contact" data-go="CONTACT">CONTACT</a>
-  <div class="ways" id="ways"><span>分け方</span></div>
-</nav>
 <div class="veil t"></div><div class="veil b"></div>
 <nav class="crumb" id="crumb" aria-label="現在の場所"></nav>
 <canvas id="c" aria-label="作品の方眼"></canvas>
 <p class="hint" id="hint">タップで入る ・ 寄ると分かれる ・ 長押しで動かす</p>
 <aside class="sheet" id="sheet"><div class="meta" id="sMeta"></div><h2 id="sTitle"></h2><p id="sText"></p><a id="sLink">作品ページへ →</a></aside>
 <div class="read" id="read"><div class="space" id="rSpace"></div><article id="rArt"></article></div>
+<p class="project-return" id="readReturn">Click anywhere to return</p>
+<div class="image-lightbox" id="lightbox" aria-hidden="true"><div class="image-lightbox__content"></div><span class="image-lightbox__hint">Click to close</span></div>
+
+<!-- 元サイトの Art Photograph の写真検索と ROTHKOSCOPE（index.html と同じ部品。開くと閲覧ウィンドウへ移す） -->
+<div id="site-embeds" hidden>
+  <section id="gallery" class="gallery-section">
+    <a href="#photo-search" role="button" aria-expanded="false" aria-controls="photo-search" data-photo-search-toggle>Art Photograph</a>
+    <a href="#rothkoscope" role="button" aria-expanded="false" aria-controls="rothkoscope" data-rothkoscope-toggle>ROTHKOSCOPE</a>
+  </section>
+  <section id="photo-search" class="photo-search" data-catalog="site" aria-label="Art Photograph の写真検索" hidden>
+    <p class="photo-search__status" role="status"></p>
+    <section class="chronology" aria-label="撮影日の範囲で絞り込む" hidden>
+      <div class="chronology-heading"><span>撮影日の範囲</span><output id="date-range-value"></output></div>
+      <div class="date-range-control" id="date-range-control">
+        <div class="date-range-track"><span id="date-range-fill"></span></div>
+        <input id="date-from" type="range" min="0" max="0" value="0" aria-label="撮影日の開始日">
+        <input id="date-to" type="range" min="0" max="0" value="0" aria-label="撮影日の終了日">
+      </div>
+      <div class="chronology-ends"><span id="date-min"></span><span id="date-max"></span></div>
+    </section>
+    <form id="filters" aria-label="写真を絞り込む">
+      <div id="filter-groups" class="filter-groups"></div>
+    </form>
+    <p id="match-count" class="match-count" aria-live="polite" aria-atomic="true"><a id="view-gallery" class="count-link" href="./projects/art-press.html?slug=tag-search" title="選んだ写真を作品ページで見る"><span id="match-count-number">0</span> Photographs<span class="count-link-arrow" aria-hidden="true">→</span></a></p>
+    <div id="results" class="grid"></div>
+  </section>
+  <section id="rothkoscope" class="rothkoscope" aria-label="ROTHKOSCOPE" hidden>
+    <p class="rothkoscope__status" role="status"></p>
+    <div class="rothkoscope__studio">
+      <div class="rothkoscope__bars">
+        <div class="rothkoscope__strip" data-tone="muted" role="group" aria-label="Muted colors"></div>
+        <div class="rothkoscope__strip" data-tone="bright" role="group" aria-label="Bright colors"></div>
+      </div>
+      <canvas class="rothkoscope__canvas" width="420" height="630" tabindex="0" role="button" aria-label="Randomize colors and composition"></canvas>
+      <div class="rothkoscope__views" role="group" aria-label="Palette view">
+        <button type="button" data-view="gradient" aria-pressed="true">Gradient</button>
+        <button type="button" data-view="chart" aria-pressed="false">Chart</button>
+      </div>
+    </div>
+    <p class="rothkoscope__count" aria-live="polite"></p>
+    <div class="photo-search rothkoscope__photos"><div class="grid rothkoscope__results"></div></div>
+  </section>
+</div>
 
 <!-- 作品データは今のサイトと同じものを読む -->
 <script src="./data/photograph-projects.js?v=works-seven-categories"></script>
@@ -40,8 +87,14 @@
 <script src="./data/photograph-projects-9.js?v=20261123-crown-line-l1003275-l1003258"></script>
 <script src="./data/architecture-projects.js?v=works-seven-categories"></script>
 <script src="./data/projects.js?v=ap-20261213"></script>
-<script src="./data/top-grid-colors.js?v=20261218"></script>
-<script src="./top-grid-site.js?v=20261218"></script>
-<script src="./top-grid.js?v=20261218"></script>
+<script src="./data/top-grid-colors.js?v=20261219"></script>
+<script src="./top-grid-site.js?v=20261219"></script>
+<script src="./top-grid.js?v=20261219"></script>
+<script src="./works-photo-search.js?v=20261212-site-fixes-1"></script>
+<script src="./naming/naming-config.js?v=rothkoscope-20261212"></script>
+<script src="./naming/naming-dictionary.js?v=rothkoscope-20261212"></script>
+<script src="./naming/naming-templates.js?v=rothkoscope-20261212"></script>
+<script src="./naming/naming-engine.js?v=rothkoscope-20261212"></script>
+<script src="./rothkoscope.js?v=20261212-site-fixes-1"></script>
 </body>
 </html>
