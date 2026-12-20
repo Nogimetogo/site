@@ -845,8 +845,10 @@ const topGrid = () => {
       const R = c.rect, X0 = sx(R.x), Y0 = sy(R.y), X1 = sx(R.x + R.w), Y1 = sy(R.y + R.h);
       if (X1 < 0 || X0 > W || Y1 < 0 || Y0 > H) return;
       let rv = (c.dr ? c.rv : 1) * reveal * alpha;
-      if (solo && c !== solo) rv *= 1 - .8 * sep;   // 切り取らずに、濃度を下げていく
-      if (hv && c !== hoverLead) rv *= 1 - .45 * hv;
+      // 切り取らずに、濃度を下げていく。カーソルをのせたものは濃度100%に戻り、中央のものも含めてほかが薄くなる
+      let d = solo && c !== solo ? .8 * sep : 0;
+      if (hv) d = c === hoverLead ? d * (1 - hv) : Math.max(d, (c === solo ? .8 * sep : .45) * hv, .45 * hv);
+      rv *= 1 - d;
       if (moveDrag && moveDrag.c === c) { const P = [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.h], [R.x, R.y + R.h]]; for (let k = 0; k < 4; k++) wline(P[k][0], P[k][1], P[(k + 1) % 4][0], P[(k + 1) % 4][1], .95, 2.6); }
       if (c.work) {   // 作品：閉じているあいだは表紙、近づくと中の写真に分かれる
         const f = c.open ? clamp(c.t * 3) : 0;
@@ -1059,19 +1061,66 @@ const topGrid = () => {
   const apFrame = document.getElementById('apFrame'), apPanel = document.getElementById('photo-search'), apToggle = document.querySelector('[data-photo-search-toggle]');
   const apNode = tree.children.find((c) => c.search);
   const apResults = document.createElement('div'); apResults.className = 'photo-search ap-results'; embedHost.append(apResults);
-  let apState = 0, apOn = false, apDW = 0;
+  let apState = 0, apOn = false, apDW = 0, apSc = 0;
   function ensureSearch() {
     if (apState) return; apState = 1;
     apFrame.append(apPanel); apToggle.click();   // 元の works-photo-search.js / photo-explore.js で読み込み・表示
+    apTagsWait();
+  }
+  // 枠の中のタグ：写真表現（visualMethods）の欄は出さない。テーマの velo は場所タグの先頭へ。場所タグは閉じているとき5つ
+  const PLACE_LIMIT = 5;
+  function apTagsWait() {
+    const fg = apPanel.querySelector('#filter-groups');
+    if (!fg || !fg.querySelector('.filter-chip[data-field="place"]')) { setTimeout(apTagsWait, 150); return; }
+    const groupOf = (f) => { const b = fg.querySelector(`.filter-chip[data-field="${f}"]`); return b && b.closest('.filter-group'); };
+    const vm = groupOf('visualMethods'); if (vm) vm.remove();
+    const place = groupOf('place'), placeBtns = place.querySelector('.filter-buttons'), theme = groupOf('theme');
+    if (theme && theme !== place) {
+      const chips = [...theme.querySelectorAll('.filter-chip')];
+      chips.sort((a, b) => (b.dataset.value === 'velo') - (a.dataset.value === 'velo')).reverse().forEach((c) => placeBtns.prepend(c));
+      theme.remove();
+    }
+    const fix = () => {
+      const tg = place.querySelector('.filter-toggle'); if (!tg) return;
+      const open = tg.getAttribute('aria-expanded') === 'true';
+      let n = 0; const chips = [...place.querySelectorAll('.filter-chip')];
+      chips.forEach((c) => {
+        const sel = c.getAttribute('aria-pressed') === 'true', hide = !open && !sel && n >= PLACE_LIMIT;
+        if (!hide && !sel) n++;
+        if (c.hidden !== hide) c.hidden = hide;
+      });
+      const th = chips.length <= PLACE_LIMIT; if (tg.hidden !== th) tg.hidden = th;
+      apFitKey = '';
+    };
+    new MutationObserver(fix).observe(place, { subtree: true, attributes: true, attributeFilter: ['hidden', 'aria-pressed', 'aria-expanded'] });
+    fix();
+  }
+  // 枠の中では、下で見切れる写真は出さない（入りきる段まで。残りは作品ページで見る）
+  let apFitKey = '';
+  function apFit() {
+    const lim = apFrame.clientHeight - 16;
+    const cs = [...apPanel.querySelectorAll('#results .card')];
+    cs.forEach((c) => c.classList.remove('is-cut'));   // 一度すべて出してから測る（隠したものは高さ0になるため）
+    // 写真の段を方眼の半マス（90 = 189px）の線にそろえる：枠の上端は名前の帯の下（線から 94.5px 上）
+    const res = apPanel.querySelector('#results');
+    if (res && apSc) {
+      res.style.marginTop = '0px';
+      const t = (res.getBoundingClientRect().top - apFrame.getBoundingClientRect().top) / apSc;
+      res.style.marginTop = (Math.ceil((t - 94.5 - 2) / 189) * 189 + 94.5 - t) + 'px';
+    }
+    const cut = cs.map((c) => c.offsetTop + c.offsetHeight > lim);
+    cs.forEach((c, i) => { if (cut[i]) c.classList.add('is-cut'); });
   }
   const apSync = () => {
     const cnt = apPanel.querySelector('#match-count'), res = apPanel.querySelector('#results'); if (!res) return;
     const a = cnt.cloneNode(true), b = res.cloneNode(true);
     [a, b, ...a.querySelectorAll('[id]'), ...b.querySelectorAll('[id]')].forEach((el) => el.removeAttribute('id'));
+    b.querySelectorAll('.is-cut').forEach((el) => el.classList.remove('is-cut'));
     apResults.replaceChildren(a, b);
   };
-  const apObs = new MutationObserver(() => { clearTimeout(apObs.t); apObs.t = setTimeout(apSync, 150); });
+  const apObs = new MutationObserver(() => { clearTimeout(apObs.t); apObs.t = setTimeout(() => { apSync(); apFitKey = ''; }, 150); });
   apObs.observe(apPanel, { subtree: true, childList: true, characterData: true });
+  apPanel.addEventListener('load', () => { apFitKey = ''; }, true);   // 写真が読み込まれて高さが変わったら合わせ直す
   function placeSearch() {
     if (!apNode) return;
     const R = apNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
@@ -1081,12 +1130,14 @@ const topGrid = () => {
     apFrame.style.display = apOn ? 'block' : 'none';
     if (!apOn) return;
     // 中の文字が読める大きさで組む：止まっているときに、組み幅を画面上の枠の幅に合わせ直す
-    const want = clamp(pw, 320, 1200), still = !anim && !zoomTo && !pts.size;
-    if (!apDW || (still && Math.abs(apDW / want - 1) > .15)) apDW = want;
+    // サムネイルの大きさは一定：枠の中は世界の1単位＝2.1px で組む（表紙の半マス 90 ≒ 190px）。枠を広げると並ぶ数が増える
+    apDW = R.w * 2.1;
     // 枠を広げる「く」の字は辺の中央に描くので、その辺だけ 40px あけておく
-    const sc = pw / apDW, gr = growTarget(apNode), dir = gr ? gr.dir : -1, gap = 40;
+    const sc = apSc = pw / apDW, gr = growTarget(apNode), dir = gr ? gr.dir : -1, gap = 40;
     const dw = apDW - (dir === 0 || dir === 2 ? gap / sc : 0), dh = apDW * (R.h - band) / R.w - (dir === 1 ? gap / sc : 0);
     apFrame.style.width = dw + 'px'; apFrame.style.height = dh + 'px';
+    const key = Math.round(dw) + 'x' + Math.round(dh) + ':' + apPanel.querySelectorAll('#results .card').length;
+    if (key !== apFitKey) { apFitKey = key; requestAnimationFrame(apFit); }
     apFrame.style.transform = `translate(${X + (dir === 2 ? gap : 0)}px, ${Y}px) scale(${sc})`;
     apFrame.style.pointerEvents = focus === apNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ操作できる
   }
@@ -1478,7 +1529,7 @@ const topGrid = () => {
     const dt = Math.min(64, now - (lastNow || now)); lastNow = now;
     let h = null;
     if (hov && pts.size === 0 && !moveDrag && !frameDrag && (!readFor || hov.y < readTop())) h = hitTest(hov.x, hov.y);
-    hovered = h && h.parent && h.parent.depth === 1 && (h.img || h.book) && !h.text ? h : null;
+    hovered = h && h.parent && h.parent !== tree ? h : null;   // すべてのコンテンツ（分類の中の作品、作品の中の写真、NEWS など）
     cv.style.cursor = moveDrag ? 'grabbing' : readFor || h ? 'pointer' : '';
     if (hovered) { hvNodes.add(hovered); hoverLead = hovered; } else if (hoverLead && !hoverLead.hv) hoverLead = null;
     hvNodes.forEach((k) => { k.hv = clamp((k.hv || 0) + (k === hovered ? 1 : -1) * dt / (k.book ? 220 : 180)); if (!k.hv && k !== hovered) hvNodes.delete(k); });

@@ -248,3 +248,18 @@ body.is-reading .veil.b { opacity:0; }
   background:#f7f7f5; padding:14px 18px 24px; --paper:#f7f7f5; --header-height:72px; scrollbar-width:thin; }
 .ap-frame .photo-search { animation:none; }
 .ap-frame .photo-search img { display:block; }
+/* 枠の中は見切れる写真を出さない（スクロールもしない。続きは作品ページ） */
+.ap-frame { overflow:hidden; }
+.ap-frame #results .card.is-cut { display:none; }
+/* 枠の中のサムネイルは一定の大きさ（画面幅の media query に左右されない） */
+/* ほかのカテゴリーの表紙と同じ大きさ：半マス 90（=189px）の方眼に、ブックマット 横 159px（縦の写真は高さ 159px） */
+.ap-frame { background:transparent; padding:14px 0 0; }
+.ap-frame #filters, .ap-frame .match-count, .ap-frame .photo-search__status { padding-left:14px; padding-right:14px; }
+.ap-frame .photo-search .grid { grid-template-columns:repeat(auto-fill, 189px); gap:0; }
+.ap-frame .photo-search .thumb-stage { height:189px; min-height:0; }
+.ap-frame .photo-search .mini-mat { width:159px; max-width:none; }
+.ap-frame .photo-search .mini-mat.is-portrait { width:132px; max-width:none; }
+/* カーソルをのせた写真は濃度100%、ほかが薄くなる（方眼のサムネイルと同じ） */
+.ap-frame #results .card { transition:opacity .18s; }
+.ap-frame #results:hover .card:not(:hover) { opacity:.55; }
+.ap-frame .photo-search .filter-chip { min-height:0; padding:5px 9px; font-size:11px; }
