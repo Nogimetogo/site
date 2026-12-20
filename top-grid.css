@@ -338,5 +338,6 @@ body.is-reading .veil.b { opacity:0; }
 .read article.is-peek:hover::before { background:rgba(238,234,225,.7); }
 /* Ride × Wind：枠の中に直近の ride の風マップ（ride-wind の wind_map.html）、作品ページにその ride の分析ページ */
 .rw-frame { position:fixed; left:0; top:0; z-index:3; display:none; transform-origin:0 0; overflow:hidden; background:var(--paper); }
-.rw-frame iframe { display:block; width:100%; height:100%; border:0; }
-.read .rw-page { display:block; width:calc(100% + 2 * clamp(18px, 5vw, 72px)); margin:24px calc(-1 * clamp(18px, 5vw, 72px)) 0; height:calc(100vh - var(--header-height) - 24px); border:0; background:#fff; }
+.rw-frame iframe { display:block; width:calc(100% - 56px); height:calc(100% - 56px); margin:28px; border:0; box-shadow:0 0 0 1px var(--line); }
+.read .rw-page { display:block; width:calc(100% + 2 * clamp(18px, 5vw, 72px)); margin:24px calc(-1 * clamp(18px, 5vw, 72px)) 0; height:100vh; border:0; background:#f7f7f5; }
+.read .rw-page.is-own-scroll { height:calc(100vh - var(--header-height) - 24px); }

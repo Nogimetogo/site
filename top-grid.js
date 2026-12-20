@@ -1031,10 +1031,25 @@ const topGrid = () => {
     }, 200);
   }
   // Ride × Wind：枠の中に直近の ride の風マップ（地図と再生）、作品ページにその ride の分析ページ。日付は ride-wind の一覧の先頭
-  const RW = 'https://nogimetogo.github.io/ride-wind/', RW_W = 640;
+  const RW = 'https://nogimetogo.github.io/ride-wind/', RW_W = 900;   // 風マップは小さめに組み、枠の中に余白を取る
   const rwNode = tree.children.find((c) => c.ride), rwFrame = document.getElementById('rwFrame');
   let rwDate = '2026-12-19', rwReady = false;
   fetch(RW, { cache: 'no-cache' }).then((r) => r.text()).then((t) => { const m = t.match(/href="(\d{4}-\d{2}-\d{2})\/"/); if (m) rwDate = m[1]; }).catch(() => {}).finally(() => { rwReady = true; });
+  // 分析ページは HTML を読み込んで同じオリジンの iframe（srcdoc）に入れ、中身の高さに合わせる。スクロールは閲覧ウィンドウ一本（ほかの作品ページと同じ）
+  function rwPage(url) {
+    const f = document.createElement('iframe'); f.className = 'rw-page'; f.title = `Ride × Wind ${rwDate}`; f.setAttribute('scrolling', 'no');
+    fetch(url, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw 0; return r.text(); }).then((html) => {
+      f.srcdoc = html.replace(/<head([^>]*)>/i, `<head$1><base href="${url}" target="_blank">`);
+      f.addEventListener('load', () => {
+        const d = f.contentDocument; if (!d) return;
+        d.documentElement.style.overflow = 'hidden';
+        let last = 0;
+        const fit = () => { const h = Math.ceil(Math.max(d.body.scrollHeight, d.body.offsetHeight)); if (Math.abs(h - last) > 2) { last = h; f.style.height = h + 'px'; } };
+        fit(); new ResizeObserver(fit).observe(d.body); setTimeout(fit, 800); setTimeout(fit, 2500);
+      }, { once: true });
+    }).catch(() => { f.removeAttribute('scrolling'); f.classList.add('is-own-scroll'); f.src = url; });   // 読めないときは今までどおり
+    return f;
+  }
   function placeRide() {
     if (!rwNode || !rwFrame) return;
     const R = rwNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
@@ -1328,7 +1343,7 @@ const topGrid = () => {
       rArt.append(em.panel); if (em.toggle) em.toggle.click();
       if (n.rothko) setTimeout(rkSync, 0);
     } else if (n.ride) {   // その ride の分析ページ（ride-wind）をそのまま
-      const f = document.createElement('iframe'); f.className = 'rw-page'; f.title = `Ride × Wind ${rwDate}`; f.src = `${RW}${rwDate}/`; rArt.append(f);
+      rArt.append(rwPage(`${RW}${rwDate}/`));
     } else if (isContact) {   // CONTACT：元サイト contact.html のフォームをそのまま置き、ここで入力・送信する
       rArt.append(contactForm());
     } else if (n.name === 'PROFILE' && profileTpl) {   // PROFILE：今のサイトの #profile（写真と文）をそのまま
@@ -1675,14 +1690,8 @@ const topGrid = () => {
     e.preventDefault(); nav.classList.remove('is-open'); menuBtn.setAttribute('aria-expanded', 'false'); exitRead();
     const k = a.dataset.go, t = k === 'WORKS' ? tree : tree.children.find((c) => c.name === k); go(t || tree);
   });
-  // 旧トップ（index.html#news・?category=…#gallery・#rothkoscope など）へのリンクで来たときは、その枠へ寄る
-  const hs = location.hash.slice(1), cat = new URLSearchParams(location.search).get('category') || '';   // 写真検索が URL を書き換える前に読む
-  setTimeout(() => {
-    const byName = (k) => tree.children.find((c) => c.name === k);
-    const t = { news: 'NEWS', profile: 'PROFILE', contact: 'CONTACT', rothkoscope: 'ROTHKOSCOPE', 'photo-search': 'Art Photograph', ride: 'Ride × Wind' }[hs]
-      || (hs === 'gallery' && cat ? (cat === 'Art/Press' ? 'Art' : cat) : '');
-    const n = t && byName(t); if (n) go(n);
-  }, 900);
+  // 旧トップへのリンク（#profile など）で来ても寄らず、いつも入口から始める（Togo 12-20）。URL の # だけ消しておく
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   // 分け方の切り替え（PCではメニューの「分け方」で開く。スマホでは MENU の中にいつも出す）
   const ways = document.getElementById('ways'), waysToggle = nav.querySelector('.ways-toggle');
   waysToggle.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const o = !ways.classList.contains('is-open'); ways.classList.toggle('is-open', o); waysToggle.setAttribute('aria-expanded', String(o)); };
