@@ -133,8 +133,8 @@ const topGrid = () => {
     tree.rect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   // 最初の枠の配置（Togo 12-20 の見本どおり。マス単位 x, y, w, h）
-  const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'ROTHKOSCOPE': [4, 2, 2, 2], 'Ride × Wind': [6, 0, 2, 2],
-    'Press': [6, 2, 2, 1], 'Art': [6, 3, 2, 1], 'NEWS': [0, 5, 2, 1], 'PROFILE': [2, 5, 2, 1], 'CONTACT': [4, 5, 2, 1] };
+  const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'ROTHKOSCOPE': [4, 2, 4, 2], 'Ride × Wind': [6, 0, 2, 2],
+    'Press': [4, 0, 2, 1], 'Art': [4, 1, 2, 1], 'NEWS': [0, 5, 2, 1], 'PROFILE': [2, 5, 2, 1], 'CONTACT': [4, 5, 2, 1] };
   OY = -3 * U;
   tree.children.forEach((c) => { const h = HOME[c.name || c.title]; if (h) { const [x, y, w, hh] = h; c.cell = { x, y, w, h: hh }; c.pinned = true; } });
   pack(null);
@@ -1067,7 +1067,7 @@ const topGrid = () => {
     rwFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
     rwFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
   }
-  const RK_W = 360;   // 枠の中のラボの組み幅（px）。枠の大きさに合わせて拡大縮小する
+  const RK_W = 720;   // 枠の組み幅（px）。左半分（360px）にラボ、右半分に選ばれた写真（Togo 12-20 16:23）。枠の大きさに合わせて拡大縮小する
   function placeRothko() {
     if (!rkNode) return;
     const R = rkNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
@@ -1089,7 +1089,7 @@ const topGrid = () => {
   // 枠の中の名前は元サイトどおり1行。枠の右端に収まらないときだけ、文字ごと少し縮める（切らない）
   function rkCapFit() {
     const cap = rkFrame.querySelector('.rothkoscope__caption'); if (!cap || !rkFrame.offsetWidth) return;
-    const fr = rkFrame.getBoundingClientRect(), sc = fr.width / rkFrame.offsetWidth || 1;
+    const fr = rkPanel.getBoundingClientRect(), sc = rkFrame.getBoundingClientRect().width / rkFrame.offsetWidth || 1;
     cap.style.transform = ''; const cr = cap.getBoundingClientRect();
     const k = Math.min(1, (fr.right - cr.left - 8 * sc) / (cap.scrollWidth * sc));
     cap.style.transformOrigin = '0 50%'; cap.style.transform = k < 1 ? `scale(${Math.max(.5, k)})` : '';
@@ -1104,19 +1104,50 @@ const topGrid = () => {
       const a = Object.assign(document.createElement('span'), { className: 'rk-num', textContent: num }), b = Object.assign(document.createElement('span'), { className: 'rk-name', textContent: name });
       h.replaceChildren(a, b); h.setAttribute('aria-label', `${num} ${name}`);
     }
-    const grid = rkResults.querySelector('.rothkoscope__results'); if (!grid) return;
-    const n = grid.querySelectorAll('.card:not(.rk-art):not(.is-leaving)').length, sm = rArt.querySelector('.rk-summary');
-    if (sm) sm.textContent = `検索結果 ${n} 枚`;
-    let art = grid.querySelector('.rk-art');
-    if (!art) {
-      art = document.createElement('div'); art.className = 'card rk-art';
-      art.innerHTML = '<span class="thumb-stage"><span class="mini-mat is-portrait"><span class="mini-mat__window"><img alt=""></span></span></span>';
-      const win = art.querySelector('.mini-mat__window'); win.style.width = `${Math.min(194, 245 * 2 / 3) / 254 * 100}%`; win.style.aspectRatio = '2 / 3';
-    }
-    if (grid.firstElementChild !== art) grid.prepend(art);
-    try { art.querySelector('img').src = rkPanel.querySelector('canvas').toDataURL('image/jpeg', .9); } catch (e) { /* 描けないときは前のまま */ }
+    rkGalleryFill(readFor);
   }
-  const rkObs = new MutationObserver(() => { clearTimeout(rkObs.t); rkObs.t = setTimeout(rkSync, 120); clearTimeout(rkObs.t2); rkObs.t2 = setTimeout(rkSync, 2300); });   // 色面が広がり終わるのを待ってもう一度
+  // 選ばれた写真（rothkoscope465.js が下の結果に並べたもの）
+  function rkPicks() {
+    const grid = rkResults.querySelector('.rothkoscope__results'); if (!grid) return [];
+    return [...grid.querySelectorAll('.card:not(.rk-art):not(.is-leaving)')].map((c) => {
+      const img = c.querySelector('img'), m = /^(.*) (\d+)$/.exec(c.getAttribute('aria-label') || '');
+      return { img: img ? img.src : '', mat: true, cap: m ? `${m[1]} · ${m[2].padStart(3, '0')}` : '', href: c.href };
+    }).filter((p) => p.img);
+  }
+  // 枠の右半分：選ばれた写真を小さなブックマットで、入るだけ並べる（Togo 12-20 16:23）
+  let rkSideKey = '';
+  function rkSideFill() {
+    if (rkState < 2) return;
+    let side = rkFrame.querySelector('.rk-side');
+    if (!side) { side = document.createElement('div'); side.className = 'rk-side'; rkFrame.append(side); }
+    const picks = rkPicks(), cols = 4, w = RK_W / 2 - 28, tile = w / cols, rows = Math.max(1, Math.floor((rkFrame.offsetHeight - 28) / (tile * 1.08)));
+    const shown = picks.slice(0, cols * rows), key = shown.map((p) => p.img).join('|');
+    if (key === rkSideKey) return; rkSideKey = key;
+    side.style.setProperty('--tile', tile + 'px');
+    side.replaceChildren(...shown.map((p, i) => {
+      const t = document.createElement('span'); t.className = 'rk-tile'; t.style.animationDelay = `${Math.min(i, 24) * 35}ms`;
+      const win = document.createElement('span'); win.className = 'rk-tile__win';
+      const img = document.createElement('img'); img.src = p.img; img.alt = p.cap; img.decoding = 'async';
+      win.append(img); t.append(win); return t;
+    }));
+  }
+  // 作品ページ：Art Photograph と同じギャラリー（黒い壁・大きなブックマット2列）。1枚目は生成した抽象画、2枚目から選ばれた写真
+  let rkGalKey = '';
+  function rkGalleryFill(n) {
+    if (!n || !n.rothko || readFor !== n) return;
+    const cap = rkPanel.querySelector('.rothkoscope__caption');
+    const t = (q) => (cap && cap.querySelector(q) ? cap.querySelector(q).textContent.trim() : '');
+    const picks = rkPicks(), canvas = rkPanel.querySelector('canvas');
+    const key = t('.rothkoscope__number') + picks.map((p) => p.img).join('|');
+    const sm = rArt.querySelector('.rk-summary'); if (sm) sm.textContent = `検索結果 ${picks.length} 枚`;
+    if (key === rkGalKey && rArt.querySelector('.project-images')) return; rkGalKey = key;
+    let art = '';
+    try { art = canvas.toDataURL('image/jpeg', .9); } catch (e) { /* 描けないときは写真だけ */ }
+    const pics = [...(art ? [{ img: art, mat: true, cap: [t('.rothkoscope__number'), t('.rothkoscope__title'), t('.rothkoscope__title-en')].filter(Boolean).join('　') }] : []), ...picks];
+    let box = rArt.querySelector('.project-images'); if (!box) { box = document.createElement('div'); box.className = 'project-images'; const copy = rArt.querySelector('.read-copy'); copy ? rArt.insertBefore(box, copy) : rArt.append(box); }
+    box.replaceChildren(); buildFigs(box, n, pics);
+  }
+  const rkObs = new MutationObserver(() => { clearTimeout(rkObs.t); rkObs.t = setTimeout(() => { rkSync(); rkSideFill(); }, 120); clearTimeout(rkObs.t2); rkObs.t2 = setTimeout(() => { rkSync(); rkSideFill(); }, 2300); });   // 色面が広がり終わるのを待ってもう一度
   rkObs.observe(rkFrame, { subtree: true, childList: true, characterData: true }); rkObs.observe(rkResults, { childList: true, subtree: true });
   // Art Photograph：元サイトのタグボタン検索（#photo-search をそのまま）を枠の中に置く。結果の写真は作品ページにも並べる（写し）
   const apFrame = document.getElementById('apFrame'), apPanel = document.getElementById('photo-search'), apToggle = document.querySelector('[data-photo-search-toggle]');
@@ -1316,7 +1347,7 @@ const topGrid = () => {
     rArt.innerHTML = '';
     // Art Photograph の作品ページは、元サイトのギャラリー（art-press.html）と同じ黒い壁
     const cat = n.depth > 1 ? catOf(n) : '';
-    rArt.className = cat === 'Art Photograph' || cat === 'Art' || n.search ? 'is-gallery' : n.book ? 'is-book' : cat === 'Architecture' ? 'is-arch' : '';
+    rArt.className = cat === 'Art Photograph' || cat === 'Art' || n.search || n.rothko ? 'is-gallery' : n.book ? 'is-book' : cat === 'Architecture' ? 'is-arch' : '';
     document.getElementById('readReturn').classList.toggle('on-dark', /is-gallery|is-book/.test(rArt.className));
     const head = document.createElement('div'); head.className = 'project-meta';
     const meta = document.createElement('div'); meta.className = 'meta';
@@ -1339,9 +1370,9 @@ const topGrid = () => {
     const em = n.rothko ? embeds.rothko : null;
     if (n.rothko) ensureRothko();
     if (n.search) apGalleryFill(n);
+    else if (n.rothko) { rkGalKey = ''; setTimeout(rkSync, 0); }   // 結果の部品は置かず、ギャラリーに組む（rkGalleryFill）
     else if (em && em.panel) {   // 元のサイトの部品をそのまま置いて、元のボタンで開く
       rArt.append(em.panel); if (em.toggle) em.toggle.click();
-      if (n.rothko) setTimeout(rkSync, 0);
     } else if (n.ride) {   // その ride の分析ページ（ride-wind）をそのまま
       rArt.append(rwPage(`${RW}${rwDate}/`));
     } else if (isContact) {   // CONTACT：元サイト contact.html のフォームをそのまま置き、ここで入力・送信する

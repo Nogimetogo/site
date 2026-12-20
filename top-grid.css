@@ -348,3 +348,13 @@ body.is-reading .site-copy { opacity:0; }
 .read article .read-copy { margin:64px 0 0; font-size:11px; line-height:1.4; color:var(--muted); letter-spacing:.02em; }
 .read article.is-gallery .read-copy, .read article.is-book .read-copy { color:rgba(238,234,225,.5); }
 .read article.is-book .read-copy { text-align:center; padding-bottom:12px; }
+
+/* ROTHKOSCOPE の枠を横2倍（Togo 12-20 16:23）：左半分にラボ、右半分に選ばれた写真 */
+.rk-frame .rothkoscope { width:50%; }
+.rk-frame .rk-side { position:absolute; left:50%; top:0; width:50%; height:100%; padding:14px 14px 14px 14px; display:grid; grid-template-columns:repeat(4, var(--tile)); grid-auto-rows:calc(var(--tile) * 1.08); align-content:center; overflow:hidden; pointer-events:none; }
+.rk-frame .rk-tile { display:flex; align-items:center; justify-content:center; animation:rk-tile-in .9s ease both; }
+.rk-frame .rk-tile__win { display:flex; align-items:center; justify-content:center; width:86%; height:86%; background:#fbfaf6; box-shadow:0 1px 2px #0000001f, 0 3px 8px #00000014; }
+.rk-frame .rk-tile img { display:block; max-width:76%; max-height:76%; object-fit:contain; }
+@keyframes rk-tile-in { from { opacity:0; filter:blur(6px); } to { opacity:1; filter:none; } }
+@media (prefers-reduced-motion:reduce) { .rk-frame .rk-tile { animation:none; } }
+.read article.is-gallery .project-title .rk-num { color:var(--gallery-muted); }
