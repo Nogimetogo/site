@@ -27,8 +27,6 @@ window.SITE_READY = (async () => {
   works.push({ title: 'ROTHKOSCOPE', year: 'Color search', img: 'assets/top-grid/rothkoscope.jpg', rothko: true, summary: '写真を色で探すツール。', c: '#efeeec', cf: .482 });
   // Ride × Wind：サイクルデータに風を重ねて ride 記録を自動で作るツール（ride-wind）。枠には直近の ride の地図と再生、作品ページはその ride の分析ページ
   works.push({ title: 'Ride × Wind', year: 'Cycle data', ride: true, summary: 'サイクルデータを風情報と重ね合わせて、自動で ride 記録を作成するツール。' });
-  // Notestrata：本やWebページから年と言葉を拾い、時間軸の上に並べてつなぐ「歴史の地図」を作るツール（nogimetogo.github.io/notestrata）
-  works.push({ title: 'Notestrata', year: 'History map', ns: true, summary: '本やWebページから年と言葉を拾い、時間軸の上に並べてつなぐ「歴史の地図」を作るツール。\nスマホでは Chrome の共有メニューから、読んでいるページをそのまま地図に足せます。取り込んだ内容はこの端末の中だけに保存されます。' });
 
   let news = [];
   try {

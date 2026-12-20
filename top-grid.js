@@ -910,7 +910,7 @@ const topGrid = () => {
     })(tree);
     drawNode(tree, clamp((intro - .7) / .3));
     drawKeys();
-    placeRothko(); placeRide(); placeNotestrata();
+    placeRothko(); placeRide();
     drawOvFolds();
     // 履歴の継ぎ目：一度ひらいた区画の境界が、細い線として残る
     if (wayMode === 'trace') visited.forEach((v) => {
@@ -1051,24 +1051,6 @@ const topGrid = () => {
     const p = ease(rwNode.ovT);
     rwFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
     rwFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
-  }
-  // Notestrata：本やWebページの年と言葉から歴史の地図を作るツール（Nogimetogo/notestrata の PWA）。枠の中でそのまま触れ、作品ページにも同じアプリ
-  const NS = 'https://nogimetogo.github.io/notestrata/', NS_W = 420;
-  const nsNode = tree.children.find((c) => c.ns), nsFrame = document.getElementById('nsFrame');
-  function placeNotestrata() {
-    if (!nsNode || !nsFrame) return;
-    const R = nsNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
-    const on = nsNode.ovT > 0 && pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;   // 寄ると「折り目」で現れる
-    nsFrame.style.display = on ? 'block' : 'none';
-    if (!on) return;
-    if (!nsFrame.firstChild) { const f = document.createElement('iframe'); f.title = 'Notestrata'; f.loading = 'lazy'; f.src = NS; nsFrame.append(f); }
-    const dh = NS_W * (R.h - band) / R.w;
-    nsFrame.style.width = NS_W + 'px'; nsFrame.style.height = dh + 'px';
-    nsFrame.style.transform = `translate(${X}px, ${Y}px) scale(${pw / NS_W})`;
-    nsFrame.style.pointerEvents = focus === nsNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ操作できる
-    const p = ease(nsNode.ovT);
-    nsFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
-    nsFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
   }
   const RK_W = 360;   // 枠の中のラボの組み幅（px）。枠の大きさに合わせて拡大縮小する
   function placeRothko() {
@@ -1232,7 +1214,7 @@ const topGrid = () => {
         wline(x, y0, x, R.y + R.h, .85, 1.1);
       }
     }
-    [rkNode, rwNode, nsNode].forEach((n) => {
+    [rkNode, rwNode].forEach((n) => {
       if (!n || !(n.ovT > 0 && n.ovT < 1)) return;
       const R = n.rect, x = R.x + R.w * ease(n.ovT);
       wline(x, R.y + U / 4, x, R.y + R.h, .85, 1.1);
@@ -1333,7 +1315,6 @@ const topGrid = () => {
     if (n.book) { h.remove(); meta.firstChild.textContent = ''; }   // 写真集は題名が表紙にあるので出さない（Togo 12-20）
     if (n.search) { meta.firstChild.textContent = 'Photograph / Tag Search /'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'ap-summary' })); }
     if (n.ride) { meta.firstChild.textContent = `Cycle data / ${rwDate}`; }
-    if (n.ns) { meta.firstChild.textContent = 'Tool / History map'; }
     if (n.rothko) { meta.firstChild.textContent = 'Photograph / ROTHKOSCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
     const isContact = n.name === 'CONTACT' && n.leafEntrance;
     if (isContact) meta.firstChild.textContent = '';
@@ -1348,9 +1329,6 @@ const topGrid = () => {
       if (n.rothko) setTimeout(rkSync, 0);
     } else if (n.ride) {   // その ride の分析ページ（ride-wind）をそのまま
       const f = document.createElement('iframe'); f.className = 'rw-page'; f.title = `Ride × Wind ${rwDate}`; f.src = `${RW}${rwDate}/`; rArt.append(f);
-    } else if (n.ns) {   // Notestrata：アプリをそのまま置く。ホーム画面に追加・共有メニューは単独で開いたときだけ使えるので、そのリンクも
-      const a = document.createElement('a'); a.className = 'ns-open'; a.href = NS; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'アプリとして開く →'; rArt.append(a);
-      const f = document.createElement('iframe'); f.className = 'rw-page'; f.title = 'Notestrata'; f.src = NS; rArt.append(f);
     } else if (isContact) {   // CONTACT：元サイト contact.html のフォームをそのまま置き、ここで入力・送信する
       rArt.append(contactForm());
     } else if (n.name === 'PROFILE' && profileTpl) {   // PROFILE：今のサイトの #profile（写真と文）をそのまま
@@ -1701,7 +1679,7 @@ const topGrid = () => {
   const hs = location.hash.slice(1), cat = new URLSearchParams(location.search).get('category') || '';   // 写真検索が URL を書き換える前に読む
   setTimeout(() => {
     const byName = (k) => tree.children.find((c) => c.name === k);
-    const t = { news: 'NEWS', profile: 'PROFILE', contact: 'CONTACT', rothkoscope: 'ROTHKOSCOPE', 'photo-search': 'Art Photograph', ride: 'Ride × Wind', notestrata: 'Notestrata' }[hs]
+    const t = { news: 'NEWS', profile: 'PROFILE', contact: 'CONTACT', rothkoscope: 'ROTHKOSCOPE', 'photo-search': 'Art Photograph', ride: 'Ride × Wind' }[hs]
       || (hs === 'gallery' && cat ? (cat === 'Art/Press' ? 'Art' : cat) : '');
     const n = t && byName(t); if (n) go(n);
   }, 900);
@@ -1762,14 +1740,14 @@ const topGrid = () => {
       const R = center.rect;
       if (R.w * view.s > W * .45 || visOf(center) > W * H * .28) openIt(center);
     })(tree);
-    [apNode, rkNode, rwNode, nsNode].forEach((n) => {
+    [apNode, rkNode, rwNode].forEach((n) => {
       if (!n) return;
       const want = n.ovT0 ? true : !anim && frameWanted(n, homeS);   // 一度現れたらそのまま
       if (want && !n.ovT0) n.ovT0 = now;
       n.ovT = n.ovT0 ? clamp((now - n.ovT0) / (n === apNode ? 1500 : 900)) : 0;
     });
     // AP 枠・ROTHKOSCOPE 枠も、寄って止まると作品ページが開く（AP は中心の写真から）
-    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode, rwNode, nsNode].forEach((n) => {
+    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode, rwNode].forEach((n) => {
       if (!n || focus === n || n === dismissedCat || n.ovT < 1 || readFor) return;
       const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
       if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return;
