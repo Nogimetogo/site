@@ -1327,23 +1327,52 @@ const topGrid = () => {
     rSpace.style.height = readTop() + 'px';
     // 下から作品ページがせり上がってくる
     rArt.style.transition = 'none'; rArt.style.transform = `translateY(${H - readTop()}px)`;
-    rArt.offsetHeight; rArt.style.transition = 'transform .5s cubic-bezier(.2,.7,.2,1)'; rArt.style.transform = '';
-    if (n.search && apStartIdx >= 0) {   // ズームで開いたときは、中心にあった写真の位置から
-      const k = apStartIdx; apStartIdx = -1;
+    // Art Photograph のギャラリーは、いきなり開かず下から少しだけのぞく。クリック・上へのドラッグ／スワイプ・下へのスクロールで入る（Togo 12-20）
+    readPeek = !!n.search; rArt.classList.toggle('is-peek', readPeek); read.classList.toggle('peeking', readPeek);
+    rArt.offsetHeight; rArt.style.transition = 'transform .5s cubic-bezier(.2,.7,.2,1)'; rArt.style.transform = readPeek ? `translateY(${peekY()}px)` : '';
+    peekStart = -1;
+    if (n.search && apStartIdx >= 0) { peekStart = apStartIdx; apStartIdx = -1; }
+    if (!readPeek) startAt(n);
+    if (pendingScroll > 0) { const f = rArt.querySelector(`figure[data-i="${pendingScroll}"]`); if (f) read.scrollTop = f.offsetTop + rSpace.offsetHeight - 90; }
+    pendingScroll = -1;
+  }
+  let readPeek = false, peekStart = -1, peekDrag = null;
+  const PEEK = 132;   // のぞいている高さ（題名と枚数が見えるくらい）
+  const peekY = () => Math.max(0, H - readTop() - PEEK);
+  function startAt(n) {   // ズームで開いたときは、中心にあった写真の位置から
+    if (peekStart >= 0) {
+      const k = peekStart; peekStart = -1;
       setTimeout(() => {
         const c = rArt.querySelector(`figure[data-i="${k}"]`); if (!c || readFor !== n) return;
         let y = 0; for (let e = c; e && e !== read; e = e.offsetParent) y += e.offsetTop;   // 下からせり上がる動きの途中なので、位置は offsetTop で測る
         read.scrollTop = Math.max(0, y - readTop() - 24);
       }, 60);
     }
-    if (pendingScroll > 0) { const f = rArt.querySelector(`figure[data-i="${pendingScroll}"]`); if (f) read.scrollTop = f.offsetTop + rSpace.offsetHeight - 90; }
-    pendingScroll = -1;
   }
+  function expandPeek() {   // のぞいている作品ページを引き上げて、ギャラリーに入る
+    if (!readPeek || !readFor) return;
+    readPeek = false; peekDrag = null; rArt.classList.remove('is-peek'); read.classList.remove('peeking');
+    readBaseY = view.y - read.scrollTop / view.s;
+    rArt.style.transition = 'transform .45s cubic-bezier(.2,.7,.2,1)'; rArt.style.transform = '';
+    startAt(readFor);
+  }
+  rArt.addEventListener('click', (e) => { if (readPeek && !e.target.closest('.close')) { e.stopImmediatePropagation(); e.preventDefault(); expandPeek(); } }, true);
+  rArt.addEventListener('wheel', (e) => { if (readPeek) { e.preventDefault(); if (e.deltaY > 0) expandPeek(); } }, { passive: false });
+  rArt.addEventListener('pointerdown', (e) => { if (readPeek) peekDrag = { y: e.clientY, id: e.pointerId }; });
+  rArt.addEventListener('pointermove', (e) => {
+    if (!readPeek || !peekDrag || peekDrag.id !== e.pointerId) return;
+    const dy = e.clientY - peekDrag.y;
+    rArt.style.transition = 'none'; rArt.style.transform = `translateY(${Math.max(0, peekY() + Math.min(0, dy))}px)`;   // 指についてくる
+    if (dy < -40) expandPeek();
+  });
+  const peekUp = () => { if (readPeek && peekDrag) { peekDrag = null; rArt.style.transition = 'transform .3s ease'; rArt.style.transform = `translateY(${peekY()}px)`; } };
+  rArt.addEventListener('pointerup', peekUp); rArt.addEventListener('pointercancel', peekUp);
   // 元の部品は閉じるときに隠し場所へ戻す（選んだタグや色はそのまま残る）
   function parkEmbeds() { Object.values(embeds).forEach((em) => { if (em.panel && em.panel.parentNode !== embedHost) embedHost.append(em.panel); }); }
   function exitRead() {
     if (!readFor) return;
     view.y = readBaseY + read.scrollTop / view.s; readFor = null; document.body.classList.remove('is-reading');
+    readPeek = false; peekDrag = null; rArt.classList.remove('is-peek'); read.classList.remove('peeking');
     // 作品ページは下へ沈んで消える（そのあいだに方眼がズームアウトする）
     rArt.style.transition = 'transform .45s cubic-bezier(.4,0,.6,1)'; rArt.style.transform = `translateY(${H}px)`;
     clearTimeout(readOutTimer);
@@ -1619,6 +1648,14 @@ const topGrid = () => {
     e.preventDefault(); nav.classList.remove('is-open'); menuBtn.setAttribute('aria-expanded', 'false'); exitRead();
     const k = a.dataset.go, t = k === 'WORKS' ? tree : tree.children.find((c) => c.name === k); go(t || tree);
   });
+  // 旧トップ（index.html#news・?category=…#gallery・#rothkoscope など）へのリンクで来たときは、その枠へ寄る
+  const hs = location.hash.slice(1), cat = new URLSearchParams(location.search).get('category') || '';   // 写真検索が URL を書き換える前に読む
+  setTimeout(() => {
+    const byName = (k) => tree.children.find((c) => c.name === k);
+    const t = { news: 'NEWS', profile: 'PROFILE', contact: 'CONTACT', rothkoscope: 'ROTHKOSCOPE', 'photo-search': 'Art Photograph' }[hs]
+      || (hs === 'gallery' && cat ? (cat === 'Art/Press' ? 'Art' : cat) : '');
+    const n = t && byName(t); if (n) go(n);
+  }, 900);
   // 分け方の切り替え（PCではメニューの「分け方」で開く。スマホでは MENU の中にいつも出す）
   const ways = document.getElementById('ways'), waysToggle = nav.querySelector('.ways-toggle');
   waysToggle.onclick = (e) => { e.preventDefault(); e.stopPropagation(); const o = !ways.classList.contains('is-open'); ways.classList.toggle('is-open', o); waysToggle.setAttribute('aria-expanded', String(o)); };
@@ -1713,7 +1750,7 @@ const topGrid = () => {
   function tick(now) { stepZoom(); hoverStep(now); step(now); requestAnimationFrame(tick); }
   addEventListener('resize', () => { resize(); fitTo(focus, 0); draw(); });
   resize(); fitTo(tree, 0);
-  window.__test = { tree, go, view, setWay: (k) => ways.querySelector(`[data-k=${k}]`).click(), step, get focus() { return focus; } };
+  window.__test = { tree, go, view, setWay: (k) => ways.querySelector(`[data-k=${k}]`).click(), step, get focus() { return focus; }, enterRead, get readPeek() { return readPeek; } };
   requestAnimationFrame(tick);
 };
 (window.SITE_READY || Promise.resolve()).then(topGrid);

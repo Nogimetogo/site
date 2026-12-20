@@ -1,6 +1,6 @@
 // トップの方眼に並べる中身を、今のサイトのデータからその場で組み立てる。
 // 作品：data/*.js（window.photographProjects / nogimeProjects / architectureProjects）
-// NEWS：index.html の .news-list をそのまま読む（NEWSを足すのは今までどおり index.html だけ）
+// NEWS：classic.html（旧トップ）の .news-list をそのまま読む（NEWSを足すのは classic.html）
 // 小さな画像と色：tools/build-top-grid.py が書き出す assets/top-grid/ と data/top-grid-colors.js
 window.SITE_READY = (async () => {
   const W = window, colors = W.topGridColors || {};
@@ -28,7 +28,7 @@ window.SITE_READY = (async () => {
 
   let news = [];
   try {
-    const html = await (await fetch(W.TOP_GRID_NEWS_SRC || './index.html', { cache: 'no-cache' })).text();
+    const html = await (await fetch(W.TOP_GRID_NEWS_SRC || './classic.html', { cache: 'no-cache' })).text();
     const doc = new DOMParser().parseFromString(html, 'text/html');
     news = [...doc.querySelectorAll('.news-list article')].slice(0, 8).map((a) => {
       const l = a.querySelector('a'), t = a.querySelector('time');

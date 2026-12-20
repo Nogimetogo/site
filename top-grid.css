@@ -328,3 +328,8 @@ body.is-reading .veil.b { opacity:0; }
   .read .form-actions { display:grid; grid-template-columns:1fr; }
   .read .form-actions button, .read .form-actions a { min-height:52px; font-size:15px; }
 }
+/* Art Photograph のギャラリー：下から少しだけのぞく（クリック・上へ引く・スクロールで入る） */
+.read.peeking { overflow:hidden; }
+.read article.is-peek { position:relative; cursor:pointer; touch-action:none; }
+.read article.is-peek::before { content:""; position:absolute; left:50%; top:10px; width:44px; height:4px; margin-left:-22px; border-radius:2px; background:rgba(238,234,225,.35); }
+.read article.is-peek:hover::before { background:rgba(238,234,225,.7); }
