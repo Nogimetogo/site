@@ -1365,6 +1365,7 @@ const topGrid = () => {
     if (!onSite && !n.book && !em && !n.search && n.images && n.images.length > pics.length && !n.leafEntrance) {   // プレビューだけの注記
       const q = document.createElement('p'); q.className = 'more'; q.textContent = `ほか ${n.images.length - pics.length} 枚（サイト上ではこのまま続きます）`; rArt.append(q);
     }
+    const cp = document.createElement('p'); cp.className = 'read-copy'; cp.textContent = `© ${new Date().getFullYear()} Nogime togo. All rights reserved.`; rArt.append(cp);   // 作品はすべてオリジナル：記事の最後にも
     sheet.style.transition = 'none'; sheet.classList.remove('on'); requestAnimationFrame(() => sheet.style.transition = '');
     read.classList.add('on'); read.scrollTop = 0; document.body.classList.add('is-reading');
     rSpace.style.height = readTop() + 'px';
@@ -1690,6 +1691,7 @@ const topGrid = () => {
     e.preventDefault(); nav.classList.remove('is-open'); menuBtn.setAttribute('aria-expanded', 'false'); exitRead();
     const k = a.dataset.go, t = k === 'WORKS' ? tree : tree.children.find((c) => c.name === k); go(t || tree);
   });
+  document.querySelectorAll('[data-copyright-year]').forEach((e) => { e.textContent = new Date().getFullYear(); });
   // 旧トップへのリンク（#profile など）で来ても寄らず、いつも入口から始める（Togo 12-20）。URL の # だけ消しておく
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   // 分け方の切り替え（PCではメニューの「分け方」で開く。スマホでは MENU の中にいつも出す）

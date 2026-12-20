@@ -341,3 +341,10 @@ body.is-reading .veil.b { opacity:0; }
 .rw-frame iframe { display:block; width:calc(100% - 56px); height:calc(100% - 56px); margin:28px; border:0; box-shadow:0 0 0 1px var(--line); }
 .read .rw-page { display:block; width:calc(100% + 2 * clamp(18px, 5vw, 72px)); margin:24px calc(-1 * clamp(18px, 5vw, 72px)) 0; height:100vh; border:0; background:#f7f7f5; }
 .read .rw-page.is-own-scroll { height:calc(100vh - var(--header-height) - 24px); }
+/* Copyright：方眼の画面では下の端に小さく、作品ページでは記事の最後に（作品はすべてオリジナル） */
+.site-copy { position:fixed; left:clamp(18px, 5vw, 72px); bottom:calc(12px + env(safe-area-inset-bottom)); z-index:5; margin:0; color:var(--muted); font-size:11px; line-height:1.4; letter-spacing:.02em; pointer-events:none; transition:opacity .3s; }
+@media (max-width:900px) { .site-copy { left:18px; } }
+body.is-reading .site-copy { opacity:0; }
+.read article .read-copy { margin:64px 0 0; font-size:11px; line-height:1.4; color:var(--muted); letter-spacing:.02em; }
+.read article.is-gallery .read-copy, .read article.is-book .read-copy { color:rgba(238,234,225,.5); }
+.read article.is-book .read-copy { text-align:center; padding-bottom:12px; }
