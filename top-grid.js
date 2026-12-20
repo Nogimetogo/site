@@ -99,6 +99,7 @@ const topGrid = () => {
     if (PLACE.includes(c.name)) c.way = 'place';
     const bm = BOOKMAT.includes(c.name);
     (function down(m) { (m.children || []).forEach((w) => { w.way = c.way; w.mat = bm; if (w.group) w.mat = false; down(w); }); })(c);
+    if (c.name === 'Art') c.children.forEach((w) => { w.capTitle = true; });   // Art はマットの下に題名（Togo 12-20）
   });
   const cellsFor = (c) => ['NEWS', 'PROFILE', 'CONTACT'].includes(c.name) ? 2 : !c.children ? 1 : (c.count || c.children.length) >= 25 ? 8 : (c.count || c.children.length) >= 10 ? 6 : (c.count || c.children.length) >= 4 ? 2 : 1;
   const SHAPE = { 8: [4, 2], 6: [2, 3], 2: [2, 1], 1: [1, 1] };
@@ -1123,7 +1124,7 @@ const topGrid = () => {
     b.querySelectorAll('.is-cut').forEach((el) => el.classList.remove('is-cut'));
     apResults.replaceChildren(a, b);
   };
-  const apObs = new MutationObserver(() => { clearTimeout(apObs.t); apObs.t = setTimeout(() => { apSync(); apFitKey = ''; }, 150); });
+  const apObs = new MutationObserver(() => { clearTimeout(apObs.t); apObs.t = setTimeout(() => { apFitKey = ''; apColsDone = false; if (readFor && readFor.search) apGalleryFill(readFor); }, 150); });
   apObs.observe(apPanel, { subtree: true, childList: true, characterData: true });
   apPanel.addEventListener('load', () => { apFitKey = ''; }, true);   // 写真が読み込まれて高さが変わったら合わせ直す
   function placeSearch() {
@@ -1182,11 +1183,8 @@ const topGrid = () => {
   function frameWanted(n, homeS) {
     if (isAncestor(n, focus) || readFor === n) return true;
     if (view.s <= homeS * 1.12) return false;
-    const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
-    if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return false;
-    const X0 = sx(R.x), X1 = sx(R.x + R.w), Y0 = sy(R.y), Y1 = sy(R.y + R.h);
-    const vis = (Math.min(X1, W) - Math.max(X0, 0)) * (Math.min(Y1, H) - Math.max(Y0, 0));
-    return R.w * view.s > W * .45 || vis > W * H * .28;
+    const R = n.rect, X0 = sx(R.x), X1 = sx(R.x + R.w), Y0 = sy(R.y), Y1 = sy(R.y + R.h);
+    return X1 > 0 && X0 < W && Y1 > 0 && Y0 < H;   // 寄ると、見えている枠はほかと同時に現れる
   }
   // AP 枠で、画面の中心にある写真（作品ページはその写真から見せる）
   function apCenterIdx() {
@@ -1210,17 +1208,58 @@ const topGrid = () => {
   };
   lightbox.addEventListener('click', (e) => { e.stopPropagation(); lightbox.classList.remove('is-open'); lightbox.setAttribute('aria-hidden', 'true'); lightboxContent.replaceChildren(); });
   let readOutTimer = 0;
+  // 作品ページの写真（ブックマットは art-press.html と同じ組み方）。キャプションがあれば下に（タグ検索のギャラリー）
+  function buildFigs(box, n, pics) {
+    pics.forEach((k, i) => {
+        const fig = document.createElement('figure'); fig.dataset.i = i;
+        const img = document.createElement('img'); img.src = k.img; img.alt = `${n.title} ${i + 1}`; img.decoding = 'async'; if (i > 1) img.loading = 'lazy';
+        if (n.mat || k.mat) {   // 元のブックマットの組み方（art-press.html の sizeBookmat と同じ計算）
+          fig.className = 'bookmat-work';
+          const mat = document.createElement('div'); mat.className = 'bookmat'; const win = document.createElement('div'); win.className = 'bookmat__window';
+          const size = () => { const w = img.naturalWidth, hh = img.naturalHeight; if (!w || !hh) return; const ratio = w / hh, pm = hh > w; mat.classList.toggle('is-portrait', pm);
+            const mw = pm ? 254 : 305, mh = pm ? 305 : 254, amw = pm ? 194 : 245, amh = pm ? 245 : 194, aw = Math.min(amw, amh * ratio), ah = aw / ratio;
+            win.style.width = `${aw / mw * 100}%`; win.style.height = `${ah / mh * 100}%`; win.style.aspectRatio = `${w} / ${hh}`; };
+          if (img.complete && img.naturalWidth) size(); else img.addEventListener('load', size, { once: true });
+          win.append(img); mat.append(win); fig.append(mat);
+          img.classList.add('is-zoomable'); img.addEventListener('click', (e) => { e.stopPropagation(); openLightbox(img); });
+        } else fig.append(img);
+        img.addEventListener('error', () => fig.remove(), { once: true });
+        if (k.cap) fig.append(Object.assign(document.createElement('figcaption'), { textContent: k.cap }));
+        box.append(fig);
+    });
+  }
+  // Art Photograph：枠の中のタグで選んだ写真を、元サイトのタグ検索ギャラリー（art-press.html?slug=tag-search）と同じ形で
+  const TAG_FIELDS = ['series', 'group', 'year', 'theme', 'place', 'photographConcept', 'subjects', 'visualMethods', 'colorMode'];
+  function apGallery() {
+    const link = apPanel.querySelector('#view-gallery'), all = window.nogimePhotoTagsSite || [];
+    const q = link ? new URL(link.href, location.href).searchParams : new URLSearchParams();
+    const tv = (ph, f) => {
+      if (f === 'year') { const d = /^\d{4}-\d{2}-\d{2}$/.test(ph.captureDate || '') ? ph.captureDate : ph.date; return d ? [d.slice(0, 4), d.slice(0, 7).replace('-', '/')] : []; }
+      if (f === 'series') return [['Street', 'Urban', 'Street / Urban', 'Velo'].includes(ph.series) ? 'Art Photograph' : ph.series];
+      const v = ph[f]; return Array.isArray(v) ? v : v ? [v] : [];
+    };
+    const tq = TAG_FIELDS.flatMap((f) => q.getAll(f).filter(Boolean).map((v) => [f, v]));
+    const m = all.filter((ph) => TAG_FIELDS.every((f) => { const vs = tq.filter((x) => x[0] === f).map((x) => x[1]); return !vs.length || vs.some((v) => tv(ph, f).includes(v)); }))
+      .sort((a, b) => (a.captureDate || '9999-12-31').localeCompare(b.captureDate || '9999-12-31') || a.group.localeCompare(b.group, 'ja') || a.position - b.position);
+    return { title: tq.length ? tq.map((x) => x[1]).join(' / ') : 'タグで選んだ写真', pics: m.map((ph) => ({ img: ph.siteImage, mat: true, cap: `${ph.group} · ${String(ph.position).padStart(3, '0')}` })) };
+  }
+  function apGalleryFill(n) {
+    const d = apGallery(), h = rArt.querySelector('.project-title'), sm = rArt.querySelector('.ap-summary');
+    if (h) h.textContent = d.title; if (sm) sm.textContent = `検索結果 ${d.pics.length} 枚`;
+    let box = rArt.querySelector('.project-images'); if (!box) { box = document.createElement('div'); box.className = 'project-images'; rArt.append(box); }
+    box.replaceChildren(); buildFigs(box, n, d.pics);
+  }
   const profileTpl = document.querySelector('#site-embeds #profile');
   function enterRead(n) {
     clearTimeout(readOutTimer);
-    readFor = n; readBaseY = view.y;
+    readFor = n; readBaseY = anim ? anim.to.y : view.y;   // 寄る動きと同時に開く：着いた位置を基準に
     // 作品ページの中身をそのままここに続ける。サイト上では作品の全写真、プレビューでは手元にある数枚
     const onSite = SITE_BASE === '' && n.images && n.images.length;
     const pics = onSite ? n.images.map((img) => ({ img, mat: n.mat })) : n.children && !n.children[0].text ? n.children : n.children ? n.children : [n, ...(n.pics || []).map((img) => ({ img, mat: n.mat }))];
     parkEmbeds();
     rArt.innerHTML = '';
     // Art Photograph の作品ページは、元サイトのギャラリー（art-press.html）と同じ黒い壁
-    rArt.className = n.depth > 1 && catOf(n) === 'Art Photograph' ? 'is-gallery' : '';
+    rArt.className = (n.depth > 1 && catOf(n) === 'Art Photograph') || n.search ? 'is-gallery' : '';
     document.getElementById('readReturn').classList.toggle('on-dark', !!rArt.className);
     const head = document.createElement('div'); head.className = 'project-meta';
     const meta = document.createElement('div'); meta.className = 'meta';
@@ -1230,14 +1269,16 @@ const topGrid = () => {
     meta.firstChild.textContent = isList ? n.jp || '' : n.depth === 1 ? (n.leafEntrance ? n.year || '' : 'Works') : [catOf(n), n.year, pics.length > 1 ? pics.length + ' images' : ''].filter(Boolean).join(' / ');
     const h = document.createElement('h2'); h.className = 'project-title'; h.textContent = n.title || n.name;
     head.append(meta, h);
+    if (n.search) { meta.firstChild.textContent = 'Photograph / Tag Search /'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'ap-summary' })); }
     if (n.rothko) { meta.firstChild.textContent = 'Photograph / ROTHKOSCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
     if (n.url && n.leafEntrance && !n.rothko) { const a = document.createElement('a'); a.className = 'link'; a.href = abs(n.url); a.textContent = 'フォームへ →'; head.append(a); }   // 作品ページへのリンクは置かない：ここが作品ページ
     const body = n.body || n.summary;
-    if (body && !n.rothko) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
+    if (body && !n.rothko && !n.search) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
     rArt.append(head);
-    const em = n.search ? embeds.search : n.rothko ? embeds.rothko : null;
+    const em = n.rothko ? embeds.rothko : null;
     if (n.rothko) ensureRothko();
-    if (em && em.panel) {   // 元のサイトの部品をそのまま置いて、元のボタンで開く
+    if (n.search) apGalleryFill(n);
+    else if (em && em.panel) {   // 元のサイトの部品をそのまま置いて、元のボタンで開く
       rArt.append(em.panel); if (em.toggle) em.toggle.click();
       if (n.rothko) setTimeout(rkSync, 0);
     } else if (n.name === 'PROFILE' && profileTpl) {   // PROFILE：今のサイトの #profile（写真と文）をそのまま
@@ -1254,24 +1295,9 @@ const topGrid = () => {
       rArt.append(buildBook(n, onSite ? n.images : [n.img, ...(n.pics || [])]));
     } else if (!n.leafEntrance) {
       const box = document.createElement('div'); box.className = 'project-images'; rArt.append(box);
-      pics.forEach((k, i) => {
-        const fig = document.createElement('figure'); fig.dataset.i = i;
-        const img = document.createElement('img'); img.src = k.img; img.alt = `${n.title} ${i + 1}`; img.decoding = 'async'; if (i > 1) img.loading = 'lazy';
-        if (n.mat || k.mat) {   // 元のブックマットの組み方（art-press.html の sizeBookmat と同じ計算）
-          fig.className = 'bookmat-work';
-          const mat = document.createElement('div'); mat.className = 'bookmat'; const win = document.createElement('div'); win.className = 'bookmat__window';
-          const size = () => { const w = img.naturalWidth, hh = img.naturalHeight; if (!w || !hh) return; const ratio = w / hh, pm = hh > w; mat.classList.toggle('is-portrait', pm);
-            const mw = pm ? 254 : 305, mh = pm ? 305 : 254, amw = pm ? 194 : 245, amh = pm ? 245 : 194, aw = Math.min(amw, amh * ratio), ah = aw / ratio;
-            win.style.width = `${aw / mw * 100}%`; win.style.height = `${ah / mh * 100}%`; win.style.aspectRatio = `${w} / ${hh}`; };
-          if (img.complete && img.naturalWidth) size(); else img.addEventListener('load', size, { once: true });
-          win.append(img); mat.append(win); fig.append(mat);
-          img.classList.add('is-zoomable'); img.addEventListener('click', (e) => { e.stopPropagation(); openLightbox(img); });
-        } else fig.append(img);
-        img.addEventListener('error', () => fig.remove(), { once: true });
-        box.append(fig);
-      });
+      buildFigs(box, n, pics);
     }
-    if (!onSite && !n.book && !em && n.images && n.images.length > pics.length && !n.leafEntrance) {   // プレビューだけの注記
+    if (!onSite && !n.book && !em && !n.search && n.images && n.images.length > pics.length && !n.leafEntrance) {   // プレビューだけの注記
       const q = document.createElement('p'); q.className = 'more'; q.textContent = `ほか ${n.images.length - pics.length} 枚（サイト上ではこのまま続きます）`; rArt.append(q);
     }
     sheet.style.transition = 'none'; sheet.classList.remove('on'); requestAnimationFrame(() => sheet.style.transition = '');
@@ -1279,11 +1305,11 @@ const topGrid = () => {
     rSpace.style.height = readTop() + 'px';
     // 下から作品ページがせり上がってくる
     rArt.style.transition = 'none'; rArt.style.transform = `translateY(${H - readTop()}px)`;
-    rArt.offsetHeight; rArt.style.transition = 'transform .7s cubic-bezier(.2,.7,.2,1)'; rArt.style.transform = '';
+    rArt.offsetHeight; rArt.style.transition = 'transform .5s cubic-bezier(.2,.7,.2,1)'; rArt.style.transform = '';
     if (n.search && apStartIdx >= 0) {   // ズームで開いたときは、中心にあった写真の位置から
       const k = apStartIdx; apStartIdx = -1;
       setTimeout(() => {
-        const c = apResults.querySelectorAll('.card')[k]; if (!c || readFor !== n) return;
+        const c = rArt.querySelector(`figure[data-i="${k}"]`); if (!c || readFor !== n) return;
         let y = 0; for (let e = c; e && e !== read; e = e.offsetParent) y += e.offsetTop;   // 下からせり上がる動きの途中なので、位置は offsetTop で測る
         read.scrollTop = Math.max(0, y - readTop() - 24);
       }, 60);
@@ -1319,7 +1345,7 @@ const topGrid = () => {
     backFromRead();
   });
   // 閲覧ウィンドウをスクロールすると、上の方眼も同じだけ動く（同じフレームで描き直して、ずれないように）
-  read.addEventListener('scroll', () => { if (readFor) { view.y = readBaseY + read.scrollTop / view.s; draw(); } }, { passive: true });
+  read.addEventListener('scroll', () => { if (readFor && !anim) { view.y = readBaseY + read.scrollTop / view.s; draw(); } }, { passive: true });
 
   function go(n) {
     if (n.sub) { pendingScroll = n.idx; n = n.parent; }
@@ -1328,7 +1354,7 @@ const topGrid = () => {
     if (focus && focus !== tree) visited.add(focus);
     focus = n; focusT = 0; focusAt = performance.now();
     // 開いている道筋以外は閉じる
-    (function closeOthers(m) { (m.children || []).forEach((c) => { if (!isAncestor(c, n) && !c.keep) { c.open = false; c.t = 0; } closeOthers(c); }); })(tree);
+    // 一度分かれたものは閉じない（Togo 12-20）
     if (n.children && n.depth > 0 && !n.open) { layout(n); n.open = true; n.t = 0; n.tStart = performance.now() + 200; }
     fitTo(n);
     crumbs();
@@ -1557,44 +1583,46 @@ const topGrid = () => {
     if (anim) {
       const u = ease(clamp((now - anim.t0) / anim.ms));
       view.s = Math.exp(lerp(Math.log(anim.from.s), Math.log(anim.to.s), u));
-      view.x = lerp(anim.from.x, anim.to.x, u); view.y = lerp(anim.from.y, anim.to.y, u);
+      view.x = lerp(anim.from.x, anim.to.x, u); view.y = lerp(anim.from.y, anim.to.y, u) + (readFor ? read.scrollTop / view.s : 0);   // 作品ページを開きながら寄る
       if (u >= 1) anim = null;
     }
     focusT = clamp(focusT + .02);
     // 寄って一つのコンテンツが選ばれた状態（太枠で分かれ、指を離して止まった）になったら、そのまま縦スクロールの閲覧ウィンドウを開く
-    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 2000) {   // 分割は早く、作品ページが開くのは止まってから2秒
-      const pick = [...soloList].reverse().find((k) => (k.sub || (k.work && k.open && k.t >= 1) || k.scrollOnly) && Math.max(k.rect.w * view.s / W, k.rect.h * view.s / (H * .45)) > .95);
+    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) {   // 分割は早く、作品ページは止まって0.9秒で開く
+      const pick = [...soloList].reverse().find((k) => (k.sub || (k.work && k.open && k.t >= 1) || k.scrollOnly) && Math.max(k.rect.w * view.s / W, k.rect.h * view.s / (H * .45)) > .8);
       const tgt = pick && (pick.sub ? pick.parent : pick);
       if (pick && tgt !== focus && tgt !== dismissed) go(pick);
       if (!pick) dismissed = null;
     }
-    if (!readFor && !anim && isWorkView(focus) && focus !== dismissedCat && now - focusAt > 400 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
+    if (!readFor && isWorkView(focus) && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
     // 指で拡大して、まとまりが画面いっぱいに近づいたら、そこで分割が始まる
     const homeS = Math.min((W - 36) / tree.rect.w, (H - topMargin() - 92) / tree.rect.h);
     // 寄っていくと、画面の中心にある一つだけが分割される。周りの枠は分割しない（中心から外れたら閉じる）
     if (!anim && !pinch && !moveDrag && !frameDrag && view.s > homeS * 1.12) (function autoOpen(m) {
       const cx = wx(W / 2), cy = wy(H / 2);
       const kids = (m.children || []).filter((c) => c.children);
+      const visOf = (c) => { const R = c.rect; return Math.max(0, Math.min(sx(R.x + R.w), W) - Math.max(sx(R.x), 0)) * Math.max(0, Math.min(sy(R.y + R.h), H) - Math.max(sy(R.y), 0)); };
+      const openIt = (c) => { layout(c); c.open = true; c.t = 0; c.tStart = now; };
+      // 一度分かれたものは閉じない。大枠は、寄ると見えているものすべてが同時に分かれる（Togo 12-20）
+      if (m === tree) kids.forEach((c) => { if (!c.open && visOf(c) > 0) openIt(c); });
       const center = [...kids].reverse().find((c) => cx >= c.rect.x && cx <= c.rect.x + c.rect.w && cy >= c.rect.y && cy <= c.rect.y + c.rect.h);
-      kids.forEach((c) => { if (c !== center && c.open && !isAncestor(c, focus)) { c.open = false; c.t = 0; (function shut(k) { (k.children || []).forEach((q) => { q.open = false; q.t = 0; shut(q); }); })(c); } });
       if (!center) return;
       if (center.open) { autoOpen(center); return; }
-      const R = center.rect, X0 = sx(R.x), X1 = sx(R.x + R.w), Y0 = sy(R.y), Y1 = sy(R.y + R.h);
-      const vis = (Math.min(X1, W) - Math.max(X0, 0)) * (Math.min(Y1, H) - Math.max(Y0, 0));
-      if (R.w * view.s > W * .45 || vis > W * H * .28) { layout(center); center.open = true; center.t = 0; center.tStart = now; }
+      const R = center.rect;
+      if (R.w * view.s > W * .45 || visOf(center) > W * H * .28) openIt(center);
     })(tree);
     [apNode, rkNode].forEach((n) => {
       if (!n) return;
-      const want = !anim || n.ovT0 ? frameWanted(n, homeS) : false;
-      if (want && !n.ovT0) n.ovT0 = now; if (!want && !anim) n.ovT0 = 0;
+      const want = n.ovT0 ? true : !anim && frameWanted(n, homeS);   // 一度現れたらそのまま
+      if (want && !n.ovT0) n.ovT0 = now;
       n.ovT = n.ovT0 ? clamp((now - n.ovT0) / (n === apNode ? 1500 : 900)) : 0;
     });
     // AP 枠・ROTHKOSCOPE 枠も、寄って止まると作品ページが開く（AP は中心の写真から）
-    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 2000) [apNode, rkNode].forEach((n) => {
+    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode].forEach((n) => {
       if (!n || focus === n || n === dismissedCat || n.ovT < 1 || readFor) return;
       const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
       if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return;
-      const big = n === apNode ? Math.max(90 * view.s / W, 90 * view.s / (H * .45)) > .6 : Math.max(R.w * view.s / W, R.h * view.s / (H * .45)) > .95;
+      const big = n === apNode ? Math.max(90 * view.s / W, 90 * view.s / (H * .45)) > .35 : Math.max(R.w * view.s / W, R.h * view.s / (H * .45)) > .6;
       if (!big) return;
       if (n === apNode) apStartIdx = apCenterIdx();
       go(n);
