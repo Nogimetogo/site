@@ -334,6 +334,7 @@ const topGrid = () => {
         if (u <= 0) return;
         const X = sx(R.x), Y = sy(R.y), w = R.w * u * view.s, h = R.h * view.s;
         g.fillStyle = `rgba(40,36,30,${.22 * (1 - u)})`; g.fillRect(X, Y, w, h);
+        if (n.name === 'PROFILE') return;   // PROFILE は通しの折り目線を引かず、キーワードごとの L 字（drawLeaf）にする
         wline(R.x + R.w * u, R.y, R.x + R.w * u, R.y + R.h, .85, 1.1);
         if (i === 0) wline(R.x, R.y, R.x, R.y + R.h, .5, .9);
       });
@@ -622,10 +623,15 @@ const topGrid = () => {
     }
     if (n.text) {
       // 文字の大きさと改行は枠に対して決め、ズームではそのまま拡大縮小する（改行位置を変えない）
-      const fs = Math.min(R.w / 13, R.h / 4.2, 13) * view.s, mm = Math.min(R.w, R.h) * .07 * view.s;
+      const prof = n.parent && n.parent.name === 'PROFILE';   // PROFILE のキーワードは小さめ
+      const fs = Math.min(R.w / 13, R.h / 4.2, 13) * (prof ? .62 : 1) * view.s, mm = Math.min(R.w, R.h) * (prof ? .14 : .07) * view.s;
       if (fs < 4) return;
       g.globalAlpha = alpha;
       const x = sx(R.x) + mm, y = sy(R.y) + mm;
+      if (prof) {   // キーワードの左下にカギかっこの L 字（└）
+        const q = fs / view.s, X = wx(x) - q * .7, Yt = wy(y) - q * .1, Yb = wy(y) + q * 1.75;
+        wline(X, Yt, X, Yb, .85, 1); wline(X, Yb, X + q * 1.6, Yb, .85, 1);
+      }
       if (n.year) { g.fillStyle = MUTED; g.font = `${fs * .8}px ${SANS}`; g.fillText(n.year, x, y + fs * .9); }
       g.fillStyle = INK; g.font = `${fs}px ${SANS}`;
       const ty = y + (n.year ? fs * 2.3 : fs * 1.1);
@@ -889,7 +895,7 @@ const topGrid = () => {
           g.fillRect(sx(R.x), sy(R.y), R.w * view.s, R.h * view.s); g.restore();
           for (let k = 0; k < 4; k++) wline(P[k][0], P[k][1], P[(k + 1) % 4][0], P[(k + 1) % 4][1], 1, 2.6);
         }
-        if (c.depth === 1 && u >= 4) {   // 四隅の印：角を引くと枠が広がる・狭まる
+        if (RESIZABLE && c.depth === 1 && u >= 4) {   // 四隅の印：角を引くと枠が広がる・狭まる
           const q = 9 / view.s, a = frameDrag && frameDrag.c === c ? 1 : .6;
           [[0, 0, 1, 1], [1, 0, -1, 1], [0, 1, 1, -1], [1, 1, -1, -1]].forEach(([fx, fy, dx, dy]) => {
             const X = R.x + R.w * fx + dx * q * .7, Y = R.y + R.h * fy + dy * q * .7;
@@ -1008,7 +1014,7 @@ const topGrid = () => {
     rkFrame.append(rkPanel); rkToggle.click();   // 元の rothkoscope.js で読み込み・起動
     const t = setInterval(() => {
       if (!rkPanel.querySelector('.rothkoscope__swatch')) return;
-      clearInterval(t); rkState = 2;
+      clearInterval(t); rkState = 2; setTimeout(rkCapFit, 50);
       rkResults.append(rkPanel.querySelector('.rothkoscope__count'), rkPanel.querySelector('.rothkoscope__photos'));
       rkPanel.querySelector('canvas').click();   // 最初の色面はランダム（色面を押したときと同じ）
       // ボタンは Gradient だけ。Chart の場所に「使い方」（Togo 12-20）
@@ -1041,7 +1047,16 @@ const topGrid = () => {
     rkFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
   }
   // ROTHKOSCOPE の作品ページ：元サイト（art-press.html?slug=rothkoscope）と同じく、1作目に生成した色面、題名は番号と名前
+  // 枠の中の名前は元サイトどおり1行。枠の右端に収まらないときだけ、文字ごと少し縮める（切らない）
+  function rkCapFit() {
+    const cap = rkFrame.querySelector('.rothkoscope__caption'); if (!cap || !rkFrame.offsetWidth) return;
+    const fr = rkFrame.getBoundingClientRect(), sc = fr.width / rkFrame.offsetWidth || 1;
+    cap.style.transform = ''; const cr = cap.getBoundingClientRect();
+    const k = Math.min(1, (fr.right - cr.left - 8 * sc) / (cap.scrollWidth * sc));
+    cap.style.transformOrigin = '0 50%'; cap.style.transform = k < 1 ? `scale(${Math.max(.5, k)})` : '';
+  }
   function rkSync() {
+    rkCapFit();
     if (!readFor || !readFor.rothko || rkState < 2) return;
     const cap = rkPanel.querySelector('.rothkoscope__caption'), num = cap && cap.querySelector('.rothkoscope__number').textContent.trim(), name = cap && cap.querySelector('.rothkoscope__title').textContent.trim();
     const h = rArt.querySelector('.project-title');
@@ -1275,9 +1290,10 @@ const topGrid = () => {
     if (n.book) { h.remove(); meta.firstChild.textContent = ''; }   // 写真集は題名が表紙にあるので出さない（Togo 12-20）
     if (n.search) { meta.firstChild.textContent = 'Photograph / Tag Search /'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'ap-summary' })); }
     if (n.rothko) { meta.firstChild.textContent = 'Photograph / ROTHKOSCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
-    if (n.url && n.leafEntrance && !n.rothko) { const a = document.createElement('a'); a.className = 'link'; a.href = abs(n.url); a.textContent = 'フォームへ →'; head.append(a); }   // 作品ページへのリンクは置かない：ここが作品ページ
+    const isContact = n.name === 'CONTACT' && n.leafEntrance;
+    if (isContact) meta.firstChild.textContent = '';
     const body = n.body || n.summary;
-    if (body && !n.rothko && !n.search && !n.book) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
+    if (body && !n.rothko && !n.search && !n.book && !isContact) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
     rArt.append(head);
     const em = n.rothko ? embeds.rothko : null;
     if (n.rothko) ensureRothko();
@@ -1285,6 +1301,8 @@ const topGrid = () => {
     else if (em && em.panel) {   // 元のサイトの部品をそのまま置いて、元のボタンで開く
       rArt.append(em.panel); if (em.toggle) em.toggle.click();
       if (n.rothko) setTimeout(rkSync, 0);
+    } else if (isContact) {   // CONTACT：元サイト contact.html のフォームをそのまま置き、ここで入力・送信する
+      rArt.append(contactForm());
     } else if (n.name === 'PROFILE' && profileTpl) {   // PROFILE：今のサイトの #profile（写真と文）をそのまま
       h.remove(); const pc = profileTpl.cloneNode(true); pc.removeAttribute('id'); rArt.append(pc);
     } else if (isList) {   // NEWS・PROFILE：文字の一覧
@@ -1342,9 +1360,50 @@ const topGrid = () => {
     if (isWorkView(tgt)) dismissedCat = tgt;   // 戻った先では閲覧ウィンドウを開き直さない
     go(tgt);
   }
+  // CONTACT のフォーム（contact.html と同じ項目・同じ送信方法：Google フォームへ POST、迷惑送信よけの罠欄・3秒・1分の間隔）
+  function contactForm() {
+    const wrap = document.createElement('div'); wrap.className = 'contact-form-section';
+    wrap.innerHTML = `<form class="contact-form site-contact-form" novalidate>
+      <div class="form-field"><label for="tgContactName">お名前</label><input id="tgContactName" name="contactName" type="text" autocomplete="name" maxlength="100" required></div>
+      <div class="form-field"><label for="tgContactEmail">メールアドレス</label><input id="tgContactEmail" name="contactEmail" type="email" autocomplete="email" maxlength="254" required></div>
+      <div class="form-field"><label for="tgContactMessage">お問い合わせ内容</label><textarea id="tgContactMessage" name="contactMessage" minlength="1" maxlength="5000" required></textarea></div>
+      <div class="form-field form-field--trap" aria-hidden="true"><label for="tgContactWebsite">Website</label><input id="tgContactWebsite" name="website" type="text" autocomplete="off" tabindex="-1"></div>
+      <div class="form-actions"><a role="button" class="back">Back</a><button type="submit">Send</button></div>
+      <p class="form-status" aria-live="polite"></p>
+    </form><iframe class="form-target" name="tgFormTarget" title="Google form submission"></iframe>`;
+    const form = wrap.querySelector('form'), status = form.querySelector('.form-status'), btn = form.querySelector('button[type=submit]'), target = wrap.querySelector('iframe');
+    const $ = (id) => form.querySelector('#' + id);
+    let startedAt = Date.now(), pending = false, timer;
+    form.querySelector('.back').onclick = (ev) => { ev.stopPropagation(); backFromRead(); };
+    const done = () => {
+      if (!pending) return; pending = false; clearTimeout(timer);
+      form.reset(); startedAt = Date.now(); btn.disabled = false;
+      status.textContent = '送信しました。ありがとうございます。';
+      sessionStorage.setItem('contactSubmittedAt', String(Date.now()));
+    };
+    target.addEventListener('load', done);
+    form.addEventListener('submit', (ev) => {
+      ev.preventDefault();
+      if (!form.reportValidity()) return;
+      const name = $('tgContactName').value.trim(), email = $('tgContactEmail').value.trim(), message = $('tgContactMessage').value.trim(), trap = $('tgContactWebsite').value.trim();
+      const last = Number(sessionStorage.getItem('contactSubmittedAt') || 0);
+      status.textContent = '';
+      if (trap || Date.now() - startedAt < 3000) { status.textContent = '送信できませんでした。少し時間をおいてお試しください。'; return; }
+      if (message.length < 1) { status.textContent = 'お問い合わせ内容を入力してください。'; $('tgContactMessage').focus(); return; }
+      if (last && Date.now() - last < 60000) { status.textContent = '連続送信はできません。1分後にお試しください。'; return; }
+      const text = ['Nogime togo website contact', '', `お名前: ${name}`, `メールアドレス: ${email}`, '', 'お問い合わせ内容:', message].join('\n');
+      btn.disabled = true; status.textContent = 'Sending...';
+      const gf = document.createElement('form'); gf.method = 'POST'; gf.target = 'tgFormTarget'; gf.hidden = true;
+      gf.action = ['https://docs.google.com/forms/d/e/', '1FAIpQLSfXRR-Vg8r_nlWYwngZN1SAe3pnCIyet5YVg3N31ezfEzsHuw', '/formResponse'].join('');
+      [['entry.1848378054', email], ['entry.1272481879', text]].forEach(([k, v]) => { const i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v; gf.append(i); });
+      document.body.append(gf); pending = true; gf.submit(); gf.remove();
+      timer = setTimeout(done, 6000);
+    });
+    return wrap;
+  }
   // 今のサイトの作品ページと同じく、ページのどこをクリックしても戻る（写真・リンク・ボタン・検索・本の中は除く）
   rArt.addEventListener('click', (e) => {
-    if (e.target.closest('a, button, input, label, select, textarea, canvas, .is-zoomable, .photo-search, .rothkoscope, .book-in-read, .txt')) return;
+    if (e.target.closest('a, button, input, label, select, textarea, canvas, .is-zoomable, .photo-search, .rothkoscope, .book-in-read, .txt, .contact-form')) return;
     if (getSelection && String(getSelection()).length) return;
     backFromRead();
   });
@@ -1403,6 +1462,7 @@ const topGrid = () => {
   const pts = new Map(); let last = null, moved = 0, pinch = null;
   let bDrag = null;   // 二点の境界：境界を動かして、二作品の見える面積を変える
   // 枠の右下の角を引くと、方眼のマス単位で大枠が広がる（狭めることもできる）。ほかの項目は詰め直す
+  const RESIZABLE = false;   // 枠の拡大縮小（四隅を引く・「く」の字で1マス広げる）は廃止（Togo 12-20）。移動（長押し）は残す
   let frameDrag = null, moveDrag = null, pressTimer = 0, lastInput = 0, dismissed = null;
   ['pointerdown', 'pointermove', 'wheel'].forEach((t) => cv.addEventListener(t, () => { lastInput = performance.now(); }, { passive: true }));
   function relayoutOpen(m) { (m.children || []).forEach((c) => { if (c.open && c.children) { const t = c.t, ts = c.tStart; layout(c); c.t = t; c.tStart = ts; c.children.forEach((k) => { if (!k.dr) k.rv = 1; }); } relayoutOpen(c); }); }
@@ -1411,7 +1471,7 @@ const topGrid = () => {
     if (pts.size === 0) {
       // 枠の辺から 16px 以内なら、その辺（角ならその二辺）をつかむ。点が入っている枠を優先
       const X = e.clientX, Y = e.clientY, T = 16; let best = null;
-      tree.children.forEach((c) => {   // 四隅で広げられるのは大枠9つだけ（作品のサムネイルは拡大縮小しない）
+      if (RESIZABLE) tree.children.forEach((c) => {   // 四隅で広げられるのは大枠9つだけ（作品のサムネイルは拡大縮小しない）
         const R = c.rect, l = sx(R.x), r = sx(R.x + R.w), t = sy(R.y), b = sy(R.y + R.h);
         if (X < l - T || X > r + T || Y < t - T || Y > b + T) return;
         const ed = { l: Math.abs(X - l) < T * 1.4, r: Math.abs(X - r) < T * 1.4, t: Math.abs(Y - t) < T * 1.4, b: Math.abs(Y - b) < T * 1.4 };
@@ -1522,6 +1582,7 @@ const topGrid = () => {
   });
   // 鍵型ボタン：押すたびに枠を1マス広げる（右→下→左→上の順に、ほかの枠に重ならない向きへ）
   function growTarget(c) {   // 広げられる向き（0右・1下・2左・3上）と、広げたあとの枠
+    if (!RESIZABLE) return null;   // 枠の大きさはユーザーが変えない（Togo 12-20）
     const { x, y, w, h } = c.cell;
     const tries = [{ x, y, w: w + 1, h }, { x, y, w, h: h + 1 }, { x: x - 1, y, w: w + 1, h }, { x, y: y - 1, w, h: h + 1 }];
     const dir = tries.findIndex((t) => t.x >= -4 && t.x + t.w <= 12 && t.y >= -6 && t.y + t.h <= 24 && !overlaps(c, t));

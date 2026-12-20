@@ -225,15 +225,10 @@ body.is-reading .veil.b { opacity:0; }
 .rk-frame .rothkoscope__status { position:absolute; left:10px; top:6px; margin:0; font-size:11px; }
 .rk-frame .rothkoscope__studio { grid-template-columns:auto auto; gap:8px 14px; justify-content:center; }
 .rk-frame .rothkoscope__canvas { width:auto; height:calc(var(--dh) - 20px - var(--caption) - 8px); aspect-ratio:2 / 3; }
-.rk-frame .rothkoscope__caption { max-width:calc((var(--dh) - 72px) * 2 / 3); }
 .read .rk-results { cursor:auto; --paper:#f7f7f5; --header-height:72px; }
 .read .rk-results .rothkoscope__count { margin-top:0; }
-/* ROTHKOSCOPE：枠の中の名前は折り返して全部見せる（番号の行と名前の行） */
-.rk-frame .rothkoscope { --caption:44px; }
-.rk-frame .rothkoscope__caption { height:auto; min-height:var(--caption); white-space:normal; overflow:visible; text-overflow:clip; line-height:1.35; align-self:end; }
-.rk-frame .rothkoscope__number { display:block; font-size:9px; }
-.rk-frame .rothkoscope__title { display:block; margin:0; font-size:12px; overflow-wrap:anywhere; }
-.rk-frame .rothkoscope__title-en { display:none; }
+/* ROTHKOSCOPE：枠の中の名前は元サイトどおり1行「No.… 和名 English title」。色面の幅を超えても切らずに出す */
+.rk-frame .rothkoscope__caption { grid-column:1 / -1; justify-self:start; contain:inline-size; width:100%; overflow:visible; text-overflow:clip; white-space:nowrap; }
 /* 作品ページの題名：番号は小さく1行、名前はその下（art-press.html と同じ） */
 .read .project-title .rk-num { display:block; font-size:.3em; line-height:1.4; white-space:nowrap; margin-bottom:.35em; letter-spacing:.04em; }
 .read .project-title .rk-name { display:block; overflow-wrap:anywhere; }
@@ -310,3 +305,26 @@ body.is-reading .veil.b { opacity:0; }
 .read article.is-book .meta .close:hover { color:#f7f5ee; }
 .read article.is-arch .project-meta { max-height:calc(100vh - var(--header-height) - 48px); overflow-y:auto; scrollbar-width:none; }
 @media (max-width:900px) { .read article.is-arch .project-meta { max-height:none; overflow:visible; } }
+/* CONTACT：元サイト contact.html のフォーム（styles.css の .contact-form 一式と同じ） */
+.read .contact-form-section { width:min(100%, 840px); padding:0; }
+.read .contact-form { display:grid; gap:22px; }
+.read .site-contact-form { padding:34px 0 0; }
+.read .form-field { display:grid; gap:8px; }
+.read .form-field--trap { position:fixed; left:-10000px; top:auto; width:1px; height:1px; overflow:hidden; pointer-events:none; }
+.read .form-field label { color:var(--muted); font-size:12px; }
+.read .form-field input, .read .form-field textarea { width:100%; border:1px solid var(--line, #d8d6d0); border-radius:0; background:#fff; color:var(--ink); font:inherit; font-size:15px; box-sizing:border-box; }
+.read .form-field input { min-height:48px; padding:0 14px; }
+.read .form-field textarea { min-height:220px; padding:14px; resize:vertical; }
+.read .form-field input:focus, .read .form-field textarea:focus { outline:1px solid var(--ink); outline-offset:0; }
+.read .form-actions { display:flex; justify-content:flex-end; gap:12px; }
+.read .form-actions button, .read .form-actions a { min-height:44px; min-width:116px; padding:0 18px; display:inline-grid; place-items:center; border:1px solid var(--ink); background:var(--ink); color:var(--paper, #fbfaf7); cursor:pointer; font:inherit; font-size:13px; text-decoration:none; box-sizing:border-box; }
+.read .form-actions a { border-color:var(--line, #d8d6d0); background:transparent; color:var(--muted); }
+.read .form-status { min-height:20px; margin:0; color:var(--muted); font-size:13px; }
+.read .form-actions button:disabled { cursor:wait; opacity:.45; }
+.read .form-target { position:absolute; width:1px; height:1px; border:0; opacity:0; pointer-events:none; }
+@media (max-width:760px) {
+  .read .form-field label { font-size:13px; }
+  .read .form-field input, .read .form-field textarea { font-size:16px; }
+  .read .form-actions { display:grid; grid-template-columns:1fr; }
+  .read .form-actions button, .read .form-actions a { min-height:52px; font-size:15px; }
+}
