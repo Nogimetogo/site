@@ -237,3 +237,14 @@ body.is-reading .veil.b { opacity:0; }
 /* 作品ページの題名：番号は小さく1行、名前はその下（art-press.html と同じ） */
 .read .project-title .rk-num { display:block; font-size:.3em; line-height:1.4; white-space:nowrap; margin-bottom:.35em; letter-spacing:.04em; }
 .read .project-title .rk-name { display:block; overflow-wrap:anywhere; }
+/* ROTHKOSCOPE の枠：Gradient だけ、Chart の場所に「使い方」 */
+.rk-frame .rothkoscope__views button[data-view="chart"] { display:none; }
+.rk-frame .rothkoscope__views .rk-help-btn[aria-pressed="true"] { border-color:var(--ink); color:var(--ink); }
+.rk-frame .rk-help { position:absolute; inset:10px; z-index:5; display:grid; align-content:center; gap:10px; padding:18px 22px; background:rgba(247,247,245,.95); color:var(--ink); font-size:13px; line-height:1.8; cursor:pointer; box-shadow:0 0 0 1px var(--line); }
+.rk-frame .rk-help[hidden] { display:none; }
+.rk-frame .rk-help p { margin:0; }
+/* ---- Art Photograph：元サイトのタグボタン検索を枠の中に（中で縦にスクロール） ---- */
+.ap-frame { position:fixed; left:0; top:0; z-index:3; display:none; transform-origin:0 0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain;
+  background:#f7f7f5; padding:14px 18px 24px; --paper:#f7f7f5; --header-height:72px; scrollbar-width:thin; }
+.ap-frame .photo-search { animation:none; }
+.ap-frame .photo-search img { display:block; }

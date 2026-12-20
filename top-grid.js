@@ -103,7 +103,7 @@ const topGrid = () => {
   const cellsFor = (c) => ['NEWS', 'PROFILE', 'CONTACT'].includes(c.name) ? 2 : !c.children ? 1 : (c.count || c.children.length) >= 25 ? 8 : (c.count || c.children.length) >= 10 ? 6 : (c.count || c.children.length) >= 4 ? 2 : 1;
   const SHAPE = { 8: [4, 2], 6: [2, 3], 2: [2, 1], 1: [1, 1] };
   // 枠を指で広げたものは、その場所と大きさを固定し、ほかを先に詰めて並べ直す
-  let OY = null; const OX = -COLS / 2 * U;
+  let OY = null; const OX = -4 * U;
   function pack(fixed) {
     const occ = [];
     const free = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= COLS || (occ[j] && occ[j][i])) return false; return true; };
@@ -131,6 +131,11 @@ const topGrid = () => {
     const x1 = Math.max(...tree.children.map((c) => c.rect.x + c.rect.w)), y1 = Math.max(...tree.children.map((c) => c.rect.y + c.rect.h));
     tree.rect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
+  // 最初の枠の配置（Togo 12-20 の見本どおり。マス単位 x, y, w, h）
+  const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'ROTHKOSCOPE': [4, 2, 2, 2],
+    'Press': [6, 2, 2, 1], 'Art': [6, 3, 2, 1], 'NEWS': [0, 5, 2, 1], 'PROFILE': [2, 5, 2, 1], 'CONTACT': [4, 5, 2, 1] };
+  OY = -3 * U;
+  tree.children.forEach((c) => { const h = HOME[c.name || c.title]; if (h) { const [x, y, w, hh] = h; c.cell = { x, y, w, h: hh }; c.pinned = true; } });
   pack(null);
   // 動かす・広げるときは、その枠だけが変わる。ほかの枠は動かさない（重なってもよい。つかんだ枠が上に来る）
   function placeOne(c) {
@@ -150,7 +155,7 @@ const topGrid = () => {
   const WAYS = { auto: '自動', mitosis: '1 細胞分裂', survey: '2 測量線', crease: '3 折り目', strips: '4 短冊', fold: '5 蛇腹', crack: '6 ひび割れ', bloom: '7 芽吹き',
     scatter: '8 散って集まる', weave: '9 織る', spiral: '10 渦巻き', twopoint: '11 二点の境界', erode: '12 侵食', court: '13 中庭', window: '14 窓抜き', section: '15 断面',
     frames: '16 額縁の連鎖', nest: '17 入れ子', color: '18 色の境界', delay: '19 時間差の分割', trace: '20 履歴の継ぎ目', grid: 'グリッド', bisect: '二分割' };
-  let wayMode = 'auto';
+  let wayMode = 'crease';   // 分け方の初期は「折り目」（Togo 12-20）
   const wayOf = (n) => wayMode === 'auto' ? n.way || 'grid' : wayMode;
   const matOn = (n) => !!n.mat;   // ブックマットは分け方を変えても、元のデザインのまま
 
@@ -547,8 +552,9 @@ const topGrid = () => {
   }
 
   // カーソルをのせたとき（今のサイトの .work-card:hover）：うすく暗くなり、下から題名と「分類 / 年」がせり上がる
+  const OLD_HOVER = false;   // 暗くなって題名が出るホバーはやめた（Togo 12-20）。いまは周りが薄くなる
   function drawHover(n, X, Y, Wp, Hp, alpha) {
-    const hv = n.hv || 0; if (hv <= .01 || Wp < 50) return;
+    const hv = n.hv || 0; if (!OLD_HOVER || hv <= .01 || Wp < 50) return;
     g.save(); g.beginPath(); g.rect(X, Y, Wp, Hp); g.clip();
     g.globalAlpha = alpha; g.fillStyle = `rgba(0,0,0,${.18 * hv})`; g.fillRect(X, Y, Wp, Hp);
     const pad = Math.min(18, Wp * .08), capH = pad * 2 + 33, dy = 8 * (1 - hv);
@@ -574,9 +580,9 @@ const topGrid = () => {
     if (!n.text) g.fillText(`${num}  ${n.name}`, x, y + fs + 8, pw - 16);
     if (big && n.jp && !(n.open && n.allKids)) { g.font = `${fs * .9}px ${SANS}`; g.fillStyle = MUTED; g.fillText(n.jp, x, y + fs * 2.6 + 8); }
     if (big) n.keyBtn = null;
-    if (big && n.open && n.hiddenN > 0) {   // 枠に入りきらない作品の数
+    if (big && ((n.open && n.hiddenN > 0) || (n.search && apOn))) {   // 枠に入りきらない作品の数
       g.font = `${fs * .85}px ${SANS}`; g.fillStyle = MUTED; g.textAlign = 'right';
-      g.fillText(`${n.children.length} / ${n.allKids.length}`, sx(R.x + R.w) - Math.min(14, pw * .06), y + fs + 8); g.textAlign = 'left';
+      if (!(n.search && apOn)) g.fillText(`${n.children.length} / ${n.allKids.length}`, sx(R.x + R.w) - Math.min(14, pw * .06), y + fs + 8); g.textAlign = 'left';
       // 枠を1マス広げるボタン：写真検索のタグ展開と同じグレーの「く」の字。広がる向きの辺の中央に置く
       const gr = growTarget(n);
       if (gr && pw > 120) {
@@ -805,6 +811,7 @@ const topGrid = () => {
   function drawNode(n, alpha) {
     // n の中身（子どもたち）を描く
     if (!n.children) return;
+    if (n.search && apOn) return;   // Art Photograph の枠の中は、タグ検索（DOM）が占める
     let reveal = 1, clipped = false;
     if (n.depth > 0) {
       if (!n.open || n.t <= 0) { if (n.depth === 1) drawGhost(n, alpha); return; }
@@ -812,7 +819,7 @@ const topGrid = () => {
       const Rc = n.rect, m = 3; g.save(); g.beginPath(); g.rect(sx(Rc.x) - m, sy(Rc.y) - m, Rc.w * view.s + 2 * m, Rc.h * view.s + 2 * m); g.clip(); clipped = true;
       reveal = drawDivision(n);
     }
-    if (n.layWay === 'place' && n.depth === 1) {   // ブックマットの台紙：方眼の補助線を隠す
+    if ((n.layWay === 'place' || PLACE.includes(n.name)) && n.depth === 1) {   // 写真の分類の台紙：方眼の補助線を隠す
       const R = n.rect, a = clamp(n.t * 3) * alpha; g.globalAlpha = a; g.fillStyle = '#f3f1ec';
       g.fillRect(sx(R.x) + 1, sy(R.y) + 1, R.w * view.s - 2, R.h * view.s - 2); g.globalAlpha = 1;
       drawLabel(n, a);
@@ -827,20 +834,20 @@ const topGrid = () => {
         // 閲覧中の作品は画面の上半分に置かれるので、その位置で選ぶ
         const uy = wy((topMargin() + readTop()) / 2);
         solo = focus.parent === n && inR(focus, cx, uy) ? focus : [...n.children].reverse().find((k) => inR(k, cx, cy));
-        if (solo) sep = clamp((Math.max(solo.rect.w * view.s / W, solo.rect.h * view.s / (H * .45)) - .55) / .25);   // 切り分けは画面の55%から
+        if (solo) sep = clamp((Math.max(solo.rect.w * view.s / W, solo.rect.h * view.s / (H * .45)) - .3) / .4);   // 寄るほど、真ん中以外が薄くなる
         if (sep <= 0) solo = null;
       }
-      if (solo && sep > .85) soloList.push(solo);
+      if (solo) soloList.push(solo);
     }
+    // カーソルをのせたサムネイルは濃度100%のまま、ほかが少し薄くなる
+    const hv = hoverLead && hoverLead.parent === n ? hoverLead.hv || 0 : 0;
     n.children.forEach((c) => {
       const R = c.rect, X0 = sx(R.x), Y0 = sy(R.y), X1 = sx(R.x + R.w), Y1 = sy(R.y + R.h);
       if (X1 < 0 || X0 > W || Y1 < 0 || Y0 > H) return;
       let rv = (c.dr ? c.rv : 1) * reveal * alpha;
-      if (solo && c !== solo) rv *= 1 - sep;
-      if (solo && c === solo) {
-        const P = [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.h], [R.x, R.y + R.h]], w0 = (moveDrag && moveDrag.c === c) ? 2.6 : 1.5;
-        for (let k = 0; k < 4; k++) wpart(P[k][0], P[k][1], P[(k + 1) % 4][0], P[(k + 1) % 4][1], sep * 4 - k, .95, w0);
-      }
+      if (solo && c !== solo) rv *= 1 - .8 * sep;   // 切り取らずに、濃度を下げていく
+      if (hv && c !== hoverLead) rv *= 1 - .45 * hv;
+      if (moveDrag && moveDrag.c === c) { const P = [[R.x, R.y], [R.x + R.w, R.y], [R.x + R.w, R.y + R.h], [R.x, R.y + R.h]]; for (let k = 0; k < 4; k++) wline(P[k][0], P[k][1], P[(k + 1) % 4][0], P[(k + 1) % 4][1], .95, 2.6); }
       if (c.work) {   // 作品：閉じているあいだは表紙、近づくと中の写真に分かれる
         const f = c.open ? clamp(c.t * 3) : 0;
         if (f < 1) drawLeaf(c, rv * (1 - f));
@@ -859,6 +866,7 @@ const topGrid = () => {
   function draw() {
     soloList = [];
     tree.children.forEach((c) => { c.keyBtn = null; });
+    placeSearch();
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     // 地はグレー、コンテンツの枠の中だけ紙の色
     g.fillStyle = GROUND; g.fillRect(0, 0, W, H);
@@ -998,6 +1006,15 @@ const topGrid = () => {
       clearInterval(t); rkState = 2;
       rkResults.append(rkPanel.querySelector('.rothkoscope__count'), rkPanel.querySelector('.rothkoscope__photos'));
       rkPanel.querySelector('canvas').click();   // 最初の色面はランダム（色面を押したときと同じ）
+      // ボタンは Gradient だけ。Chart の場所に「使い方」（Togo 12-20）
+      const views = rkPanel.querySelector('.rothkoscope__views'), help = document.createElement('button'), note = document.createElement('div');
+      help.type = 'button'; help.className = 'rk-help-btn'; help.textContent = '使い方'; help.setAttribute('aria-expanded', 'false'); views.append(help);
+      note.className = 'rk-help'; note.hidden = true;
+      note.innerHTML = '<p>・画をクリックすると自動で色構成が変わります</p><p>・その色に近いphotographが選ばれてギャラリーに並びます</p>';
+      rkPanel.append(note);
+      const toggleHelp = (o) => { note.hidden = !o; help.setAttribute('aria-pressed', String(o)); help.setAttribute('aria-expanded', String(o)); };
+      help.addEventListener('click', (e) => { e.stopPropagation(); toggleHelp(note.hidden); });
+      note.addEventListener('click', (e) => { e.stopPropagation(); toggleHelp(false); });
     }, 200);
   }
   const RK_W = 360;   // 枠の中のラボの組み幅（px）。枠の大きさに合わせて拡大縮小する
@@ -1006,6 +1023,7 @@ const topGrid = () => {
     const R = rkNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
     const on = pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;
     if (on) ensureRothko();
+    if (rkState && rkPanel.hidden) rkPanel.hidden = false;
     rkFrame.style.display = on ? 'block' : 'none';
     if (!on) return;
     const dh = RK_W * (R.h - band) / R.w;
@@ -1037,8 +1055,43 @@ const topGrid = () => {
   }
   const rkObs = new MutationObserver(() => { clearTimeout(rkObs.t); rkObs.t = setTimeout(rkSync, 120); clearTimeout(rkObs.t2); rkObs.t2 = setTimeout(rkSync, 2300); });   // 色面が広がり終わるのを待ってもう一度
   rkObs.observe(rkFrame, { subtree: true, childList: true, characterData: true }); rkObs.observe(rkResults, { childList: true, subtree: true });
+  // Art Photograph：元サイトのタグボタン検索（#photo-search をそのまま）を枠の中に置く。結果の写真は作品ページにも並べる（写し）
+  const apFrame = document.getElementById('apFrame'), apPanel = document.getElementById('photo-search'), apToggle = document.querySelector('[data-photo-search-toggle]');
+  const apNode = tree.children.find((c) => c.search);
+  const apResults = document.createElement('div'); apResults.className = 'photo-search ap-results'; embedHost.append(apResults);
+  let apState = 0, apOn = false, apDW = 0;
+  function ensureSearch() {
+    if (apState) return; apState = 1;
+    apFrame.append(apPanel); apToggle.click();   // 元の works-photo-search.js / photo-explore.js で読み込み・表示
+  }
+  const apSync = () => {
+    const cnt = apPanel.querySelector('#match-count'), res = apPanel.querySelector('#results'); if (!res) return;
+    const a = cnt.cloneNode(true), b = res.cloneNode(true);
+    [a, b, ...a.querySelectorAll('[id]'), ...b.querySelectorAll('[id]')].forEach((el) => el.removeAttribute('id'));
+    apResults.replaceChildren(a, b);
+  };
+  const apObs = new MutationObserver(() => { clearTimeout(apObs.t); apObs.t = setTimeout(apSync, 150); });
+  apObs.observe(apPanel, { subtree: true, childList: true, characterData: true });
+  function placeSearch() {
+    if (!apNode) return;
+    const R = apNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
+    apOn = pw > 200 && X < W && Y < H && X + pw > 0 && Y + ph > 0;
+    if (apOn) ensureSearch();
+    if (apState && apPanel.hidden) apPanel.hidden = false;   // ROTHKOSCOPE を開くと元のスクリプトが検索を隠すので、枠の中ではいつも出しておく
+    apFrame.style.display = apOn ? 'block' : 'none';
+    if (!apOn) return;
+    // 中の文字が読める大きさで組む：止まっているときに、組み幅を画面上の枠の幅に合わせ直す
+    const want = clamp(pw, 320, 1200), still = !anim && !zoomTo && !pts.size;
+    if (!apDW || (still && Math.abs(apDW / want - 1) > .15)) apDW = want;
+    // 枠を広げる「く」の字は辺の中央に描くので、その辺だけ 40px あけておく
+    const sc = pw / apDW, gr = growTarget(apNode), dir = gr ? gr.dir : -1, gap = 40;
+    const dw = apDW - (dir === 0 || dir === 2 ? gap / sc : 0), dh = apDW * (R.h - band) / R.w - (dir === 1 ? gap / sc : 0);
+    apFrame.style.width = dw + 'px'; apFrame.style.height = dh + 'px';
+    apFrame.style.transform = `translate(${X + (dir === 2 ? gap : 0)}px, ${Y}px) scale(${sc})`;
+    apFrame.style.pointerEvents = focus === apNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ操作できる
+  }
   const embeds = {
-    search: { panel: document.getElementById('photo-search'), toggle: document.querySelector('[data-photo-search-toggle]') },
+    search: { panel: apResults, toggle: null },
     rothko: { panel: rkResults, toggle: null },
   };
   // 作品の写真をクリックすると大きく見る（art-press.html の image-lightbox と同じ）
@@ -1188,7 +1241,7 @@ const topGrid = () => {
     const x = wx(X), y = wy(Y);
     const inR = (R) => x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h;
     let n = tree, hit = null;
-    while (n && n.children && (n.depth === 0 || n.open)) {
+    while (n && n.children && (n.depth === 0 || n.open) && !(n.search && apOn)) {
       const c = n.children.findLast((k) => inR(k.rect));
       if (!c) break;
       // 画面上で小さすぎるものは、まず一つ上のまとまりへ
@@ -1301,9 +1354,20 @@ const topGrid = () => {
     if (performance.now() < wheelLock) return;   // 戻るズームのあいだはホイールを受けない
     if (readFor) { backFromRead(); return; }    // 作品ページを開いているとき、上の方眼でスクロールするとズームアウトして戻る
     anim = null;
-    const k = Math.exp(-e.deltaY * (e.ctrlKey ? .012 : .0025)), X = e.clientX, Y = e.clientY, ax = wx(X), ay = wy(Y);
-    view.s = clamp(view.s * k, .12, 400); view.x = ax - (X - W / 2) / view.s; view.y = ay - (Y - H / 2) / view.s;
+    // ホイールの1目盛りで倍率を跳ばさず、目標の倍率へ毎フレームなめらかに近づける（stepZoom）
+    const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY, k = Math.exp(-d * (e.ctrlKey ? .012 : .0025)), X = e.clientX, Y = e.clientY;
+    if (!zoomTo || zoomTo.X !== X || zoomTo.Y !== Y) zoomTo = { s: zoomTo ? zoomTo.s : view.s, X, Y, ax: wx(X), ay: wy(Y) };
+    zoomTo.s = clamp(zoomTo.s * k, .12, 400);
   }, { passive: false });
+  let zoomTo = null;
+  function stepZoom() {
+    if (!zoomTo) return;
+    if (anim || pts.size) { zoomTo = null; return; }
+    const ls = Math.log(view.s), lt = Math.log(zoomTo.s), nl = Math.abs(lt - ls) < .002 ? lt : lerp(ls, lt, .2);
+    view.s = Math.exp(nl); view.x = zoomTo.ax - (zoomTo.X - W / 2) / view.s; view.y = zoomTo.ay - (zoomTo.Y - H / 2) / view.s;
+    lastInput = performance.now();
+    if (nl === lt) zoomTo = null;
+  }
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (lightbox.classList.contains('is-open')) lightbox.click(); else if (readFor) backFromRead(); else if (focus.parent) go(focus.parent);
@@ -1312,7 +1376,7 @@ const topGrid = () => {
   function growTarget(c) {   // 広げられる向き（0右・1下・2左・3上）と、広げたあとの枠
     const { x, y, w, h } = c.cell;
     const tries = [{ x, y, w: w + 1, h }, { x, y, w, h: h + 1 }, { x: x - 1, y, w: w + 1, h }, { x, y: y - 1, w, h: h + 1 }];
-    const dir = tries.findIndex((t) => t.x >= -4 && t.x + t.w <= COLS + 4 && t.y >= -6 && t.y + t.h <= 24 && !overlaps(c, t));
+    const dir = tries.findIndex((t) => t.x >= -4 && t.x + t.w <= 12 && t.y >= -6 && t.y + t.h <= 24 && !overlaps(c, t));
     return dir < 0 ? null : { dir, nc: tries[dir] };
   }
   function growFrame(c) {
@@ -1362,7 +1426,7 @@ const topGrid = () => {
     };
     ways.appendChild(b);
   });
-  ways.querySelector('[data-k=auto]').classList.add('on');
+  ways.querySelector('[data-k=crease]').classList.add('on');
 
   // ---------- ループ ----------
   function resize() {
@@ -1407,7 +1471,7 @@ const topGrid = () => {
     draw();
   }
   // カーソルの位置（マウスだけ）。のせた作品のホバーを 180ms（写真集は 220ms）でかける
-  let hov = null, hovered = null, lastNow = 0; const hvNodes = new Set();
+  let hov = null, hovered = null, hoverLead = null, lastNow = 0; const hvNodes = new Set();
   cv.addEventListener('pointermove', (e) => { hov = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; });
   cv.addEventListener('pointerleave', () => { hov = null; });
   function hoverStep(now) {
@@ -1416,10 +1480,10 @@ const topGrid = () => {
     if (hov && pts.size === 0 && !moveDrag && !frameDrag && (!readFor || hov.y < readTop())) h = hitTest(hov.x, hov.y);
     hovered = h && h.parent && h.parent.depth === 1 && (h.img || h.book) && !h.text ? h : null;
     cv.style.cursor = moveDrag ? 'grabbing' : readFor || h ? 'pointer' : '';
-    if (hovered) hvNodes.add(hovered);
+    if (hovered) { hvNodes.add(hovered); hoverLead = hovered; } else if (hoverLead && !hoverLead.hv) hoverLead = null;
     hvNodes.forEach((k) => { k.hv = clamp((k.hv || 0) + (k === hovered ? 1 : -1) * dt / (k.book ? 220 : 180)); if (!k.hv && k !== hovered) hvNodes.delete(k); });
   }
-  function tick(now) { hoverStep(now); step(now); requestAnimationFrame(tick); }
+  function tick(now) { stepZoom(); hoverStep(now); step(now); requestAnimationFrame(tick); }
   addEventListener('resize', () => { resize(); fitTo(focus, 0); draw(); });
   resize(); fitTo(tree, 0);
   window.__test = { tree, go, view, setWay: (k) => ways.querySelector(`[data-k=${k}]`).click(), step, get focus() { return focus; } };
