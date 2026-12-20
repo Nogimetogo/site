@@ -260,6 +260,36 @@ body.is-reading .veil.b { opacity:0; }
 .ap-frame .photo-search .mini-mat { width:159px; max-width:none; }
 .ap-frame .photo-search .mini-mat.is-portrait { width:132px; max-width:none; }
 /* カーソルをのせた写真は濃度100%、ほかが薄くなる（方眼のサムネイルと同じ） */
-.ap-frame #results .card { transition:opacity .18s; }
-.ap-frame #results:hover .card:not(:hover) { opacity:.55; }
+/* 寄るまではタグボタンだけ押せる（ホイール・ドラッグは方眼へ） */
+.ap-frame.chips-live #filters { pointer-events:auto; }
+/* 分け方のボタンは出さない（Togo 12-20） */
+.primary-nav > a.ways-toggle, .ways { display:none !important; }
+/* ROTHKOSCOPE の「使い方」は、カーソルをのせたときだけ（タッチでは枠に入ったとき） */
+.rk-frame .rk-help-btn { opacity:0; transition:opacity .2s ease; }
+.rk-frame:hover .rk-help-btn, .rk-frame .rk-help-btn[aria-pressed="true"] { opacity:1; }
+@media (hover:none) { .rk-frame.is-live .rk-help-btn { opacity:1; } }
+/* PROFILE：今のサイトの #profile と同じ組み（styles.css から） */
+.read .profile-section { display:grid; grid-template-columns:minmax(280px, 42%) minmax(280px, 640px); gap:7vw; align-items:start; padding:0 0 40px; }
+.read .profile-section .section-heading { display:flex; align-items:center; gap:18px; margin-bottom:32px; }
+.read .profile-section .section-heading h1 { margin:0; font-size:15px; font-weight:500; }
+.read .profile-section .section-heading h1::after { content:""; display:inline-block; width:34px; height:1px; margin-left:18px; vertical-align:middle; background:var(--line); }
+.read .profile-image { height:min(650px, 72vh); background:#ecebe7; }
+.read .profile-image img { display:block; width:100%; height:100%; object-fit:contain; }
+.read .profile-copy { padding-right:5vw; cursor:auto; }
+.read .profile-copy h2 { margin:0 0 22px; font-family:Georgia, "Times New Roman", "Yu Mincho", YuMincho, serif; font-size:clamp(28px, 3vw, 40px); font-weight:400; line-height:1.35; word-break:keep-all; }
+.read .profile-copy p { margin:0 0 22px; color:var(--muted); font-size:14px; line-height:2; }
+.read .profile-copy .profile-credentials { margin:-12px 0 20px; font-size:12px; line-height:1.7; letter-spacing:.03em; }
+.read .profile-copy h3 { margin:30px 0 10px; color:var(--ink); font-size:14px; font-weight:500; line-height:1.6; letter-spacing:.04em; }
+.read .profile-copy .lead { color:var(--ink); font-size:15px; }
+@media (max-width:900px) {
+  .read .profile-section { grid-template-columns:1fr; gap:38px; }
+  .read .profile-image { height:430px; }
+  .read .profile-copy { padding-right:0; }
+}
+@media (max-width:560px) {
+  .read .profile-image { height:min(380px, 78vw); }
+  .read .profile-copy h2 { font-size:clamp(26px, 8vw, 34px); word-break:normal; }
+  .read .profile-copy p { font-size:13px; line-height:1.9; }
+}
 .ap-frame .photo-search .filter-chip { min-height:0; padding:5px 9px; font-size:11px; }
+.hint[hidden] { display:none; }

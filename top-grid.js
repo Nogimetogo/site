@@ -580,7 +580,7 @@ const topGrid = () => {
     if (!n.text) g.fillText(`${num}  ${n.name}`, x, y + fs + 8, pw - 16);
     if (big && n.jp && !(n.open && n.allKids)) { g.font = `${fs * .9}px ${SANS}`; g.fillStyle = MUTED; g.fillText(n.jp, x, y + fs * 2.6 + 8); }
     if (big) n.keyBtn = null;
-    if (big && ((n.open && n.hiddenN > 0) || (n.search && apOn))) {   // 枠に入りきらない作品の数
+    if (big && ((n.open && n.hiddenN > 0 && !n.search) || (n.search && apOn))) {   // 枠に入りきらない作品の数
       g.font = `${fs * .85}px ${SANS}`; g.fillStyle = MUTED; g.textAlign = 'right';
       if (!(n.search && apOn)) g.fillText(`${n.children.length} / ${n.allKids.length}`, sx(R.x + R.w) - Math.min(14, pw * .06), y + fs + 8); g.textAlign = 'left';
       // 枠を1マス広げるボタン：写真検索のタグ展開と同じグレーの「く」の字。広がる向きの辺の中央に置く
@@ -811,7 +811,7 @@ const topGrid = () => {
   function drawNode(n, alpha) {
     // n の中身（子どもたち）を描く
     if (!n.children) return;
-    if (n.search && apOn) return;   // Art Photograph の枠の中は、タグ検索（DOM）が占める
+    if (n.search) return;   // Art Photograph の枠の中は、タグ検索（DOM）が占める
     let reveal = 1, clipped = false;
     if (n.depth > 0) {
       if (!n.open || n.t <= 0) { if (n.depth === 1) drawGhost(n, alpha); return; }
@@ -901,6 +901,7 @@ const topGrid = () => {
     drawNode(tree, clamp((intro - .7) / .3));
     drawKeys();
     placeRothko();
+    drawOvFolds();
     // 履歴の継ぎ目：一度ひらいた区画の境界が、細い線として残る
     if (wayMode === 'trace') visited.forEach((v) => {
       if (v.open || !v.ops) return;
@@ -1023,7 +1024,7 @@ const topGrid = () => {
   function placeRothko() {
     if (!rkNode) return;
     const R = rkNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
-    const on = pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;
+    const on = rkNode.ovT > 0 && pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;   // 最初の画面では出さない。寄ると「折り目」で現れる
     if (on) ensureRothko();
     if (rkState && rkPanel.hidden) rkPanel.hidden = false;
     rkFrame.style.display = on ? 'block' : 'none';
@@ -1032,6 +1033,10 @@ const topGrid = () => {
     rkFrame.style.width = RK_W + 'px'; rkFrame.style.height = dh + 'px'; rkFrame.style.setProperty('--dh', dh + 'px');
     rkFrame.style.transform = `translate(${X}px, ${Y}px) scale(${pw / RK_W})`;
     rkFrame.style.pointerEvents = focus === rkNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ操作できる（それまでは方眼の移動・拡大）
+    rkFrame.classList.toggle('is-live', focus === rkNode);
+    const p = ease(rkNode.ovT);
+    rkFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
+    rkFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
   }
   // ROTHKOSCOPE の作品ページ：元サイト（art-press.html?slug=rothkoscope）と同じく、1作目に生成した色面、題名は番号と名前
   function rkSync() {
@@ -1124,7 +1129,7 @@ const topGrid = () => {
   function placeSearch() {
     if (!apNode) return;
     const R = apNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
-    apOn = pw > 200 && X < W && Y < H && X + pw > 0 && Y + ph > 0;
+    apOn = apNode.ovT > 0 && pw > 200 && X < W && Y < H && X + pw > 0 && Y + ph > 0;   // 最初の画面では出さない。寄ると「折り目」で現れる
     if (apOn) ensureSearch();
     if (apState && apPanel.hidden) apPanel.hidden = false;   // ROTHKOSCOPE を開くと元のスクリプトが検索を隠すので、枠の中ではいつも出しておく
     apFrame.style.display = apOn ? 'block' : 'none';
@@ -1139,8 +1144,59 @@ const topGrid = () => {
     const key = Math.round(dw) + 'x' + Math.round(dh) + ':' + apPanel.querySelectorAll('#results .card').length;
     if (key !== apFitKey) { apFitKey = key; requestAnimationFrame(apFit); }
     apFrame.style.transform = `translate(${X + (dir === 2 ? gap : 0)}px, ${Y}px) scale(${sc})`;
-    apFrame.style.pointerEvents = focus === apNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ操作できる
+    apFrame.style.pointerEvents = focus === apNode && !moveDrag ? 'auto' : 'none';   // 写真は枠に入ったときだけ押せる
+    apFrame.classList.toggle('chips-live', apNode.ovT >= 1 && pw > 420 && !moveDrag && !frameDrag);   // タグボタンは寄った段階から押せる
+    apCrease();
   }
+  // 「折り目」：屏風をひらくように、写真が一列ずつ折り目から起きあがる（方眼の作品と同じ動き）
+  let apCols = 0, apColsDone = false, apResTop = 0;
+  function apCrease() {
+    const t = apNode.ovT, cs = [...apPanel.querySelectorAll('#results .card')], tags = apPanel.querySelectorAll('#filters, #match-count, .photo-search__status');
+    if (t >= 1 && apColsDone) return;
+    const res = apPanel.querySelector('#results'); apResTop = res ? res.offsetTop : 0;
+    cs.forEach((c) => { if (c.dataset.col === undefined || t < .02) c.dataset.col = Math.round(c.offsetLeft / 189); });
+    apCols = cs.reduce((m, c) => Math.max(m, +c.dataset.col + 1), 0);
+    const C = apCols || 1;
+    cs.forEach((c) => {
+      const u = ease(clamp(t * (C * .7 + 1) - c.dataset.col * .7));
+      c.style.clipPath = u < 1 ? `inset(0 ${(1 - u) * 100}% 0 0)` : ''; c.style.filter = u < 1 ? `brightness(${1 - .22 * (1 - u)})` : '';
+    });
+    tags.forEach((el) => { el.style.opacity = clamp(t * 3); });
+    apColsDone = t >= 1;
+  }
+  function drawOvFolds() {
+    if (apNode && apOn && apNode.ovT < 1 && apCols) {   // 起きあがる写真の折り目の線
+      const R = apNode.rect, band = U / 4, t = apNode.ovT, C = apCols, y0 = R.y + band + apResTop / 2.1;
+      for (let i = 0; i < C; i++) {
+        const u = ease(clamp(t * (C * .7 + 1) - i * .7)); if (u <= 0 || u >= 1) continue;
+        const x = R.x + (i + u) * 90; if (x > R.x + R.w) continue;
+        wline(x, y0, x, R.y + R.h, .85, 1.1);
+      }
+    }
+    if (rkNode && rkNode.ovT > 0 && rkNode.ovT < 1) {
+      const R = rkNode.rect, x = R.x + R.w * ease(rkNode.ovT);
+      wline(x, R.y + U / 4, x, R.y + R.h, .85, 1.1);
+    }
+  }
+  // AP 枠と ROTHKOSCOPE 枠：寄って画面の中心に来たら現れる（ほかの枠が分割されるのと同じ条件）。枠に入っているあいだは出したまま
+  function frameWanted(n, homeS) {
+    if (isAncestor(n, focus) || readFor === n) return true;
+    if (view.s <= homeS * 1.12) return false;
+    const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
+    if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return false;
+    const X0 = sx(R.x), X1 = sx(R.x + R.w), Y0 = sy(R.y), Y1 = sy(R.y + R.h);
+    const vis = (Math.min(X1, W) - Math.max(X0, 0)) * (Math.min(Y1, H) - Math.max(Y0, 0));
+    return R.w * view.s > W * .45 || vis > W * H * .28;
+  }
+  // AP 枠で、画面の中心にある写真（作品ページはその写真から見せる）
+  function apCenterIdx() {
+    const cs = [...apPanel.querySelectorAll('#results .card:not(.is-cut)')]; let best = -1, bd = 1e9;
+    cs.forEach((c, i) => { const r = c.getBoundingClientRect(), d = Math.hypot(r.left + r.width / 2 - W / 2, r.top + r.height / 2 - H / 2); if (d < bd) { bd = d; best = i; } });
+    return best;
+  }
+  let apStartIdx = -1;
+  // タグボタンの上でのホイールは方眼の拡大縮小へ
+  apFrame.addEventListener('wheel', (e) => { if (focus === apNode) return; e.preventDefault(); cv.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
   const embeds = {
     search: { panel: apResults, toggle: null },
     rothko: { panel: rkResults, toggle: null },
@@ -1154,6 +1210,7 @@ const topGrid = () => {
   };
   lightbox.addEventListener('click', (e) => { e.stopPropagation(); lightbox.classList.remove('is-open'); lightbox.setAttribute('aria-hidden', 'true'); lightboxContent.replaceChildren(); });
   let readOutTimer = 0;
+  const profileTpl = document.querySelector('#site-embeds #profile');
   function enterRead(n) {
     clearTimeout(readOutTimer);
     readFor = n; readBaseY = view.y;
@@ -1183,6 +1240,8 @@ const topGrid = () => {
     if (em && em.panel) {   // 元のサイトの部品をそのまま置いて、元のボタンで開く
       rArt.append(em.panel); if (em.toggle) em.toggle.click();
       if (n.rothko) setTimeout(rkSync, 0);
+    } else if (n.name === 'PROFILE' && profileTpl) {   // PROFILE：今のサイトの #profile（写真と文）をそのまま
+      h.remove(); const pc = profileTpl.cloneNode(true); pc.removeAttribute('id'); rArt.append(pc);
     } else if (isList) {   // NEWS・PROFILE：文字の一覧
       n.children.forEach((k) => {
         const art = document.createElement('section'); art.className = 'txt';
@@ -1221,6 +1280,14 @@ const topGrid = () => {
     // 下から作品ページがせり上がってくる
     rArt.style.transition = 'none'; rArt.style.transform = `translateY(${H - readTop()}px)`;
     rArt.offsetHeight; rArt.style.transition = 'transform .7s cubic-bezier(.2,.7,.2,1)'; rArt.style.transform = '';
+    if (n.search && apStartIdx >= 0) {   // ズームで開いたときは、中心にあった写真の位置から
+      const k = apStartIdx; apStartIdx = -1;
+      setTimeout(() => {
+        const c = apResults.querySelectorAll('.card')[k]; if (!c || readFor !== n) return;
+        let y = 0; for (let e = c; e && e !== read; e = e.offsetParent) y += e.offsetTop;   // 下からせり上がる動きの途中なので、位置は offsetTop で測る
+        read.scrollTop = Math.max(0, y - readTop() - 24);
+      }, 60);
+    }
     if (pendingScroll > 0) { const f = rArt.querySelector(`figure[data-i="${pendingScroll}"]`); if (f) read.scrollTop = f.offsetTop + rSpace.offsetHeight - 90; }
     pendingScroll = -1;
   }
@@ -1292,7 +1359,7 @@ const topGrid = () => {
     const x = wx(X), y = wy(Y);
     const inR = (R) => x >= R.x && x <= R.x + R.w && y >= R.y && y <= R.y + R.h;
     let n = tree, hit = null;
-    while (n && n.children && (n.depth === 0 || n.open) && !(n.search && apOn)) {
+    while (n && n.children && (n.depth === 0 || n.open) && !n.search) {
       const c = n.children.findLast((k) => inR(k.rect));
       if (!c) break;
       // 画面上で小さすぎるものは、まず一つ上のまとまりへ
@@ -1516,6 +1583,22 @@ const topGrid = () => {
       const vis = (Math.min(X1, W) - Math.max(X0, 0)) * (Math.min(Y1, H) - Math.max(Y0, 0));
       if (R.w * view.s > W * .45 || vis > W * H * .28) { layout(center); center.open = true; center.t = 0; center.tStart = now; }
     })(tree);
+    [apNode, rkNode].forEach((n) => {
+      if (!n) return;
+      const want = !anim || n.ovT0 ? frameWanted(n, homeS) : false;
+      if (want && !n.ovT0) n.ovT0 = now; if (!want && !anim) n.ovT0 = 0;
+      n.ovT = n.ovT0 ? clamp((now - n.ovT0) / (n === apNode ? 1500 : 900)) : 0;
+    });
+    // AP 枠・ROTHKOSCOPE 枠も、寄って止まると作品ページが開く（AP は中心の写真から）
+    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 2000) [apNode, rkNode].forEach((n) => {
+      if (!n || focus === n || n === dismissedCat || n.ovT < 1 || readFor) return;
+      const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
+      if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return;
+      const big = n === apNode ? Math.max(90 * view.s / W, 90 * view.s / (H * .45)) > .6 : Math.max(R.w * view.s / W, R.h * view.s / (H * .45)) > .95;
+      if (!big) return;
+      if (n === apNode) apStartIdx = apCenterIdx();
+      go(n);
+    });
     (function adv(m) { (m.children || []).forEach((c) => { if (c.open && c.tStart !== undefined) c.t = clamp((now - c.tStart) / (c.layWay === 'delay' ? 4200 : Math.min(1500, 560 + c.children.length * 30))); adv(c); }); })(tree);
     document.getElementById('hint').style.opacity = intro >= 1 && focus === tree ? 1 : 0;
     

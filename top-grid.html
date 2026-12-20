@@ -6,17 +6,17 @@
 <title>Nogime togo</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="Nogime togo（ノギメトゴウ）の写真、建築、アート作品。方眼の入口から、寄るほど作品が分かれていく。">
-<link rel="stylesheet" href="./book.css?v=20261220c">
+<link rel="stylesheet" href="./book.css?v=20261220d">
 <link rel="stylesheet" href="./photo-search.css?v=20261212-site-fixes-1">
 <link rel="stylesheet" href="./rothkoscope.css?v=rothkoscope-20261212-dots">
 <link rel="stylesheet" href="./naming/naming.css?v=20261212-site-fixes-1">
-<link rel="stylesheet" href="./top-grid.css?v=20261220c">
+<link rel="stylesheet" href="./top-grid.css?v=20261220d">
 </head>
 <body>
 <header>
   <div class="brand-block">
     <a class="brand" href="./top-grid.html" aria-label="Nogime togo home">Nogime togo</a>
-    <p class="brand-tagline">Draw | Build | Place</p>
+    <p class="brand-tagline">Draw | Build | Place<br>Works in Architecture &amp; Photography</p>
   </div>
   <nav id="primaryNav" class="primary-nav" aria-label="Primary navigation">
     <a href="#works" data-go="WORKS">WORKS</a>
@@ -31,7 +31,7 @@
 <div class="veil t"></div><div class="veil b"></div>
 <nav class="crumb" id="crumb" aria-label="現在の場所"></nav>
 <canvas id="c" aria-label="作品の方眼"></canvas>
-<p class="hint" id="hint">タップで入る ・ 寄ると分かれる ・ 長押しで動かす</p>
+<p class="hint" id="hint" hidden>タップで入る ・ 寄ると分かれる ・ 長押しで動かす</p>
 <aside class="sheet" id="sheet"><div class="meta" id="sMeta"></div><h2 id="sTitle"></h2><p id="sText"></p><a id="sLink">作品ページへ →</a></aside>
 <div class="rk-frame" id="rkFrame" aria-label="ROTHKOSCOPE"></div>
 <div class="ap-frame" id="apFrame" aria-label="Art Photograph の写真検索"></div>
@@ -41,6 +41,36 @@
 
 <!-- 元サイトの Art Photograph の写真検索と ROTHKOSCOPE（index.html と同じ部品。開くと閲覧ウィンドウへ移す） -->
 <div id="site-embeds" hidden>
+  <section id="profile" class="section profile-section">
+        <div class="profile-image">
+          <img src="./assets/profile-nogime-togo.webp" alt="Nogime Togo profile portrait">
+        </div>
+        <div class="profile-copy">
+          <div class="section-heading">
+            <h1>PROFILE</h1>
+          </div>
+          <h2>ノギメトゴウ/Nogime Togo</h2>
+          <p class="profile-credentials">一級建築士<br>J.S.Aワインエキスパート</p>
+          <p class="lead">建築エンジニア、デザイナー、写真家、図豪、造形と配置のスペシャリスト</p>
+          <p>
+            東京都在住。ゼネコン設計部に在籍し、インテリアから都市スケールまで幅広い設計に携わる。建築と写真を通して「かく・つくる・おく」を実践し、図豪――剣豪のようにデザインを極める者――を目指している。
+          </p>
+          <p>
+            「ノギメトゴウ」は、禾目（ノギメ）と兎毫（トゴウ）に由来する。名付けられず、主題にもならない無名の存在に美を見いだし、それらを新たな関係へ配置することで、対象の意味や価値が反転する瞬間を探究している。
+          </p>
+          <h3>NOGI（禾）とは？</h3>
+          <p>
+            禾（ノギ）は、宋代の天目茶碗が日本へ伝わった際、その釉薬模様が稲穂の芒のように見えたことから名付けられた呼び名である。華やかさではなく、植物の細く名もなき線に美を見いだす、日本的な美意識を象徴している。
+          </p>
+          <h3>TOGO（兎毫）とは？</h3>
+          <p>
+            兎毫（トゴウ）は、中国・宋代に生まれた呼び名である。天目茶碗に現れた釉薬模様を、兎の毛並みのような豪奢で艶やかな姿に見立てて名付けられた。力強く豊かな表情を見いだす、大陸的な美意識を象徴している。
+          </p>
+          <p>
+            「ノギメトゴウ」は、一つの模様に対する二つの美意識を重ね合わせた名前である。無名なものへの眼差しと、豊かな表情への眼差し。その往復から、新たな価値を見いだすことを制作の原点としている。
+          </p>
+        </div>
+      </section>
   <section id="gallery" class="gallery-section">
     <a href="#photo-search" role="button" aria-expanded="false" aria-controls="photo-search" data-photo-search-toggle>Art Photograph</a>
     <a href="#rothkoscope" role="button" aria-expanded="false" aria-controls="rothkoscope" data-rothkoscope-toggle>ROTHKOSCOPE</a>
@@ -89,9 +119,9 @@
 <script src="./data/photograph-projects-9.js?v=20261123-crown-line-l1003275-l1003258"></script>
 <script src="./data/architecture-projects.js?v=works-seven-categories"></script>
 <script src="./data/projects.js?v=ap-20261213"></script>
-<script src="./data/top-grid-colors.js?v=20261220c"></script>
-<script src="./top-grid-site.js?v=20261220c"></script>
-<script src="./top-grid.js?v=20261220c"></script>
+<script src="./data/top-grid-colors.js?v=20261220d"></script>
+<script src="./top-grid-site.js?v=20261220d"></script>
+<script src="./top-grid.js?v=20261220d"></script>
 <script src="./works-photo-search.js?v=20261212-site-fixes-1"></script>
 <script src="./naming/naming-config.js?v=rothkoscope-20261212"></script>
 <script src="./naming/naming-dictionary.js?v=rothkoscope-20261212"></script>
