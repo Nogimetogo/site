@@ -55,6 +55,7 @@ const topGrid = () => {
     if (parent && parent.name === 'Art Photograph') { n.scrollOnly = true; }   // サムネイルに題名は出さない（Togo 12-19）
     // Conceptual Photograph は写真集。表紙は今のサイトの本の表紙、寄ると閲覧ウィンドウで本がひらく
     if (parent && parent.name === 'Conceptual Photograph' && n.book) n.scrollOnly = true;
+    if (parent && (parent.name === 'Art' || parent.name === 'Press')) n.scrollOnly = true;   // 分裂させず、寄るとそのまま作品ページ（Togo 12-20）
     if (n.pics && depth >= 3 && !n.scrollOnly) {
       n.work = true;
       n.children = [n.img, ...n.pics].map((src, k, all) => ({ img: src, c: k ? (n.pc[k - 1] || [])[0] : n.c, cf: k ? (n.pc[k - 1] || [])[1] : n.cf, title: n.title, name: `${k + 1} / ${all.length}`, sub: k + 1, of: all.length, url: n.url, year: n.year }));
@@ -99,7 +100,6 @@ const topGrid = () => {
     if (PLACE.includes(c.name)) c.way = 'place';
     const bm = BOOKMAT.includes(c.name);
     (function down(m) { (m.children || []).forEach((w) => { w.way = c.way; w.mat = bm; if (w.group) w.mat = false; down(w); }); })(c);
-    if (c.name === 'Art') c.children.forEach((w) => { w.capTitle = true; });   // Art はマットの下に題名（Togo 12-20）
   });
   const cellsFor = (c) => ['NEWS', 'PROFILE', 'CONTACT'].includes(c.name) ? 2 : !c.children ? 1 : (c.count || c.children.length) >= 25 ? 8 : (c.count || c.children.length) >= 10 ? 6 : (c.count || c.children.length) >= 4 ? 2 : 1;
   const SHAPE = { 8: [4, 2], 6: [2, 3], 2: [2, 1], 1: [1, 1] };
@@ -555,7 +555,7 @@ const topGrid = () => {
   // カーソルをのせたとき（今のサイトの .work-card:hover）：うすく暗くなり、下から題名と「分類 / 年」がせり上がる
   const OLD_HOVER = false;   // 暗くなって題名が出るホバーはやめた（Togo 12-20）。いまは周りが薄くなる
   function drawHover(n, X, Y, Wp, Hp, alpha) {
-    const hv = n.hv || 0; if (!OLD_HOVER || hv <= .01 || Wp < 50) return;
+    const hv = n.hv || 0; if ((!OLD_HOVER && catOf(n) !== 'Art') || hv <= .01 || Wp < 50) return;   // Art は今のサイトの作品カードと同じホバー（Togo 12-20）
     g.save(); g.beginPath(); g.rect(X, Y, Wp, Hp); g.clip();
     g.globalAlpha = alpha; g.fillStyle = `rgba(0,0,0,${.18 * hv})`; g.fillRect(X, Y, Wp, Hp);
     const pad = Math.min(18, Wp * .08), capH = pad * 2 + 33, dy = 8 * (1 - hv);
@@ -611,7 +611,7 @@ const topGrid = () => {
     if (pw < 14 || alpha <= .01) return;
     const isFocus = n === focus;
     const m = Math.min(R.w, R.h) * (isFocus ? .04 : .07);
-    if (n.text && n.year && ph < 60) {   // NEWS：日付と見出しを一行で
+    if (false) {   // （NEWS を一行にする組みはやめた：ズームで改行が変わらないように）
       const fs = clamp(ph * .32, 6, 12);
       if (fs < 6.5) return;
       g.globalAlpha = alpha; const x = sx(R.x) + 8, y = sy(R.y) + ph / 2 + fs * .35;
@@ -621,15 +621,16 @@ const topGrid = () => {
       g.globalAlpha = 1; return;
     }
     if (n.text) {
-      const fs = clamp(Math.min(pw / 13, ph / 3.2), 6, isFocus ? 20 : 14);
-      if (fs < 6.5) return;
+      // 文字の大きさと改行は枠に対して決め、ズームではそのまま拡大縮小する（改行位置を変えない）
+      const fs = Math.min(R.w / 13, R.h / 4.2, 13) * view.s, mm = Math.min(R.w, R.h) * .07 * view.s;
+      if (fs < 4) return;
       g.globalAlpha = alpha;
-      const x = sx(R.x) + Math.max(6, m * view.s), y = sy(R.y) + Math.max(6, m * view.s);
+      const x = sx(R.x) + mm, y = sy(R.y) + mm;
       if (n.year) { g.fillStyle = MUTED; g.font = `${fs * .8}px ${SANS}`; g.fillText(n.year, x, y + fs * .9); }
       g.fillStyle = INK; g.font = `${fs}px ${SANS}`;
       const ty = y + (n.year ? fs * 2.3 : fs * 1.1);
-      wrapText(n.title, x, ty, pw - 2 * Math.max(6, m * view.s), fs * 1.45, 2);
-      if (n.summary && ph > fs * 9) { g.fillStyle = MUTED; g.font = `${fs * .78}px ${SANS}`; wrapText(n.summary, x, ty + fs * 2.4, pw - 2 * Math.max(6, m * view.s), fs * 1.35, Math.floor((ph - fs * 5) / (fs * 1.35))); }
+      wrapText(n.title, x, ty, pw - 2 * mm, fs * 1.45, 2);
+      if (n.summary && ph > fs * 9) { g.fillStyle = MUTED; g.font = `${fs * .78}px ${SANS}`; wrapText(n.summary, x, ty + fs * 2.4, pw - 2 * mm, fs * 1.35, Math.floor((ph - fs * 5) / (fs * 1.35))); }
       g.globalAlpha = 1;
       return;
     }
@@ -1255,12 +1256,13 @@ const topGrid = () => {
     readFor = n; readBaseY = anim ? anim.to.y : view.y;   // 寄る動きと同時に開く：着いた位置を基準に
     // 作品ページの中身をそのままここに続ける。サイト上では作品の全写真、プレビューでは手元にある数枚
     const onSite = SITE_BASE === '' && n.images && n.images.length;
-    const pics = onSite ? n.images.map((img) => ({ img, mat: n.mat })) : n.children && !n.children[0].text ? n.children : n.children ? n.children : [n, ...(n.pics || []).map((img) => ({ img, mat: n.mat }))];
+    let pics = onSite ? n.images.map((img, i) => ({ img, mat: n.mat, cap: (n.caps || [])[i] || '' })) : n.children && !n.children[0].text ? n.children : n.children ? n.children : [n, ...(n.pics || []).map((img) => ({ img, mat: n.mat }))];
     parkEmbeds();
     rArt.innerHTML = '';
     // Art Photograph の作品ページは、元サイトのギャラリー（art-press.html）と同じ黒い壁
-    rArt.className = (n.depth > 1 && catOf(n) === 'Art Photograph') || n.search ? 'is-gallery' : '';
-    document.getElementById('readReturn').classList.toggle('on-dark', !!rArt.className);
+    const cat = n.depth > 1 ? catOf(n) : '';
+    rArt.className = cat === 'Art Photograph' || cat === 'Art' || n.search ? 'is-gallery' : n.book ? 'is-book' : cat === 'Architecture' ? 'is-arch' : '';
+    document.getElementById('readReturn').classList.toggle('on-dark', /is-gallery|is-book/.test(rArt.className));
     const head = document.createElement('div'); head.className = 'project-meta';
     const meta = document.createElement('div'); meta.className = 'meta';
     meta.innerHTML = `<p class="project-kicker"></p><a class="close" role="button">閉じる ×</a>`;
@@ -1268,12 +1270,14 @@ const topGrid = () => {
     const isList = n.children && n.children[0].text;
     meta.firstChild.textContent = isList ? n.jp || '' : n.depth === 1 ? (n.leafEntrance ? n.year || '' : 'Works') : [catOf(n), n.year, pics.length > 1 ? pics.length + ' images' : ''].filter(Boolean).join(' / ');
     const h = document.createElement('h2'); h.className = 'project-title'; h.textContent = n.title || n.name;
+    if (cat === 'Art' || cat === 'Architecture') meta.firstChild.textContent = [cat, n.year].filter(Boolean).join(' / ');   // 元サイトの「Art / 2026」
     head.append(meta, h);
+    if (n.book) { h.remove(); meta.firstChild.textContent = ''; }   // 写真集は題名が表紙にあるので出さない（Togo 12-20）
     if (n.search) { meta.firstChild.textContent = 'Photograph / Tag Search /'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'ap-summary' })); }
     if (n.rothko) { meta.firstChild.textContent = 'Photograph / ROTHKOSCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
     if (n.url && n.leafEntrance && !n.rothko) { const a = document.createElement('a'); a.className = 'link'; a.href = abs(n.url); a.textContent = 'フォームへ →'; head.append(a); }   // 作品ページへのリンクは置かない：ここが作品ページ
     const body = n.body || n.summary;
-    if (body && !n.rothko && !n.search) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
+    if (body && !n.rothko && !n.search && !n.book) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
     rArt.append(head);
     const em = n.rothko ? embeds.rothko : null;
     if (n.rothko) ensureRothko();

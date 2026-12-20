@@ -293,3 +293,20 @@ body.is-reading .veil.b { opacity:0; }
 }
 .ap-frame .photo-search .filter-chip { min-height:0; padding:5px 9px; font-size:11px; }
 .hint[hidden] { display:none; }
+/* 作品ページ：今のサイトの各ページの組み（Togo 12-20） */
+.read .project-images figcaption { padding:8px 10px 10px; color:var(--muted); font-size:12px; line-height:1.5; }
+.read article.is-gallery .project-images .bookmat-work figcaption { padding:18px 2px 0; color:#bbb5aa; font-family:Georgia, "Times New Roman", "Yu Mincho", YuMincho, serif; font-size:13px; letter-spacing:.08em; text-align:center; }
+.read article.is-gallery .project-images figcaption:empty { display:none; }
+/* Architecture：左に文章（止まったまま）、右の写真だけが流れる（projects/architecture.html の .project-hero） */
+.read article.is-arch { display:grid; grid-template-columns:minmax(280px, .75fr) minmax(360px, 1.25fr); gap:clamp(42px, 7vw, 96px); align-items:start; padding-top:clamp(36px, 6vw, 84px); }
+.read article.is-arch .project-meta { position:sticky; top:calc(var(--header-height) + 24px); margin-bottom:0; max-width:none; gap:28px; }
+.read article.is-arch .project-summary { display:grid; gap:18px; color:var(--muted); font-size:14px; line-height:2; }
+@media (max-width:900px) { .read article.is-arch { grid-template-columns:1fr; } .read article.is-arch .project-meta { position:static; } }
+/* Conceptual Photograph：projects/photograph.html と同じく、グレーの地に本だけ */
+.read article.is-book { background:#706f6b; border-top-color:rgba(255,255,255,.08); }
+.read article.is-book .project-meta { margin-bottom:0; }
+.read article.is-book .project-kicker { color:rgba(247,245,238,.72); letter-spacing:.08em; }
+.read article.is-book .meta .close { color:rgba(247,245,238,.72); }
+.read article.is-book .meta .close:hover { color:#f7f5ee; }
+.read article.is-arch .project-meta { max-height:calc(100vh - var(--header-height) - 48px); overflow-y:auto; scrollbar-width:none; }
+@media (max-width:900px) { .read article.is-arch .project-meta { max-height:none; overflow:visible; } }

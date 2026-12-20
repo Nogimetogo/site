@@ -14,7 +14,7 @@ window.SITE_READY = (async () => {
     const w = {
       title: p.title, year: p.year, slug: p.slug, url: p.url, n: (p.images || []).length,
       img: thumb(p.slug, 0), full: p.cover, summary: text(p.summary).slice(0, 320), body: text(p.summary),
-      pics: rest.map((_, i) => thumb(p.slug, i + 1)), images: (p.images || []).map((x) => './' + x.replace(/^\.?\//, '')),
+      pics: rest.map((_, i) => thumb(p.slug, i + 1)), caps: p.imageCaptions || null, images: (p.images || []).map((x) => './' + x.replace(/^\.?\//, '')),
       c: c[0] && c[0][0], cf: c[0] && c[0][1], pc: c.slice(1).map((x) => x || ['#888888', .3]),
     };
     if (p.category === 'Conceptual Photograph') w.book = { slug: p.slug, lines: p.coverTitleLines || null, margin: p.contentMargin || null,
