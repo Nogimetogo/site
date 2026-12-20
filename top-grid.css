@@ -228,6 +228,9 @@ body.is-reading .veil.b { opacity:0; }
 .read .rk-results { cursor:auto; --paper:#f7f7f5; --header-height:72px; }
 .read .rk-results .rothkoscope__count { margin-top:0; }
 /* ROTHKOSCOPE：枠の中の名前は元サイトどおり1行「No.… 和名 English title」。色面の幅を超えても切らずに出す */
+.rk-frame .rothkoscope__number { font-size:8px; }
+.rk-frame .rothkoscope__title { font-size:10px; }
+.rk-frame .rothkoscope__title-en { font-size:8.5px; }
 .rk-frame .rothkoscope__caption { grid-column:1 / -1; justify-self:start; contain:inline-size; width:100%; overflow:visible; text-overflow:clip; white-space:nowrap; }
 /* 作品ページの題名：番号は小さく1行、名前はその下（art-press.html と同じ） */
 .read .project-title .rk-num { display:block; font-size:.3em; line-height:1.4; white-space:nowrap; margin-bottom:.35em; letter-spacing:.04em; }
@@ -333,3 +336,7 @@ body.is-reading .veil.b { opacity:0; }
 .read article.is-peek { position:relative; cursor:pointer; touch-action:none; }
 .read article.is-peek::before { content:""; position:absolute; left:50%; top:10px; width:44px; height:4px; margin-left:-22px; border-radius:2px; background:rgba(238,234,225,.35); }
 .read article.is-peek:hover::before { background:rgba(238,234,225,.7); }
+/* Ride × Wind：枠の中に直近の ride の風マップ（ride-wind の wind_map.html）、作品ページにその ride の分析ページ */
+.rw-frame { position:fixed; left:0; top:0; z-index:3; display:none; transform-origin:0 0; overflow:hidden; background:var(--paper); }
+.rw-frame iframe { display:block; width:100%; height:100%; border:0; }
+.read .rw-page { display:block; width:calc(100% + 2 * clamp(18px, 5vw, 72px)); margin:24px calc(-1 * clamp(18px, 5vw, 72px)) 0; height:calc(100vh - var(--header-height) - 24px); border:0; background:#fff; }

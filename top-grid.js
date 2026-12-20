@@ -133,7 +133,7 @@ const topGrid = () => {
     tree.rect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   // 最初の枠の配置（Togo 12-20 の見本どおり。マス単位 x, y, w, h）
-  const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'ROTHKOSCOPE': [4, 2, 2, 2],
+  const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'ROTHKOSCOPE': [4, 2, 2, 2], 'Ride × Wind': [6, 0, 2, 2],
     'Press': [6, 2, 2, 1], 'Art': [6, 3, 2, 1], 'NEWS': [0, 5, 2, 1], 'PROFILE': [2, 5, 2, 1], 'CONTACT': [4, 5, 2, 1] };
   OY = -3 * U;
   tree.children.forEach((c) => { const h = HOME[c.name || c.title]; if (h) { const [x, y, w, hh] = h; c.cell = { x, y, w, h: hh }; c.pinned = true; } });
@@ -628,9 +628,11 @@ const topGrid = () => {
       if (fs < 4) return;
       g.globalAlpha = alpha;
       const x = sx(R.x) + mm, y = sy(R.y) + mm;
-      if (prof) {   // キーワードの左下にカギかっこの L 字（└）
+      if (prof) {   // キーワードの左下にカギかっこの L 字（└）。横線はキーワードの文字の右端まで
+        g.font = `${fs}px ${SANS}`;
         const q = fs / view.s, X = wx(x) - q * .7, Yt = wy(y) - q * .1, Yb = wy(y) + q * 1.75;
-        wline(X, Yt, X, Yb, .85, 1); wline(X, Yb, X + q * 1.6, Yb, .85, 1);
+        const tw = Math.min(g.measureText(n.title || '').width, pw - 2 * mm) / view.s;
+        wline(X, Yt, X, Yb, .85, 1); wline(X, Yb, wx(x) + tw, Yb, .85, 1);
       }
       if (n.year) { g.fillStyle = MUTED; g.font = `${fs * .8}px ${SANS}`; g.fillText(n.year, x, y + fs * .9); }
       g.fillStyle = INK; g.font = `${fs}px ${SANS}`;
@@ -908,7 +910,7 @@ const topGrid = () => {
     })(tree);
     drawNode(tree, clamp((intro - .7) / .3));
     drawKeys();
-    placeRothko();
+    placeRothko(); placeRide();
     drawOvFolds();
     // 履歴の継ぎ目：一度ひらいた区画の境界が、細い線として残る
     if (wayMode === 'trace') visited.forEach((v) => {
@@ -1027,6 +1029,28 @@ const topGrid = () => {
       help.addEventListener('click', (e) => { e.stopPropagation(); toggleHelp(note.hidden); });
       note.addEventListener('click', (e) => { e.stopPropagation(); toggleHelp(false); });
     }, 200);
+  }
+  // Ride × Wind：枠の中に直近の ride の風マップ（地図と再生）、作品ページにその ride の分析ページ。日付は ride-wind の一覧の先頭
+  const RW = 'https://nogimetogo.github.io/ride-wind/', RW_W = 640;
+  const rwNode = tree.children.find((c) => c.ride), rwFrame = document.getElementById('rwFrame');
+  let rwDate = '2026-12-19', rwReady = false;
+  fetch(RW, { cache: 'no-cache' }).then((r) => r.text()).then((t) => { const m = t.match(/href="(\d{4}-\d{2}-\d{2})\/"/); if (m) rwDate = m[1]; }).catch(() => {}).finally(() => { rwReady = true; });
+  function placeRide() {
+    if (!rwNode || !rwFrame) return;
+    const R = rwNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
+    const on = rwNode.ovT > 0 && pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;   // 寄ると「折り目」で現れる
+    rwFrame.style.display = on ? 'block' : 'none';
+    if (!on) return;
+    if (!rwFrame.firstChild && rwReady) {
+      const f = document.createElement('iframe'); f.title = `Ride × Wind ${rwDate}`; f.loading = 'lazy'; f.src = `${RW}${rwDate}/wind_map.html`; rwFrame.append(f);
+    }
+    const dh = RW_W * (R.h - band) / R.w;
+    rwFrame.style.width = RW_W + 'px'; rwFrame.style.height = dh + 'px';
+    rwFrame.style.transform = `translate(${X}px, ${Y}px) scale(${pw / RW_W})`;
+    rwFrame.style.pointerEvents = focus === rwNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ地図と再生を操作できる
+    const p = ease(rwNode.ovT);
+    rwFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
+    rwFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
   }
   const RK_W = 360;   // 枠の中のラボの組み幅（px）。枠の大きさに合わせて拡大縮小する
   function placeRothko() {
@@ -1190,10 +1214,11 @@ const topGrid = () => {
         wline(x, y0, x, R.y + R.h, .85, 1.1);
       }
     }
-    if (rkNode && rkNode.ovT > 0 && rkNode.ovT < 1) {
-      const R = rkNode.rect, x = R.x + R.w * ease(rkNode.ovT);
+    [rkNode, rwNode].forEach((n) => {
+      if (!n || !(n.ovT > 0 && n.ovT < 1)) return;
+      const R = n.rect, x = R.x + R.w * ease(n.ovT);
       wline(x, R.y + U / 4, x, R.y + R.h, .85, 1.1);
-    }
+    });
   }
   // AP 枠と ROTHKOSCOPE 枠：寄って画面の中心に来たら現れる（ほかの枠が分割されるのと同じ条件）。枠に入っているあいだは出したまま
   function frameWanted(n, homeS) {
@@ -1289,11 +1314,12 @@ const topGrid = () => {
     head.append(meta, h);
     if (n.book) { h.remove(); meta.firstChild.textContent = ''; }   // 写真集は題名が表紙にあるので出さない（Togo 12-20）
     if (n.search) { meta.firstChild.textContent = 'Photograph / Tag Search /'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'ap-summary' })); }
+    if (n.ride) { meta.firstChild.textContent = `Cycle data / ${rwDate}`; }
     if (n.rothko) { meta.firstChild.textContent = 'Photograph / ROTHKOSCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
     const isContact = n.name === 'CONTACT' && n.leafEntrance;
     if (isContact) meta.firstChild.textContent = '';
     const body = n.body || n.summary;
-    if (body && !n.rothko && !n.search && !n.book && !isContact) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
+    if (body && !n.rothko && !n.search && !n.book && !isContact && !n.ride) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
     rArt.append(head);
     const em = n.rothko ? embeds.rothko : null;
     if (n.rothko) ensureRothko();
@@ -1301,6 +1327,8 @@ const topGrid = () => {
     else if (em && em.panel) {   // 元のサイトの部品をそのまま置いて、元のボタンで開く
       rArt.append(em.panel); if (em.toggle) em.toggle.click();
       if (n.rothko) setTimeout(rkSync, 0);
+    } else if (n.ride) {   // その ride の分析ページ（ride-wind）をそのまま
+      const f = document.createElement('iframe'); f.className = 'rw-page'; f.title = `Ride × Wind ${rwDate}`; f.src = `${RW}${rwDate}/`; rArt.append(f);
     } else if (isContact) {   // CONTACT：元サイト contact.html のフォームをそのまま置き、ここで入力・送信する
       rArt.append(contactForm());
     } else if (n.name === 'PROFILE' && profileTpl) {   // PROFILE：今のサイトの #profile（写真と文）をそのまま
@@ -1491,7 +1519,7 @@ const topGrid = () => {
   const pts = new Map(); let last = null, moved = 0, pinch = null;
   let bDrag = null;   // 二点の境界：境界を動かして、二作品の見える面積を変える
   // 枠の右下の角を引くと、方眼のマス単位で大枠が広がる（狭めることもできる）。ほかの項目は詰め直す
-  const RESIZABLE = false;   // 枠の拡大縮小（四隅を引く・「く」の字で1マス広げる）は廃止（Togo 12-20）。移動（長押し）は残す
+  const RESIZABLE = false;   // 四隅を引く拡大縮小は廃止（Togo 12-20）。入りきらない表紙を出す「く」の字の1マス拡張と、長押しの移動は残す
   let frameDrag = null, moveDrag = null, pressTimer = 0, lastInput = 0, dismissed = null;
   ['pointerdown', 'pointermove', 'wheel'].forEach((t) => cv.addEventListener(t, () => { lastInput = performance.now(); }, { passive: true }));
   function relayoutOpen(m) { (m.children || []).forEach((c) => { if (c.open && c.children) { const t = c.t, ts = c.tStart; layout(c); c.t = t; c.tStart = ts; c.children.forEach((k) => { if (!k.dr) k.rv = 1; }); } relayoutOpen(c); }); }
@@ -1611,7 +1639,6 @@ const topGrid = () => {
   });
   // 鍵型ボタン：押すたびに枠を1マス広げる（右→下→左→上の順に、ほかの枠に重ならない向きへ）
   function growTarget(c) {   // 広げられる向き（0右・1下・2左・3上）と、広げたあとの枠
-    if (!RESIZABLE) return null;   // 枠の大きさはユーザーが変えない（Togo 12-20）
     const { x, y, w, h } = c.cell;
     const tries = [{ x, y, w: w + 1, h }, { x, y, w, h: h + 1 }, { x: x - 1, y, w: w + 1, h }, { x, y: y - 1, w, h: h + 1 }];
     const dir = tries.findIndex((t) => t.x >= -4 && t.x + t.w <= 12 && t.y >= -6 && t.y + t.h <= 24 && !overlaps(c, t));
@@ -1652,7 +1679,7 @@ const topGrid = () => {
   const hs = location.hash.slice(1), cat = new URLSearchParams(location.search).get('category') || '';   // 写真検索が URL を書き換える前に読む
   setTimeout(() => {
     const byName = (k) => tree.children.find((c) => c.name === k);
-    const t = { news: 'NEWS', profile: 'PROFILE', contact: 'CONTACT', rothkoscope: 'ROTHKOSCOPE', 'photo-search': 'Art Photograph' }[hs]
+    const t = { news: 'NEWS', profile: 'PROFILE', contact: 'CONTACT', rothkoscope: 'ROTHKOSCOPE', 'photo-search': 'Art Photograph', ride: 'Ride × Wind' }[hs]
       || (hs === 'gallery' && cat ? (cat === 'Art/Press' ? 'Art' : cat) : '');
     const n = t && byName(t); if (n) go(n);
   }, 900);
@@ -1713,14 +1740,14 @@ const topGrid = () => {
       const R = center.rect;
       if (R.w * view.s > W * .45 || visOf(center) > W * H * .28) openIt(center);
     })(tree);
-    [apNode, rkNode].forEach((n) => {
+    [apNode, rkNode, rwNode].forEach((n) => {
       if (!n) return;
       const want = n.ovT0 ? true : !anim && frameWanted(n, homeS);   // 一度現れたらそのまま
       if (want && !n.ovT0) n.ovT0 = now;
       n.ovT = n.ovT0 ? clamp((now - n.ovT0) / (n === apNode ? 1500 : 900)) : 0;
     });
     // AP 枠・ROTHKOSCOPE 枠も、寄って止まると作品ページが開く（AP は中心の写真から）
-    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode].forEach((n) => {
+    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode, rwNode].forEach((n) => {
       if (!n || focus === n || n === dismissedCat || n.ovT < 1 || readFor) return;
       const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
       if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return;
