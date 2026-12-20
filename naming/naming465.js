@@ -59,7 +59,7 @@
     const colorOf = new Map();
     for (const h of hexes) if (!colorOf.has(h)) {
       const c = pal[index.get(h)];
-      colorOf.set(h, { hex: h, index: index.get(h), name: c.names ? c.names[0] : c.name, lab: c.lab, chroma: Math.hypot(c.lab[1], c.lab[2]), share: 0 });
+      colorOf.set(h, { hex: h, index: index.get(h), name: c.names ? c.names[0] : c.name, nameEn: NS.colorEn ? NS.colorEn(c.names ? c.names[0] : c.name, c.readings ? c.readings[0] : '') : '', lab: c.lab, chroma: Math.hypot(c.lab[1], c.lab[2]), share: 0 });
     }
     const colors = [...colorOf.values()];
     const area = state.area instanceof Map ? state.area : new Map();
@@ -130,7 +130,7 @@
   const R = [
     // 素朴・直接
     { id: '配色', g: '素朴・直接', ok: () => true, s: (f) => .45 + .2 * f.entropy, t: () => ['{a}と{b}', '{b}、{a}', '{a} / {b}', '{a}に{b}', '{a}を添えて', '{a}', '{a}の習作'] },
-    { id: '数と配列', g: '素朴・直接', ok: (f) => f.n >= 2, s: (f) => .3 + .08 * f.n, t: (f) => [`${KANJI[Math.min(f.n, 6)]}面の{a}`, '{a}の配列', '{a}色面'] },
+    { id: '数と配列', g: '素朴・直接', ok: (f) => f.n >= 2, s: (f) => .3 + .08 * f.n, t: () => ['#面の{a}', '{a}の配列', '{a}色面'] },
     { id: '明度', g: '素朴・直接', ok: (f) => f.main.lab[0] < 38 || f.main.lab[0] > 70, s: (f) => .3 + .5 * clamp(Math.abs(f.main.lab[0] - 54) / 46),
       t: (f) => darkLight(f, ['濃い{a}', '暮れゆく{a}', '{a}、暗く', '深い{a}'], ['淡い{a}', '明るい{a}', '{a}を明るく', 'ほのかな{a}'], []) },
     { id: '彩度', g: '素朴・直接', ok: (f) => f.main.chroma > 45 || f.main.chroma < 18, s: (f) => .3 + .4 * (f.main.chroma > 45 ? clamp((f.main.chroma - 45) / 40) : clamp((18 - f.main.chroma) / 18)),
@@ -202,6 +202,7 @@
   function candidates(f) {
     const aWords = [{ word: f.main.name, kind: '和名' }, ...associations(f.main.name).map((w) => ({ word: w, kind: '連想語' }))];
     const b = f.partner && f.partner !== f.main ? f.partner.name : null;
+    const bEn = b ? f.partner.nameEn : null;
     const out = [];
     for (const r of R) {
       let ok = false;
@@ -214,9 +215,11 @@
       for (const pattern of r.t(f)) {
         if (pattern.includes('{b}') && !b) continue;
         for (const a of aWords) {
-          const body = pattern.replace(/\{a\}/g, a.word).replace(/\{b\}/g, b || '');
+          const body = pattern.replace('#', KANJI[Math.min(f.n, 6)]).replace(/\{a\}/g, a.word).replace(/\{b\}/g, b || '');
           if (body.length > MAX_LEN) continue;
-          out.push({ rule: r.id, group: r.g, pattern, syntax: syntaxOf(pattern), body, score, kind: a.kind });
+          const en = ((NS.patternsEn || {})[pattern] || '').replace('{n}', ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][Math.min(f.n, 6)])
+            .replace(/\{a\}/g, f.main.nameEn).replace(/\{b\}/g, bEn || '');
+          out.push({ rule: r.id, group: r.g, pattern, syntax: syntaxOf(pattern), body, bodyEn: en, score, kind: a.kind });
         }
       }
     }
@@ -257,7 +260,7 @@
     const set = state.colors.map((h) => idx.get(h.toLowerCase()));
     const digits = 8;
     const number = `${String(setNumber(set, state.palette.length)).padStart(digits, '0')}-${state.fields.length}${f.complexity <= 1 / 3 ? 'S' : f.complexity <= 2 / 3 ? 'B' : 'C'}`;
-    return { number, body: chosen.body, rule: chosen.rule, group: chosen.group, title: `No.${number}　${chosen.body}`, candidates: list.length, analysis: f };
+    return { number, body: chosen.body, bodyEn: chosen.bodyEn, rule: chosen.rule, group: chosen.group, title: `No.${number}　${chosen.body}`, candidates: list.length, analysis: f };
   }
 
   // ---- 表示（今のサイトと同じキャプションの組み） ----
@@ -278,9 +281,9 @@
     const apply = () => {
       caption.querySelector('.rothkoscope__number').textContent = `No.${result.number}`;
       caption.querySelector('.rothkoscope__title').textContent = result.body;
-      caption.querySelector('.rothkoscope__title-en').textContent = '';
+      caption.querySelector('.rothkoscope__title-en').textContent = result.bodyEn || '';
       caption.dataset.rule = result.rule;
-      canvas.setAttribute('aria-label', `${result.title}。クリックで新しい色面`);
+      canvas.setAttribute('aria-label', `${result.title} / ${result.bodyEn}。クリックで新しい色面`);
     };
     const t = ++token;
     if (instant || !caption.textContent) { apply(); caption.classList.remove('is-changing'); return result; }
