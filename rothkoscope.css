@@ -40,3 +40,10 @@
 .rothkoscope__gallery-link:hover .rothkoscope__gallery-arrow,.rothkoscope__gallery-link:focus-visible .rothkoscope__gallery-arrow{transform:translateX(4px)}
 .rothkoscope__gallery-link[aria-disabled="true"]{pointer-events:none;text-decoration:none}
 @media(max-width:600px){.rothkoscope__gallery-link{display:inline-flex;min-height:42px;align-items:center}}
+/* 和色465（2026-12-20）：パレットは見せるだけ（選べない）。今の色面の色に印。Gradient/Chart の代わりに操作方法 */
+.rothkoscope__swatch{cursor:default}
+.rothkoscope__swatch:hover{box-shadow:none}
+.rothkoscope__swatch[aria-pressed="true"]{transform:scaleX(1.45);min-height:3px;box-shadow:0 0 0 1px #fff}
+.rothkoscope__views button[data-view]{display:none}
+.rothkoscope__howto{gap:8px;align-self:end}
+.rothkoscope__howto p{margin:0;font-size:9px;line-height:1.5;letter-spacing:.04em;color:var(--muted);white-space:nowrap}
