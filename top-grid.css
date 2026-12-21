@@ -250,13 +250,13 @@ body.is-reading .veil.b { opacity:0; }
 .ap-frame { overflow:hidden; }
 .ap-frame #results .card.is-cut { display:none; }
 /* 枠の中のサムネイルは一定の大きさ（画面幅の media query に左右されない） */
-/* ほかのカテゴリーの表紙と同じ大きさ：半マス 90（=189px）の方眼に、ブックマット 横 159px（縦の写真は高さ 159px） */
+/* 余白を少なく、3段以上並べる（Togo 12-21）：1/4マス 45（=94.5px）の方眼に、ブックマット 横 90px（縦の写真は高さ 90px） */
 .ap-frame { background:transparent; padding:14px 0 0; }
 .ap-frame #filters, .ap-frame .match-count, .ap-frame .photo-search__status { padding-left:14px; padding-right:14px; }
-.ap-frame .photo-search .grid { grid-template-columns:repeat(auto-fill, 189px); gap:0; }
-.ap-frame .photo-search .thumb-stage { height:189px; min-height:0; }
-.ap-frame .photo-search .mini-mat { width:159px; max-width:none; }
-.ap-frame .photo-search .mini-mat.is-portrait { width:132px; max-width:none; }
+.ap-frame .photo-search .grid { grid-template-columns:repeat(auto-fill, 94.5px); gap:0; }
+.ap-frame .photo-search .thumb-stage { height:94.5px; min-height:0; }
+.ap-frame .photo-search .mini-mat { width:90px; max-width:none; }
+.ap-frame .photo-search .mini-mat.is-portrait { width:75px; max-width:none; }
 /* カーソルをのせた写真は濃度100%、ほかが薄くなる（方眼のサムネイルと同じ） */
 /* 寄るまではタグボタンだけ押せる（ホイール・ドラッグは方眼へ） */
 .ap-frame.chips-live #filters { pointer-events:auto; }

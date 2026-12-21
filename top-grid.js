@@ -1154,6 +1154,7 @@ const topGrid = () => {
   const apNode = tree.children.find((c) => c.search);
   const apResults = document.createElement('div'); apResults.className = 'photo-search ap-results'; embedHost.append(apResults);
   let apState = 0, apOn = false, apDW = 0, apSc = 0;
+  const AP_CELL = 94.5;   // 枠の中のサムネイル1つ分（1/4マス 45 × 2.1px）。top-grid.css の .ap-frame .grid と同じ
   function ensureSearch() {
     if (apState) return; apState = 1;
     apFrame.append(apPanel); apToggle.click();   // 元の works-photo-search.js / photo-explore.js で読み込み・表示
@@ -1193,13 +1194,9 @@ const topGrid = () => {
     const lim = apFrame.clientHeight - 16;
     const cs = [...apPanel.querySelectorAll('#results .card')];
     cs.forEach((c) => c.classList.remove('is-cut'));   // 一度すべて出してから測る（隠したものは高さ0になるため）
-    // 写真の段を方眼の半マス（90 = 189px）の線にそろえる：枠の上端は名前の帯の下（線から 94.5px 上）
+    // 写真の段は枚数の行のすぐ下から（方眼の線にはそろえず、余白を詰めて段を多く。Togo 12-21）
     const res = apPanel.querySelector('#results');
-    if (res && apSc) {
-      res.style.marginTop = '0px';
-      const t = (res.getBoundingClientRect().top - apFrame.getBoundingClientRect().top) / apSc;
-      res.style.marginTop = (Math.ceil((t - 94.5 - 2) / 189) * 189 + 94.5 - t) + 'px';
-    }
+    if (res) res.style.marginTop = '6px';
     const cut = cs.map((c) => c.offsetTop + c.offsetHeight > lim);
     cs.forEach((c, i) => { if (cut[i]) c.classList.add('is-cut'); });
   }
@@ -1241,7 +1238,7 @@ const topGrid = () => {
     const t = apNode.ovT, cs = [...apPanel.querySelectorAll('#results .card')], tags = apPanel.querySelectorAll('#filters, #match-count, .photo-search__status');
     if (t >= 1 && apColsDone) return;
     const res = apPanel.querySelector('#results'); apResTop = res ? res.offsetTop : 0;
-    cs.forEach((c) => { if (c.dataset.col === undefined || t < .02) c.dataset.col = Math.round(c.offsetLeft / 189); });
+    cs.forEach((c) => { if (c.dataset.col === undefined || t < .02) c.dataset.col = Math.round(c.offsetLeft / AP_CELL); });
     apCols = cs.reduce((m, c) => Math.max(m, +c.dataset.col + 1), 0);
     const C = apCols || 1;
     cs.forEach((c) => {
@@ -1256,7 +1253,7 @@ const topGrid = () => {
       const R = apNode.rect, band = U / 4, t = apNode.ovT, C = apCols, y0 = R.y + band + apResTop / 2.1;
       for (let i = 0; i < C; i++) {
         const u = ease(clamp(t * (C * .7 + 1) - i * .7)); if (u <= 0 || u >= 1) continue;
-        const x = R.x + (i + u) * 90; if (x > R.x + R.w) continue;
+        const x = R.x + (i + u) * AP_CELL / 2.1; if (x > R.x + R.w) continue;
         wline(x, y0, x, R.y + R.h, .85, 1.1);
       }
     }
