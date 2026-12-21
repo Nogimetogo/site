@@ -1788,9 +1788,12 @@ const topGrid = () => {
     // AP 枠・ROTHKOSCOPE 枠も、寄って止まると作品ページが開く（AP は中心の写真から）
     if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode, rwNode].forEach((n) => {
       if (!n || focus === n || n === dismissedCat || n.ovT < 1 || readFor) return;
+      if (n === rkNode && now - lastInput < 1800) return;   // ROTHKOSCOPE は枠のラボで遊べるよう、止まって1.8秒まで待つ（Togo 12-21）
       const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
       if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return;
-      const big = n === apNode ? Math.max(90 * view.s / W, 90 * view.s / (H * .45)) > .35 : Math.max(R.w * view.s / W, R.h * view.s / (H * .45)) > .6;
+      const big = n === apNode ? Math.max(90 * view.s / W, 90 * view.s / (H * .45)) > .35
+        : n === rkNode ? Math.max(R.w * view.s / W, R.h * view.s / H) > .95   // ROTHKOSCOPE は枠が画面いっぱいになるまで寄ってから入る
+        : Math.max(R.w * view.s / W, R.h * view.s / (H * .45)) > .6;
       if (!big) return;
       if (n === apNode) apStartIdx = apCenterIdx();
       go(n);
