@@ -1136,7 +1136,20 @@ const topGrid = () => {
       const t = document.createElement('span'); t.className = 'rk-tile'; t.style.animationDelay = `${Math.min(i, 24) * 35}ms`;
       const win = document.createElement('span'); win.className = 'rk-tile__win';
       const img = document.createElement('img'); img.src = p.img; img.alt = p.cap; img.decoding = 'async';
-      win.append(img); t.append(win); return t;
+      win.append(img); t.append(win);
+      t.addEventListener('click', (e) => {   // 写真をクリックすると作品ページ（ギャラリー）へ。その写真の位置から見せる（1枚目は生成した抽象画）
+        e.stopPropagation(); if (readFor) return;
+        if (focus !== rkNode) go(rkNode);
+        enterRead(rkNode);
+        let k = 0; const want = i + 1, seek = () => {
+          const f = rArt.querySelector(`figure[data-i="${want}"]`);
+          if (!f) { if (++k < 20) setTimeout(seek, 100); return; }
+          let y = 0; for (let el = f; el && el !== read; el = el.offsetParent) y += el.offsetTop;
+          read.scrollTop = Math.max(0, y - readTop() - 24);
+        };
+        setTimeout(seek, 150);
+      });
+      return t;
     }));
   }
   // 作品ページ：Art Photograph と同じギャラリー（黒い壁・大きなブックマット2列）。1枚目は生成した抽象画、2枚目から選ばれた写真
@@ -1775,7 +1788,7 @@ const topGrid = () => {
       if (pick && tgt !== focus && tgt !== dismissed) go(pick);
       if (!pick) dismissed = null;
     }
-    if (!readFor && isWorkView(focus) && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
+    if (!readFor && isWorkView(focus) && focus !== rkNode && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
     // 指で拡大して、まとまりが画面いっぱいに近づいたら、そこで分割が始まる
     const homeS = Math.min((W - 36) / tree.rect.w, (H - topMargin() - 92) / tree.rect.h);
     // 寄っていくと、画面の中心にある一つだけが分割される。周りの枠は分割しない（中心から外れたら閉じる）
@@ -1801,7 +1814,7 @@ const topGrid = () => {
     // AP 枠・ROTHKOSCOPE 枠も、寄って止まると作品ページが開く（AP は中心の写真から）
     if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode, rwNode].forEach((n) => {
       if (!n || focus === n || n === dismissedCat || n.ovT < 1 || readFor) return;
-      if (n === rkNode && now - lastInput < 1800) return;   // ROTHKOSCOPE は枠のラボで遊べるよう、止まって1.8秒まで待つ（Togo 12-21）
+      if (n === rkNode) return;   // ROTHKOSCOPE は自動では入らない。ラボで遊び、右の写真をクリックしたら入る（Togo 12-21）
       const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);
       if (!(cx >= R.x && cx <= R.x + R.w && cy >= R.y && cy <= R.y + R.h)) return;
       const big = n === apNode ? Math.max(90 * view.s / W, 90 * view.s / (H * .45)) > .35
