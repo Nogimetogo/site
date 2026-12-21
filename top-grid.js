@@ -934,8 +934,9 @@ const topGrid = () => {
   // ---------- 移動 ----------
   const sheet = document.getElementById('sheet');
   const isLeaf = (n) => (!n.children && n.depth > 0) || !!n.work;   // 下から説明を出すもの
-  function fitTo(n, ms = 900) {
-    const R = n.rect, topM = topMargin(), sideM = 18, botM = isWorkView(n) ? H - readTop() + 14 : isLeaf(n) ? Math.min(H * .44, 300) + 16 : 92;
+  const hasPage = (n) => isWorkView(n) || !!n.rothko || !!n.ride;   // 作品ページ（閲覧ウィンドウ）があるもの
+  function fitTo(n, ms = 900, forRead = !!readFor) {
+    const R = n.rect, topM = topMargin(), sideM = 18, botM = forRead && isWorkView(n) ? H - readTop() + 14 : isLeaf(n) || hasPage(n) ? Math.min(H * .44, 300) + 16 : 92;
     const s = Math.min((W - sideM * 2) / R.w, (H - topM - botM) / R.h);
     const cy = R.y + R.h / 2 - ((topM - botM) / 2) / s;
     anim = { from: { ...view }, to: { s, x: R.x + R.w / 2, y: cy }, t0: performance.now(), ms };
@@ -1028,6 +1029,10 @@ const topGrid = () => {
       const toggleHelp = (o) => { note.hidden = !o; help.setAttribute('aria-pressed', String(o)); help.setAttribute('aria-expanded', String(o)); };
       help.addEventListener('click', (e) => { e.stopPropagation(); toggleHelp(note.hidden); });
       note.addEventListener('click', (e) => { e.stopPropagation(); toggleHelp(false); });
+      // どこを触っても閉じる（スマホで閉じないことがあった。Togo 12-22）。閉じる × も付ける
+      const x = document.createElement('span'); x.className = 'rk-help-x'; x.textContent = '×'; x.setAttribute('aria-hidden', 'true'); note.prepend(x);
+      document.addEventListener('pointerdown', (e) => { if (!note.hidden && !help.contains(e.target)) { e.target.closest('.rk-help') && e.preventDefault(); toggleHelp(false); } }, true);
+      rkHelpClose = () => { if (!note.hidden) toggleHelp(false); };
     }, 200);
   }
   // Ride × Wind：枠の中に直近の ride の風マップ（地図と再生）、作品ページにその ride の分析ページ。日付は ride-wind の一覧の先頭
@@ -1087,6 +1092,7 @@ const topGrid = () => {
     rwFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
     rwFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
   }
+  let rkHelpClose = () => {};
   const RK_W = 720;   // 枠の組み幅（px）。左半分（360px）にラボ、右半分に選ばれた写真（Togo 12-20 16:23）。枠の大きさに合わせて拡大縮小する
   function placeRothko() {
     if (!rkNode) return;
@@ -1101,6 +1107,7 @@ const topGrid = () => {
     rkFrame.style.transform = `translate(${X}px, ${Y}px) scale(${pw / RK_W})`;
     rkFrame.style.pointerEvents = focus === rkNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ操作できる（それまでは方眼の移動・拡大）
     rkFrame.classList.toggle('is-live', focus === rkNode);
+    if (focus !== rkNode) rkHelpClose();
     const p = ease(rkNode.ovT);
     rkFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
     rkFrame.style.filter = p < 1 ? `brightness(${1 - .22 * (1 - p)})` : '';
@@ -1397,6 +1404,7 @@ const topGrid = () => {
   const profileTpl = document.querySelector('#site-embeds #profile');
   function enterRead(n) {
     clearTimeout(readOutTimer);
+    if (focus === n && !readFor) fitTo(n, 500, true);   // 説明カードから入るとき：選んだものを上半分へ寄せながら開く
     readFor = n; readBaseY = anim ? anim.to.y : view.y;   // 寄る動きと同時に開く：着いた位置を基準に
     // 作品ページの中身をそのままここに続ける。サイト上では作品の全写真、プレビューでは手元にある数枚
     const onSite = SITE_BASE === '' && n.images && n.images.length;
@@ -1470,7 +1478,13 @@ const topGrid = () => {
     pendingScroll = -1;
   }
   let readPeek = false, peekStart = -1, peekDrag = null;
-  const AUTO_ENTER_FRAMES = false, AP_PEEK = false;   // 枠からは押して入るので、のぞかずにそのままギャラリーへ（Togo 12-21）
+  const AUTO_ENTER_FRAMES = false, AP_PEEK = false, AUTO_ENTER_WORKS = false;   // 作品も自動では入らない。説明カードから（Togo 12-22）
+  function sheetEnter() {
+    const n = focus; if (readFor || !n || !hasPage(n)) return;
+    if (n.search) { apOpenGallery(-1); return; }
+    enterRead(n);
+  }
+  sheet.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); sheetEnter(); });   // 枠からは押して入るので、のぞかずにそのままギャラリーへ（Togo 12-21）
   const PEEK = 132;   // のぞいている高さ（題名と枚数が見えるくらい）
   const peekY = () => Math.max(0, H - readTop() - PEEK);
   function startAt(n) {   // ズームで開いたときは、中心にあった写真の位置から
@@ -1584,14 +1598,15 @@ const topGrid = () => {
     if (n.children && n.depth > 0 && !n.open) { layout(n); n.open = true; n.t = 0; n.tStart = performance.now() + 200; }
     fitTo(n);
     crumbs();
-    // 作品を選んだら、下から説明が出る
-    if (isLeaf(n)) {
-      const w = n.sub ? n.parent : n;
-      document.getElementById('sMeta').textContent = [catOf(w), n.year, n.sub ? `${n.sub} / ${n.of}` : w.n ? w.n + ' images' : ''].filter(Boolean).join('  ·  ');
+    // 選んだら、下から説明が出るだけ。作品ページへは説明の「見る →」（説明を押す・もう一度押すでも）から入る（Togo 12-22）
+    if (isLeaf(n) || hasPage(n)) {
+      const w = n.sub ? n.parent : n, list = w.depth === 1 && w.children && w.children[0].text;
+      document.getElementById('sMeta').textContent = list ? w.name : [catOf(w), n.year, n.sub ? `${n.sub} / ${n.of}` : w.n ? w.n + ' images' : ''].filter(Boolean).join('  ·  ');
       n = w;
-      document.getElementById('sTitle').textContent = n.title;
-      document.getElementById('sText').textContent = n.summary || '';
-      const L = document.getElementById('sLink'); L.style.display = n.url && n.leafEntrance ? '' : 'none'; if (n.url) { L.href = abs(n.url); L.textContent = n.leafEntrance ? 'フォームへ →' : '作品ページへ →'; }
+      document.getElementById('sTitle').textContent = list ? (w.jp || w.name) : n.title || n.name;
+      document.getElementById('sText').textContent = list ? (w.name === 'NEWS' ? w.children.slice(0, 3).map((k) => [k.year, k.title].filter(Boolean).join('  ')).join('\n') : w.children[0].summary || '') : n.summary || '';
+      const L = document.getElementById('sLink'); L.removeAttribute('href'); L.setAttribute('role', 'button'); L.style.display = hasPage(w) ? '' : 'none';
+      L.textContent = n.ride ? 'Ride report →' : n.search ? 'ギャラリーで見る →' : n.leafEntrance ? 'フォームを開く →' : list ? '読む →' : '見る →';
       sheet.classList.add('on');
     } else sheet.classList.remove('on');
   }
@@ -1770,7 +1785,7 @@ const topGrid = () => {
     }
     const h = hitTest(X, Y);
     if (!h) { if (focus.parent) go(focus.parent); return; }
-    if (h === focus && isLeaf(h)) return;
+    if (h === focus && (isLeaf(h) || hasPage(h))) { if (hasPage(h)) sheetEnter(); return; }
     go(h);
   }
 
@@ -1824,7 +1839,7 @@ const topGrid = () => {
       if (pick && tgt !== focus && tgt !== dismissed) go(pick);
       if (!pick) dismissed = null;
     }
-    if (!readFor && isWorkView(focus) && focus !== rkNode && focus !== apNode && focus !== rwNode && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
+    if (AUTO_ENTER_WORKS && !readFor && isWorkView(focus) && focus !== rkNode && focus !== apNode && focus !== rwNode && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
     // 指で拡大して、まとまりが画面いっぱいに近づいたら、そこで分割が始まる
     const homeS = Math.min((W - 36) / tree.rect.w, (H - topMargin() - 92) / tree.rect.h);
     // 寄っていくと、画面の中心にある一つだけが分割される。周りの枠は分割しない（中心から外れたら閉じる）

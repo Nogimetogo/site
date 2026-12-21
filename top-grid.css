@@ -386,3 +386,4 @@ body.is-reading .rw-go { display:none !important; }
 .rk-frame .rk-tile__win { height:78%; }
 .rk-frame .rk-tile .rothkoscope__dots { margin-top:0; gap:2px; }
 .rk-frame .rk-tile .rothkoscope__dots i { width:8px; height:5px; }
+.rk-frame .rk-help-x { position:absolute; top:6px; right:10px; font-size:18px; line-height:1; color:var(--muted); }
