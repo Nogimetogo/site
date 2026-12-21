@@ -1031,9 +1031,9 @@ const topGrid = () => {
     }, 200);
   }
   // Ride × Wind：枠の中に直近の ride の風マップ（地図と再生）、作品ページにその ride の分析ページ。日付は ride-wind の一覧の先頭
-  const RW = 'https://nogimetogo.github.io/ride-wind/', RW_W = 900;   // 風マップは小さめに組み、枠の中に余白を取る
+  const RW = 'https://nogimetogo.github.io/ride-wind/', RW_W = 900, RW_MIN = 900;   // 余白の比率の基準と、風マップの最小の組み幅
   const rwNode = tree.children.find((c) => c.ride), rwFrame = document.getElementById('rwFrame');
-  let rwDate = '2026-12-19', rwReady = false;
+  let rwDate = '2026-12-19', rwReady = false; let rwW0 = 0;
   fetch(RW, { cache: 'no-cache' }).then((r) => r.text()).then((t) => { const m = t.match(/href="(\d{4}-\d{2}-\d{2})\/"/); if (m) rwDate = m[1]; }).catch(() => {}).finally(() => { rwReady = true; });
   // 分析ページは HTML を読み込んで同じオリジンの iframe（srcdoc）に入れ、中身の高さに合わせる。スクロールは閲覧ウィンドウ一本（ほかの作品ページと同じ）
   function rwPage(url) {
@@ -1054,14 +1054,22 @@ const topGrid = () => {
     if (!rwNode || !rwFrame) return;
     const R = rwNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
     const on = rwNode.ovT > 0 && pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;   // 寄ると「折り目」で現れる
-    rwFrame.style.display = on ? 'block' : 'none';
+    rwFrame.style.display = 'block'; rwFrame.style.visibility = on ? 'visible' : 'hidden';   // 隠すときも大きさは残す（地図が大きさ0で始まらないように）
     if (!on) return;
     if (!rwFrame.firstChild && rwReady) {
-      const f = document.createElement('iframe'); f.title = `Ride × Wind ${rwDate}`; f.loading = 'lazy'; f.src = `${RW}${rwDate}/wind_map.html`; rwFrame.append(f);
+      const f = document.createElement('iframe'); f.title = `Ride × Wind ${rwDate}`; f.src = `${RW}${rwDate}/wind_map.html`; rwFrame.append(f); rwW0 = 0;
+      // 読み込み後に一度だけ大きさを1px動かして、地図に大きさを測り直させる（実機で地図が灰色のままになる対策）
+      f.addEventListener('load', () => { setTimeout(() => { rwFrame.style.paddingRight = '1px'; setTimeout(() => { rwFrame.style.paddingRight = ''; }, 300); }, 600); }, { once: true });
     }
-    const dh = RW_W * (R.h - band) / R.w;
-    rwFrame.style.width = RW_W + 'px'; rwFrame.style.height = dh + 'px';
-    rwFrame.style.transform = `translate(${X}px, ${Y}px) scale(${pw / RW_W})`;
+    // 風マップは画面上の実寸で組む（縮小表示だと実機の Chrome で地図と風の線が描かれないため）。ズーム中だけ一時的に拡大縮小し、止まったら実寸に組み直す
+    const want = Math.max(pw, RW_MIN);   // 風マップは 900px 以上の組み幅で（狭いと地図が小さくなる）。画面でそれより大きく見るときは実寸で組む
+    if (!rwW0 || (Math.abs(want - rwW0) > rwW0 * .02 && !anim && performance.now() - lastInput > 350)) {
+      rwW0 = want; const m = Math.round(want * 28 / RW_W), f = rwFrame.firstChild;
+      if (f) { f.style.margin = m + 'px'; f.style.width = `calc(100% - ${2 * m}px)`; f.style.height = `calc(100% - ${2 * m}px)`; }
+    }
+    const dh = rwW0 * (R.h - band) / R.w;
+    rwFrame.style.width = rwW0 + 'px'; rwFrame.style.height = dh + 'px';
+    rwFrame.style.transform = `translate(${X}px, ${Y}px) scale(${pw / rwW0})`;
     rwFrame.style.pointerEvents = focus === rwNode && !moveDrag ? 'auto' : 'none';   // 枠に入ったときだけ地図と再生を操作できる
     const p = ease(rwNode.ovT);
     rwFrame.style.clipPath = p < 1 ? `inset(0 ${(1 - p) * 100}% 0 0)` : '';
@@ -1154,7 +1162,7 @@ const topGrid = () => {
   const apNode = tree.children.find((c) => c.search);
   const apResults = document.createElement('div'); apResults.className = 'photo-search ap-results'; embedHost.append(apResults);
   let apState = 0, apOn = false, apDW = 0, apSc = 0;
-  const AP_CELL = 94.5;   // 枠の中のサムネイル1つ分（1/4マス 45 × 2.1px）。top-grid.css の .ap-frame .grid と同じ
+  let AP_CELL = 94.5;   // 枠の中のサムネイル1つ分。枠の高さにちょうど3段入る大きさ（apFit で決め、CSS の --ap-cell に渡す。Togo 12-21）
   function ensureSearch() {
     if (apState) return; apState = 1;
     apFrame.append(apPanel); apToggle.click();   // 元の works-photo-search.js / photo-explore.js で読み込み・表示
@@ -1196,7 +1204,12 @@ const topGrid = () => {
     cs.forEach((c) => c.classList.remove('is-cut'));   // 一度すべて出してから測る（隠したものは高さ0になるため）
     // 写真の段は枚数の行のすぐ下から（方眼の線にはそろえず、余白を詰めて段を多く。Togo 12-21）
     const res = apPanel.querySelector('#results');
-    if (res) res.style.marginTop = '6px';
+    if (res) {
+      res.style.marginTop = '6px';
+      let top = 0; for (let e = res; e && e !== apFrame; e = e.offsetParent) top += e.offsetTop;
+      const cell = clamp(Math.floor((lim - top) / 3), 70, 189);   // 段は3段（細かく分けすぎない）
+      if (Math.abs(cell - AP_CELL) > .5) { AP_CELL = cell; apFrame.style.setProperty('--ap-cell', cell + 'px'); apColsDone = false; }
+    }
     const cut = cs.map((c) => c.offsetTop + c.offsetHeight > lim);
     cs.forEach((c, i) => { if (cut[i]) c.classList.add('is-cut'); });
   }
