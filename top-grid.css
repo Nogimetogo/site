@@ -299,7 +299,16 @@ body.is-reading .veil.b { opacity:0; }
 .read article.is-arch { display:grid; grid-template-columns:minmax(280px, .75fr) minmax(360px, 1.25fr); gap:clamp(42px, 7vw, 96px); align-items:start; padding-top:clamp(36px, 6vw, 84px); }
 .read article.is-arch .project-meta { position:sticky; top:calc(var(--header-height) + 24px); margin-bottom:0; max-width:none; gap:28px; }
 .read article.is-arch .project-summary { display:grid; gap:18px; color:var(--muted); font-size:14px; line-height:2; }
-@media (max-width:900px) { .read article.is-arch { grid-template-columns:1fr; } .read article.is-arch .project-meta { position:static; } }
+/* スマホ・タブレットでも PC と同じ2列（左の文章は止まったまま、右の写真だけが流れる。Togo 12-21） */
+@media (max-width:900px) {
+  .read article.is-arch { grid-template-columns:minmax(0, .8fr) minmax(0, 1.2fr); gap:clamp(14px, 4vw, 36px); padding-top:clamp(20px, 5vw, 36px); }
+  .read article.is-arch .project-meta { gap:14px; top:calc(var(--header-height) + 12px); margin-bottom:96px; }   /* 下の Copyright に重ならないように（止まった文章が最後まで降りてきても） */
+  .read article.is-arch .project-title { font-size:clamp(19px, 5.2vw, 32px); line-height:1.3; }
+  .read article.is-arch .project-summary { gap:12px; font-size:12px; line-height:1.85; }
+  .read article.is-arch .meta { flex-wrap:wrap; gap:2px 8px; }
+  .read article.is-arch .project-kicker, .read article.is-arch .meta .close { font-size:11px; }
+  .read article.is-arch .meta .close { padding-left:0; }
+}
 /* Conceptual Photograph：projects/photograph.html と同じく、グレーの地に本だけ */
 .read article.is-book { background:#706f6b; border-top-color:rgba(255,255,255,.08); }
 .read article.is-book .project-meta { margin-bottom:0; }
@@ -307,7 +316,7 @@ body.is-reading .veil.b { opacity:0; }
 .read article.is-book .meta .close { color:rgba(247,245,238,.72); }
 .read article.is-book .meta .close:hover { color:#f7f5ee; }
 .read article.is-arch .project-meta { max-height:calc(100vh - var(--header-height) - 48px); overflow-y:auto; scrollbar-width:none; }
-@media (max-width:900px) { .read article.is-arch .project-meta { max-height:none; overflow:visible; } }
+@media (max-width:900px) { .read article.is-arch .project-meta { max-height:calc(100vh - var(--header-height) - 24px); } }
 /* CONTACT：元サイト contact.html のフォーム（styles.css の .contact-form 一式と同じ） */
 .read .contact-form-section { width:min(100%, 840px); padding:0; }
 .read .contact-form { display:grid; gap:22px; }
@@ -345,7 +354,7 @@ body.is-reading .veil.b { opacity:0; }
 .site-copy { position:fixed; left:clamp(18px, 5vw, 72px); bottom:calc(12px + env(safe-area-inset-bottom)); z-index:5; margin:0; color:var(--muted); font-size:11px; line-height:1.4; letter-spacing:.02em; pointer-events:none; transition:opacity .3s; }
 @media (max-width:900px) { .site-copy { left:18px; } }
 body.is-reading .site-copy { opacity:0; }
-.read article .read-copy { margin:64px 0 0; font-size:11px; line-height:1.4; color:var(--muted); letter-spacing:.02em; }
+.read article .read-copy { grid-column:1 / -1; margin:64px 0 0; font-size:11px; line-height:1.4; color:var(--muted); letter-spacing:.02em; }
 .read article.is-gallery .read-copy, .read article.is-book .read-copy { color:rgba(238,234,225,.5); }
 .read article.is-book .read-copy { text-align:center; padding-bottom:12px; }
 
