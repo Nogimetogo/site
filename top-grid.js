@@ -829,7 +829,7 @@ const topGrid = () => {
       const Rc = n.rect, m = 3; g.save(); g.beginPath(); g.rect(sx(Rc.x) - m, sy(Rc.y) - m, Rc.w * view.s + 2 * m, Rc.h * view.s + 2 * m); g.clip(); clipped = true;
       reveal = drawDivision(n);
     }
-    if ((n.layWay === 'place' || PLACE.includes(n.name)) && n.depth === 1) {   // 写真の分類の台紙：方眼の補助線を隠す
+    if ((n.layWay === 'place' || PLACE.includes(n.name)) && n.name !== 'Art' && n.depth === 1) {   // 写真の分類の台紙：方眼の補助線を隠す（Art はほかの枠と同じ紙色＋方眼。Togo 12-21）
       const R = n.rect, a = clamp(n.t * 3) * alpha; g.globalAlpha = a; g.fillStyle = '#f3f1ec';
       g.fillRect(sx(R.x) + 1, sy(R.y) + 1, R.w * view.s - 2, R.h * view.s - 2); g.globalAlpha = 1;
       drawLabel(n, a);
@@ -1050,11 +1050,23 @@ const topGrid = () => {
     }).catch(() => { f.removeAttribute('scrolling'); f.classList.add('is-own-scroll'); f.src = url; });   // 読めないときは今までどおり
     return f;
   }
+  // 分析ページへは、枠の名前の帯の右端のボタンから入る（自動では入らない。Togo 12-21）
+  const rwGo = document.createElement('button'); rwGo.type = 'button'; rwGo.className = 'rw-go'; rwGo.textContent = 'Ride report →';
+  rwGo.addEventListener('click', (e) => { e.stopPropagation(); if (readFor || !rwNode) return; if (focus !== rwNode) go(rwNode); enterRead(rwNode); });
+  if (rwFrame) rwFrame.after(rwGo);
+  function placeRideGo(on) {
+    const R = rwNode.rect, band = U / 4, bh = band * view.s;
+    if (!on || bh < 22 || readFor) { rwGo.style.display = 'none'; return; }
+    const sc = clamp(bh / 45, .7, 1.25);
+    rwGo.style.display = 'block'; rwGo.style.opacity = ease(rwNode.ovT);
+    rwGo.style.transform = `translate(${sx(R.x + R.w) - 12 - rwGo.offsetWidth}px, ${sy(R.y) + bh / 2 - rwGo.offsetHeight / 2}px) scale(${sc})`;
+  }
   function placeRide() {
     if (!rwNode || !rwFrame) return;
     const R = rwNode.rect, band = U / 4, pw = R.w * view.s, X = sx(R.x), Y = sy(R.y + band), ph = (R.h - band) * view.s;
     const on = rwNode.ovT > 0 && pw > 120 && X < W && Y < H && X + pw > 0 && Y + ph > 0;   // 寄ると「折り目」で現れる
     rwFrame.style.display = 'block'; rwFrame.style.visibility = on ? 'visible' : 'hidden';   // 隠すときも大きさは残す（地図が大きさ0で始まらないように）
+    placeRideGo(on);
     if (!on) return;
     if (!rwFrame.firstChild && rwReady) {
       const f = document.createElement('iframe'); f.title = `Ride × Wind ${rwDate}`; f.src = `${RW}${rwDate}/wind_map.html`; rwFrame.append(f); rwW0 = 0;
@@ -1119,7 +1131,7 @@ const topGrid = () => {
     const grid = rkResults.querySelector('.rothkoscope__results'); if (!grid) return [];
     return [...grid.querySelectorAll('.card:not(.rk-art):not(.is-leaving)')].map((c) => {
       const img = c.querySelector('img'), m = /^(.*) (\d+)$/.exec(c.getAttribute('aria-label') || '');
-      return { img: img ? img.src : '', mat: true, cap: m ? `${m[1]} · ${m[2].padStart(3, '0')}` : '', href: c.href };
+      return { img: img ? img.src : '', mat: true, cap: m ? `${m[1]} · ${m[2].padStart(3, '0')}` : '', href: c.href, dots: [...c.querySelectorAll('.rothkoscope__dots i')].map((d) => d.style.background) };
     }).filter((p) => p.img);
   }
   // 枠の右半分：選ばれた写真を小さなブックマットで、入るだけ並べる（Togo 12-20 16:23）
@@ -1137,6 +1149,10 @@ const topGrid = () => {
       const win = document.createElement('span'); win.className = 'rk-tile__win';
       const img = document.createElement('img'); img.src = p.img; img.alt = p.cap; img.decoding = 'async';
       win.append(img); t.append(win);
+      if (p.dots && p.dots.length) {   // 元サイトと同じ色チップ（写真の色5つ）
+        const dots = document.createElement('span'); dots.className = 'rothkoscope__dots'; dots.setAttribute('aria-hidden', 'true');
+        p.dots.forEach((bg) => { const d = document.createElement('i'); d.style.background = bg; dots.append(d); }); t.append(dots);
+      }
       t.addEventListener('click', (e) => {   // 写真をクリックすると作品ページ（ギャラリー）へ。その写真の位置から見せる（1枚目は生成した抽象画）
         e.stopPropagation(); if (readFor) return;
         if (focus !== rkNode) go(rkNode);
@@ -1305,6 +1321,25 @@ const topGrid = () => {
   let apStartIdx = -1;
   // タグボタンの上でのホイールは方眼の拡大縮小へ
   apFrame.addEventListener('wheel', (e) => { if (focus === apNode) return; e.preventDefault(); cv.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
+  // 枠からギャラリー（作品ページ）へ：件数のボタンを押すと最初から、写真を押すとその写真の位置から（自動では入らない。Togo 12-21）
+  function apOpenGallery(k) {
+    if (readFor) return;
+    if (focus !== apNode) go(apNode);
+    apStartIdx = k; enterRead(apNode);
+  }
+  apFrame.addEventListener('click', (e) => {
+    const link = e.target.closest('#view-gallery'), card = !link && e.target.closest('#results .card');
+    if (!link && !card) return;
+    e.preventDefault(); e.stopPropagation();
+    if (link && link.getAttribute('aria-disabled') === 'true') return;
+    apOpenGallery(card ? [...apPanel.querySelectorAll('#results .card')].indexOf(card) : -1);
+  }, true);
+  (function apGoLabel() {   // 「1212 Photographs →」を「1212 Photographs  ギャラリーで見る →」のボタンに
+    const link = apPanel.querySelector('#view-gallery'); if (!link) return;
+    if (link.querySelector('.ap-go')) return;
+    const t = document.createElement('span'); t.className = 'ap-go'; t.textContent = 'ギャラリーで見る';
+    link.insertBefore(t, link.querySelector('.count-link-arrow'));
+  })();
   const embeds = {
     search: { panel: apResults, toggle: null },
     rothko: { panel: rkResults, toggle: null },
@@ -1426,7 +1461,7 @@ const topGrid = () => {
     // 下から作品ページがせり上がってくる
     rArt.style.transition = 'none'; rArt.style.transform = `translateY(${H - readTop()}px)`;
     // Art Photograph のギャラリーは、いきなり開かず下から少しだけのぞく。クリック・上へのドラッグ／スワイプ・下へのスクロールで入る（Togo 12-20）
-    readPeek = !!n.search; rArt.classList.toggle('is-peek', readPeek); read.classList.toggle('peeking', readPeek);
+    readPeek = AP_PEEK && !!n.search; rArt.classList.toggle('is-peek', readPeek); read.classList.toggle('peeking', readPeek);
     rArt.offsetHeight; rArt.style.transition = 'transform .5s cubic-bezier(.2,.7,.2,1)'; rArt.style.transform = readPeek ? `translateY(${peekY()}px)` : '';
     peekStart = -1;
     if (n.search && apStartIdx >= 0) { peekStart = apStartIdx; apStartIdx = -1; }
@@ -1435,6 +1470,7 @@ const topGrid = () => {
     pendingScroll = -1;
   }
   let readPeek = false, peekStart = -1, peekDrag = null;
+  const AUTO_ENTER_FRAMES = false, AP_PEEK = false;   // 枠からは押して入るので、のぞかずにそのままギャラリーへ（Togo 12-21）
   const PEEK = 132;   // のぞいている高さ（題名と枚数が見えるくらい）
   const peekY = () => Math.max(0, H - readTop() - PEEK);
   function startAt(n) {   // ズームで開いたときは、中心にあった写真の位置から
@@ -1788,7 +1824,7 @@ const topGrid = () => {
       if (pick && tgt !== focus && tgt !== dismissed) go(pick);
       if (!pick) dismissed = null;
     }
-    if (!readFor && isWorkView(focus) && focus !== rkNode && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
+    if (!readFor && isWorkView(focus) && focus !== rkNode && focus !== apNode && focus !== rwNode && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
     // 指で拡大して、まとまりが画面いっぱいに近づいたら、そこで分割が始まる
     const homeS = Math.min((W - 36) / tree.rect.w, (H - topMargin() - 92) / tree.rect.h);
     // 寄っていくと、画面の中心にある一つだけが分割される。周りの枠は分割しない（中心から外れたら閉じる）
@@ -1811,8 +1847,8 @@ const topGrid = () => {
       if (want && !n.ovT0) n.ovT0 = now;
       n.ovT = n.ovT0 ? clamp((now - n.ovT0) / (n === apNode ? 1500 : 900)) : 0;
     });
-    // AP 枠・ROTHKOSCOPE 枠も、寄って止まると作品ページが開く（AP は中心の写真から）
-    if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode, rwNode].forEach((n) => {
+    // AP・ROTHKOSCOPE・Ride × Wind の枠は自動では作品ページに入らない。枠の中のボタンや写真をクリックして入る（Togo 12-21）
+    if (AUTO_ENTER_FRAMES && !readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) [apNode, rkNode, rwNode].forEach((n) => {
       if (!n || focus === n || n === dismissedCat || n.ovT < 1 || readFor) return;
       if (n === rkNode) return;   // ROTHKOSCOPE は自動では入らない。ラボで遊び、右の写真をクリックしたら入る（Togo 12-21）
       const R = n.rect, cx = wx(W / 2), cy = wy(H / 2);

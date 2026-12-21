@@ -371,3 +371,18 @@ body.is-reading .site-copy { opacity:0; }
 @keyframes rk-tile-in { from { opacity:0; filter:blur(6px); } to { opacity:1; filter:none; } }
 @media (prefers-reduced-motion:reduce) { .rk-frame .rk-tile { animation:none; } }
 .read article.is-gallery .project-title .rk-num { color:var(--gallery-muted); }
+/* 枠からギャラリーへ入るボタン（自動では入らない。Togo 12-21 BL） */
+.ap-frame.chips-live .match-count { pointer-events:auto; }
+.ap-frame .count-link { padding:5px 12px 5px 10px; border:1px solid #4c6cb380; border-radius:2px; text-decoration:none; background:#fbfaf7; gap:.45em; }
+.ap-frame .count-link:hover, .ap-frame .count-link:focus-visible { background:#4c6cb3; border-color:#4c6cb3; color:#fff; }
+.ap-frame .count-link .ap-go { font-size:.86em; letter-spacing:.04em; }
+.ap-frame #results .card { cursor:pointer; }
+/* Ride × Wind：分析ページへ入るボタン（枠の名前の帯の右端） */
+.rw-go { position:fixed; left:0; top:0; z-index:3; display:none; transform-origin:100% 50%; padding:4px 10px; border:1px solid #2f2f2f66; background:#fbfaf7; color:#2f2f2f; font:500 12px/1.2 var(--sans, "Inter", "Helvetica Neue", Arial, sans-serif); letter-spacing:.06em; cursor:pointer; white-space:nowrap; }
+.rw-go:hover, .rw-go:focus-visible { background:#2f2f2f; color:#fbfaf7; }
+body.is-reading .rw-go { display:none !important; }
+/* ROTHKOSCOPE 枠の写真の下に、元サイトと同じ色チップ（写真の色5つ）（Togo 12-21 BH） */
+.rk-frame .rk-tile { flex-direction:column; gap:3px; }
+.rk-frame .rk-tile__win { height:78%; }
+.rk-frame .rk-tile .rothkoscope__dots { margin-top:0; gap:2px; }
+.rk-frame .rk-tile .rothkoscope__dots i { width:8px; height:5px; }
