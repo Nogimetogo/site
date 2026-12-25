@@ -24,7 +24,7 @@ window.SITE_READY = (async () => {
   // Art Photograph は元サイトと同じく、タグボタンで写真を絞り込む検索（search）を閲覧ウィンドウに置く
   const works = CATS.map(([name, way]) => ({ name, way, search: name === 'Art Photograph', children: all.filter((p) => p.category === name).map(work) }));
   // ROTHKOSCOPE は元サイトの色検索をそのまま閲覧ウィンドウに置く
-  works.push({ title: 'ROTHKOSCOPE', year: 'Color search', img: 'assets/top-grid/rothkoscope.jpg', rothko: true, summary: '写真を色で探すツール。', c: '#efeeec', cf: .482 });
+  works.push({ title: 'RO-SCOPE', year: 'Color search', img: 'assets/top-grid/rothkoscope.jpg', rothko: true, summary: '写真を色で探すツール。', c: '#efeeec', cf: .482 });
   // Ride × Wind：サイクルデータに風を重ねて ride 記録を自動で作るツール（ride-wind）。枠には直近の ride の地図と再生、作品ページはその ride の分析ページ
   works.push({ title: 'Ride × Wind', year: 'Cycle data', ride: true, summary: 'サイクルデータを風情報と重ね合わせて、自動で ride 記録を作成するツール。' });
 

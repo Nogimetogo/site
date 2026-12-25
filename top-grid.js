@@ -133,7 +133,7 @@ const topGrid = () => {
     tree.rect = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
   }
   // 最初の枠の配置（Togo 12-20 の見本どおり。マス単位 x, y, w, h）
-  const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'ROTHKOSCOPE': [4, 2, 4, 2], 'Ride × Wind': [6, 0, 2, 2],
+  const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'RO-SCOPE': [4, 2, 4, 2], 'Ride × Wind': [6, 0, 2, 2],
     'Press': [4, 0, 2, 1], 'Art': [4, 1, 2, 1], 'NEWS': [0, 5, 2, 1], 'PROFILE': [2, 5, 2, 1], 'CONTACT': [4, 5, 2, 1] };
   OY = -3 * U;
   tree.children.forEach((c) => { const h = HOME[c.name || c.title]; if (h) { const [x, y, w, hh] = h; c.cell = { x, y, w, h: hh }; c.pinned = true; } });
@@ -1427,7 +1427,7 @@ const topGrid = () => {
     if (n.book) { h.remove(); meta.firstChild.textContent = ''; }   // 写真集は題名が表紙にあるので出さない（Togo 12-20）
     if (n.search) { meta.firstChild.textContent = 'Photograph / Tag Search /'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'ap-summary' })); }
     if (n.ride) { meta.firstChild.textContent = `Cycle data / ${rwDate}`; }
-    if (n.rothko) { meta.firstChild.textContent = 'Photograph / ROTHKOSCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
+    if (n.rothko) { meta.firstChild.textContent = 'Photograph / RO-SCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
     const isContact = n.name === 'CONTACT' && n.leafEntrance;
     if (isContact) meta.firstChild.textContent = '';
     const body = n.body || n.summary;

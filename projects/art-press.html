@@ -99,11 +99,11 @@
           if (saved && saved.ids === (params.get("ids") || "") && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(saved.src || "")) art = saved.src;
         } catch (error) { art = null; }
         project = {
-          slug, title: title || "ROTHKOSCOPE",
-          category: "Photograph", kicker: "Photograph / ROTHKOSCOPE", year: "",
+          slug, title: title || "RO-SCOPE",
+          category: "Photograph", kicker: "Photograph / RO-SCOPE", year: "",
           summary: [`検索結果 ${matches.length} 枚`],
           images: [...(art ? [art] : []), ...matches.map((photo) => photo.siteImage)],
-          imageCaptions: [...(art ? [title || "ROTHKOSCOPE"] : []), ...matches.map((photo) => `${photo.group} · ${String(photo.position).padStart(3, "0")}`)],
+          imageCaptions: [...(art ? [title || "RO-SCOPE"] : []), ...matches.map((photo) => `${photo.group} · ${String(photo.position).padStart(3, "0")}`)],
           presentation: "bookmat-fit-responsive", portraitMats: true, zoomable: true,
         };
       }
