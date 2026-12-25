@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- SNS 共有用の画像（assets/og/nogimetogo.jpg、1200×630）の元。リポジトリの直下をローカルサーバーで開き、この大きさで撮って書き出す -->
+<html lang="ja"><head><meta charset="utf-8"><title>OG card</title>
+<style>
+  body { margin:0; width:1200px; height:630px; overflow:hidden; position:relative; background:#e6e5e1; color:#202020; font-family:"Helvetica Neue", Arial, sans-serif; }
+  svg, img, .copy { position:absolute; }
+  img { object-fit:cover; }
+  .copy { left:60px; top:195px; }
+  h1 { margin:0; font-size:72px; font-weight:500; line-height:1.1; white-space:nowrap; background:#e6e5e1; padding-right:10px; }
+  p { margin:16px 0 0; font-family:Georgia, "Times New Roman", serif; font-size:27px; line-height:1.3; color:#77736d; background:#e6e5e1; width:max-content; padding-right:10px; }
+</style></head><body><script>
+  const U = 150, X = 0, Y = 15, A = '../assets/top-grid/';
+  const works = [['roof-interface', 4, 0, 2, 2], ['house-for-two-artists', 6, 0, 2, 1], ['art-photograph-18', 6, 1, 1, 1], ['silent-interfaces', 7, 1, 1, 1],
+    ['photograph-half-phrase', 4, 2, 1, 2], ['art-photograph-14', 5, 2, 1, 1], ['wall-distance', 6, 2, 2, 2], ['developing', 5, 3, 1, 1]];
+  const wob = (t, k) => Math.sin(t / 97 + k * 2.1) * 1.5 + Math.sin(t / 41 + k * 4.7) * .8;   // トップと同じ、ゆるく揺れるペンの線
+  const line = (x0, y0, x1, y1, k, w, c) => { let d = ''; const n = Math.hypot(x1 - x0, y1 - y0); for (let t = 0; t <= n; t += 10) { const q = t / n, o = wob(t, k); d += `${d ? 'L' : 'M'}${x0 + (x1 - x0) * q + (x0 === x1 ? o : 0)} ${y0 + (y1 - y0) * q + (y0 === y1 ? o : 0)}`; } return `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"/>`; };
+  let grid = '', frame = '';
+  for (let i = 0; i <= 16; i++) grid += line(X + i * U / 2, 0, X + i * U / 2, 640, i, 1, '#a19f9a');
+  for (let i = 0; i <= 8; i++) grid += line(0, Y + i * U / 2, 1200, Y + i * U / 2, i + 20, 1, '#a19f9a');
+  works.forEach(([, x, y, w, h], i) => { const a = X + x * U, b = Y + y * U, c = a + w * U, d = b + h * U; frame += line(a, b, c, b, i, 2.4, '#202020') + line(a, d, c, d, i + 3, 2.4, '#202020') + line(a, b, a, d, i + 6, 2.4, '#202020') + line(c, b, c, d, i + 9, 2.4, '#202020'); });
+  const svg = (s) => `<svg width="1200" height="630">${s}</svg>`;
+  document.body.innerHTML = svg(grid) + works.map(([s, x, y, w, h]) => `<img src="${A}${s}.jpg" style="left:${X + x * U}px;top:${Y + y * U}px;width:${w * U}px;height:${h * U}px">`).join('') + svg(frame)
+    + '<div class="copy"><h1>Nogime togo</h1><p>Draw | Build | Place<br>Works in Architecture &amp; Photography</p></div>';
+</script></body></html>
