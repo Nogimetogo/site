@@ -935,9 +935,15 @@ const topGrid = () => {
   const sheet = document.getElementById('sheet');
   const isLeaf = (n) => (!n.children && n.depth > 0) || !!n.work;   // 下から説明を出すもの
   const hasPage = (n) => isWorkView(n) || !!n.rothko || !!n.ride;   // 作品ページ（閲覧ウィンドウ）があるもの
-  function fitTo(n, ms = 900, forRead = !!readFor) {
+  function fitTo(n, ms = 900, forRead = !!readFor, hold = false) {
     const R = n.rect, topM = topMargin(), sideM = 18, botM = forRead && isWorkView(n) ? H - readTop() + 14 : isLeaf(n) || hasPage(n) ? Math.min(H * .44, 300) + 16 : 92;
     const s = Math.min((W - sideM * 2) / R.w, (H - topM - botM) / R.h);
+    // クリックで選んだとき・作品ページに入るとき（hold）：すでにそれより寄って見ているなら引かない。倍率はそのまま、作品ページでは上端だけ見えるところへ（Togo 12-25）
+    const cur = anim ? anim.to : view;
+    if (hold && cur.s > s * 1.001 && cur.x >= R.x && cur.x <= R.x + R.w && cur.y >= R.y && cur.y <= R.y + R.h) {
+      if (forRead) anim = { from: { ...view }, to: { s: cur.s, x: cur.x, y: Math.max(cur.y, R.y + (H / 2 - topM) / cur.s) }, t0: performance.now(), ms };
+      return;
+    }
     const cy = R.y + R.h / 2 - ((topM - botM) / 2) / s;
     anim = { from: { ...view }, to: { s, x: R.x + R.w / 2, y: cy }, t0: performance.now(), ms };
     if (!ms) { Object.assign(view, anim.to); anim = null; }
@@ -1057,7 +1063,7 @@ const topGrid = () => {
   }
   // 分析ページへは、枠の名前の帯の右端のボタンから入る（自動では入らない。Togo 12-21）
   const rwGo = document.createElement('button'); rwGo.type = 'button'; rwGo.className = 'rw-go'; rwGo.textContent = 'Ride report →';
-  rwGo.addEventListener('click', (e) => { e.stopPropagation(); if (readFor || !rwNode) return; if (focus !== rwNode) go(rwNode); enterRead(rwNode); });
+  rwGo.addEventListener('click', (e) => { e.stopPropagation(); if (readFor || !rwNode) return; if (focus !== rwNode) go(rwNode, true); enterRead(rwNode); });
   if (rwFrame) rwFrame.after(rwGo);
   function placeRideGo(on) {
     const R = rwNode.rect, band = U / 4, bh = band * view.s;
@@ -1162,7 +1168,7 @@ const topGrid = () => {
       }
       t.addEventListener('click', (e) => {   // 写真をクリックすると作品ページ（ギャラリー）へ。その写真の位置から見せる（1枚目は生成した抽象画）
         e.stopPropagation(); if (readFor) return;
-        if (focus !== rkNode) go(rkNode);
+        if (focus !== rkNode) go(rkNode, true);
         enterRead(rkNode);
         let k = 0; const want = i + 1, seek = () => {
           const f = rArt.querySelector(`figure[data-i="${want}"]`);
@@ -1331,7 +1337,7 @@ const topGrid = () => {
   // 枠からギャラリー（作品ページ）へ：件数のボタンを押すと最初から、写真を押すとその写真の位置から（自動では入らない。Togo 12-21）
   function apOpenGallery(k) {
     if (readFor) return;
-    if (focus !== apNode) go(apNode);
+    if (focus !== apNode) go(apNode, true);
     apStartIdx = k; enterRead(apNode);
   }
   apFrame.addEventListener('click', (e) => {
@@ -1404,7 +1410,7 @@ const topGrid = () => {
   const profileTpl = document.querySelector('#site-embeds #profile');
   function enterRead(n) {
     clearTimeout(readOutTimer);
-    if (focus === n && !readFor) fitTo(n, 500, true);   // 説明カードから入るとき：選んだものを上半分へ寄せながら開く
+    if (focus === n && !readFor) fitTo(n, 500, true, true);   // 説明カードから入るとき：引かずに、選んだものの上端を見せたまま開く
     readFor = n; readBaseY = anim ? anim.to.y : view.y;   // 寄る動きと同時に開く：着いた位置を基準に
     // 作品ページの中身をそのままここに続ける。サイト上では作品の全写真、プレビューでは手元にある数枚
     const onSite = SITE_BASE === '' && n.images && n.images.length;
@@ -1587,7 +1593,7 @@ const topGrid = () => {
   // 閲覧ウィンドウをスクロールすると、上の方眼も同じだけ動く（同じフレームで描き直して、ずれないように）
   read.addEventListener('scroll', () => { if (readFor && !anim) { view.y = readBaseY + read.scrollTop / view.s; draw(); } }, { passive: true });
 
-  function go(n) {
+  function go(n, hold = false) {
     if (n.sub) { pendingScroll = n.idx; n = n.parent; }
     if (n !== dismissedCat) dismissedCat = null;
     exitRead();
@@ -1596,7 +1602,7 @@ const topGrid = () => {
     // 開いている道筋以外は閉じる
     // 一度分かれたものは閉じない（Togo 12-20）
     if (n.children && n.depth > 0 && !n.open) { layout(n); n.open = true; n.t = 0; n.tStart = performance.now() + 200; }
-    fitTo(n);
+    fitTo(n, 900, false, hold);
     crumbs();
     // 選んだら、下から説明が出るだけ。作品ページへは説明の「見る →」（説明を押す・もう一度押すでも）から入る（Togo 12-22）
     if (isLeaf(n) || hasPage(n)) {
@@ -1606,7 +1612,7 @@ const topGrid = () => {
       document.getElementById('sTitle').textContent = list ? (w.jp || w.name) : n.title || n.name;
       document.getElementById('sText').textContent = list ? (w.name === 'NEWS' ? w.children.slice(0, 3).map((k) => [k.year, k.title].filter(Boolean).join('  ')).join('\n') : w.children[0].summary || '') : n.summary || '';
       const L = document.getElementById('sLink'); L.removeAttribute('href'); L.setAttribute('role', 'button'); L.style.display = hasPage(w) ? '' : 'none';
-      L.textContent = n.ride ? 'Ride report →' : n.search ? 'ギャラリーで見る →' : n.leafEntrance ? 'フォームを開く →' : list ? '読む →' : '見る →';
+      L.textContent = n.ride ? 'Ride report →' : n.search || n.rothko ? 'ギャラリーで見る →' : n.name === 'CONTACT' ? 'フォームを開く →' : list ? '読む →' : '見る →';
       sheet.classList.add('on');
     } else sheet.classList.remove('on');
   }
@@ -1786,7 +1792,7 @@ const topGrid = () => {
     const h = hitTest(X, Y);
     if (!h) { if (focus.parent) go(focus.parent); return; }
     if (h === focus && (isLeaf(h) || hasPage(h))) { if (hasPage(h)) sheetEnter(); return; }
-    go(h);
+    go(h, !isAncestor(h, focus));
   }
 
   // MENU：今のサイトと同じ4項目＋分け方
@@ -1836,7 +1842,7 @@ const topGrid = () => {
     if (!readFor && !anim && pts.size === 0 && !moveDrag && !frameDrag && now - lastInput > 900) {   // 分割は早く、作品ページは止まって0.9秒で開く
       const pick = [...soloList].reverse().find((k) => (k.sub || (k.work && k.open && k.t >= 1) || k.scrollOnly) && Math.max(k.rect.w * view.s / W, k.rect.h * view.s / (H * .45)) > .8);
       const tgt = pick && (pick.sub ? pick.parent : pick);
-      if (pick && tgt !== focus && tgt !== dismissed) go(pick);
+      if (pick && tgt !== focus && tgt !== dismissed) go(pick, true);
       if (!pick) dismissed = null;
     }
     if (AUTO_ENTER_WORKS && !readFor && isWorkView(focus) && focus !== rkNode && focus !== apNode && focus !== rwNode && focus !== dismissedCat && now - focusAt > 60 && (!focus.children || (focus.open && focus.t >= 1))) enterRead(focus);
