@@ -936,7 +936,7 @@ const topGrid = () => {
   const isLeaf = (n) => (!n.children && n.depth > 0) || !!n.work;   // 下から説明を出すもの
   const hasPage = (n) => isWorkView(n) || !!n.rothko || !!n.ride;   // 作品ページ（閲覧ウィンドウ）があるもの
   function fitTo(n, ms = 900, forRead = !!readFor, hold = false) {
-    const R = n.rect, topM = topMargin(), sideM = 18, botM = forRead && isWorkView(n) ? H - readTop() + 14 : isLeaf(n) || hasPage(n) ? Math.min(H * .44, 300) + 16 : 92;
+    const R = n.rect, topM = topMargin(), sideM = 18, botM = forRead && isWorkView(n) ? H - readTop() + 14 : n.ride && sheet.offsetHeight ? sheet.offsetHeight + 14 : isLeaf(n) || hasPage(n) ? Math.min(H * .44, 300) + 16 : 92;
     const s = Math.min((W - sideM * 2) / R.w, (H - topM - botM) / R.h);
     // クリックで選んだとき・作品ページに入るとき（hold）：すでにそれより寄って見ているなら引かない。倍率はそのまま、作品ページでは上端だけ見えるところへ（Togo 12-25）
     const cur = anim ? anim.to : view;
@@ -1602,7 +1602,7 @@ const topGrid = () => {
     // 開いている道筋以外は閉じる
     // 一度分かれたものは閉じない（Togo 12-20）
     if (n.children && n.depth > 0 && !n.open) { layout(n); n.open = true; n.t = 0; n.tStart = performance.now() + 200; }
-    fitTo(n, 900, false, hold);
+    if (!n.ride) fitTo(n, 900, false, hold);
     crumbs();
     // 選んだら、下から説明が出るだけ。作品ページへは説明の「見る →」（説明を押す・もう一度押すでも）から入る（Togo 12-22）
     if (isLeaf(n) || hasPage(n)) {
@@ -1614,6 +1614,7 @@ const topGrid = () => {
       const L = document.getElementById('sLink'); L.removeAttribute('href'); L.setAttribute('role', 'button'); L.style.display = hasPage(w) ? '' : 'none';
       L.textContent = n.ride ? 'Ride report →' : n.search || n.rothko ? 'ギャラリーで見る →' : n.name === 'CONTACT' ? 'フォームを開く →' : list ? '読む →' : '見る →';
       sheet.classList.add('on');
+      if (n.ride) fitTo(n, 900, false, hold);   // Ride × Wind は正方形の枠なので、説明カードのすぐ上まで大きく寄る（カードの文が入ってから高さを測る。Togo 12-25）
     } else sheet.classList.remove('on');
   }
   const isAncestor = (a, n) => { for (let m = n; m; m = m.parent) if (m === a) return true; return false; };
