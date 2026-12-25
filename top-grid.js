@@ -1402,6 +1402,13 @@ const topGrid = () => {
     box.replaceChildren(); buildFigs(box, n, d.pics);
   }
   const profileTpl = document.querySelector('#site-embeds #profile');
+  const outLink = (text, href, className) => Object.assign(document.createElement('a'), { textContent: text, href, className, target: '_blank', rel: 'noopener' });
+  function rkLinks() {   // RO-SCOPE の作品ページ：リポジトリ（公開後）と寄付ページへのリンク
+    const p = Object.assign(document.createElement('p'), { className: 'out-links' }), l = window.SITE_LINKS;
+    if (l.roScope) p.append(outLink('RO-SCOPE on GitHub →', l.roScope, ''));
+    p.append(outLink('RO-SCOPE を支援する →', l.support, ''));
+    return p;
+  }
   function enterRead(n) {
     clearTimeout(readOutTimer);
     if (focus === n && !readFor) fitTo(n, 500, true);   // 説明カードから入るとき：選んだものを上半分へ寄せながら開く
@@ -1427,7 +1434,7 @@ const topGrid = () => {
     if (n.book) { h.remove(); meta.firstChild.textContent = ''; }   // 写真集は題名が表紙にあるので出さない（Togo 12-20）
     if (n.search) { meta.firstChild.textContent = 'Photograph / Tag Search /'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'ap-summary' })); }
     if (n.ride) { meta.firstChild.textContent = `Cycle data / ${rwDate}`; }
-    if (n.rothko) { meta.firstChild.textContent = 'Photograph / RO-SCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); }
+    if (n.rothko) { meta.firstChild.textContent = 'Photograph / RO-SCOPE'; head.append(Object.assign(document.createElement('div'), { className: 'project-summary' })); head.lastChild.append(Object.assign(document.createElement('p'), { className: 'rk-summary' })); head.lastChild.append(rkLinks()); }
     const isContact = n.name === 'CONTACT' && n.leafEntrance;
     if (isContact) meta.firstChild.textContent = '';
     const body = n.body || n.summary;
@@ -1462,7 +1469,7 @@ const topGrid = () => {
     if (!onSite && !n.book && !em && !n.search && n.images && n.images.length > pics.length && !n.leafEntrance) {   // プレビューだけの注記
       const q = document.createElement('p'); q.className = 'more'; q.textContent = `ほか ${n.images.length - pics.length} 枚（サイト上ではこのまま続きます）`; rArt.append(q);
     }
-    const cp = document.createElement('p'); cp.className = 'read-copy'; cp.textContent = `© ${new Date().getFullYear()} Nogime togo. All rights reserved.`; rArt.append(cp);   // 作品はすべてオリジナル：記事の最後にも
+    const cp = document.createElement('p'); cp.className = 'read-copy'; cp.textContent = `© ${new Date().getFullYear()} Nogime togo. All rights reserved. `; cp.append(outLink('Support', window.SITE_LINKS.support, 'support-link')); rArt.append(cp);   // 作品はすべてオリジナル：記事の最後にも
     sheet.style.transition = 'none'; sheet.classList.remove('on'); requestAnimationFrame(() => sheet.style.transition = '');
     read.classList.add('on'); read.scrollTop = 0; document.body.classList.add('is-reading');
     rSpace.style.height = readTop() + 'px';
