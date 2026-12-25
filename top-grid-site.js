@@ -3,8 +3,8 @@
 // NEWS：classic.html（旧トップ）の .news-list をそのまま読む（NEWSを足すのは classic.html）
 // 小さな画像と色：tools/build-top-grid.py が書き出す assets/top-grid/ と data/top-grid-colors.js
 window.SITE_READY = (async () => {
-  // 外へのリンク。roScope は RO-SCOPE のリポジトリ：公開するまで空にしておく（空のあいだは画面に出ない）。公開したら 'https://github.com/Nogimetogo/ro-scope' を入れる
-  window.SITE_LINKS = { support: 'https://github.com/sponsors/Nogimetogo', roScope: '' };
+  // 外へのリンク。roScope は RO-SCOPE のリポジトリ（空にすると画面に出ない）
+  window.SITE_LINKS = { support: 'https://github.com/sponsors/Nogimetogo', roScope: 'https://github.com/Nogimetogo/ro-scope' };
   const W = window, colors = W.topGridColors || {};
   const all = [...(W.photographProjects || []), ...(W.nogimeProjects || []), ...(W.architectureProjects || [])];
   const CATS = [   // 並び順と、それぞれの分け方（MENU の「分け方」で変えられる）
