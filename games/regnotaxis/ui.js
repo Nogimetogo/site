@@ -3,7 +3,7 @@
   const $ = id => document.getElementById(id), M = Terrain.M, CELL = 16, SIZE = M * CELL, KEY = 'regnotaxis-save-6';
   const cv = $('view'), mini = $('mini'); mini.width = mini.height = M;
   let ctx = cv.getContext('2d');
-  let coins = [], grp = 0, tray = null, hasOrders = false, shown = null, g, landKey = '', landNext = 0, cam = { x: SIZE / 2, y: SIZE / 2, z: 1 }, sel = null, tool = null, playing = false, rate = 14, lens = false, debt = 0, toastTill = 0, savedDay = 0;
+  let coins = [], grp = 0, tab = 'kuni', opened = false, picked = false, span = false, back = null, lead = null, aimed = null, hasOrders = false, shown = null, g, landKey = '', landNext = 0, cam = { x: SIZE / 2, y: SIZE / 2, z: 1 }, sel = null, tool = null, playing = false, rate = 14, lens = false, debt = 0, toastTill = 0, savedDay = 0;
   const X = c => (c % M + .5) * CELL, Y = c => (((c / M) | 0) + .5) * CELL, me = () => g.s.nations[0];
   const mid = v => v.keep === 3 ? CELL : Sim.big(v) || v.no ? CELL / 2 : 0, VX = v => X(v.cell) + mid(v), VY = v => Y(v.cell) + mid(v);   // 4マスの村は区画の中心
   const layer = n => { const c = document.createElement('canvas'); c.width = c.height = n; return c; };
@@ -78,7 +78,7 @@
     c.fillStyle = v < .5 ? '#639152' : '#74a05c'; c.beginPath(); c.arc(x - r * .28, y - r * .32, r * .55, 0, 7); c.fill();
   }
   // 領地の色、国境、畑、道路、橋、柵、城壁。16×16マスの区画に分け、変わった区画だけを1フレームに少しずつ描き直す
-  let sig = null, dirty = new Set(), who = null, digs = new Set(), paveLook = null, paveOld = null;
+  let sig = null, bent = null, dirty = new Set(), who = null, digs = new Set(), paveLook = null, paveOld = null;
   function paintLand() {
     const s = g.s, now = performance.now();
     if (!sig || now >= landNext) {
@@ -87,8 +87,9 @@
       for (const e of g.segs) { const o = Sim.roadOf(g, e), k = Sim.paved(g, e); if (o.build && e.a.n === e.b.n) e.cells.forEach((c, i) => { if (i < k) paveLook[c] = Math.max(paveLook[c], o.lv + 1); else if (i === k) digs.add(c); }); }   // 舗装は端から1マスずつ進んで見える
       paveOld = paveLook.map(k => [0, 1, 1, 1, 2, 2][k]);   // 5段階をまだ描かない look.js のための値
       for (let i = 0; i < M * M; i++) { const w = g.wall[i], f = s.fence[i]; next[i] = who[i] + 1 | (g.at[i] >= 0) << 3 | (paveLook[i] & 3) << 4 | paveLook[i] >> 2 << 24 | digs.has(i) << 6 | !!s.bridge[i] << 7 | (f ? f.lv | f.n << 2 : 0) << 8 | s.terr[i] << 12 | (w ? 1 + (w.build / 20 | 0) + (Sim.wallHp(w, i) > 0 ? 8 : 0) + w.n * 16 + (w.lv || 0) * 64 : 0) << 16; }
-      let any = first; for (let i = 0; i < M * M; i++) if (first || next[i] !== sig[i]) { any = true; const x = i % M, y = (i / M) | 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = Math.floor((x + a) / TILE), v = Math.floor((y + b) / TILE); if (u >= 0 && v >= 0 && u < TN && v < TN) { dirty.add(v * TN + u); Look.touch(v * TN + u); } } }
-      sig = next; if (any) paintMini(who);
+      const bend = new Int16Array(M * M); for (let i = 0; i < M * M; i++) if (g.road[i]) bend[i] = g.tidy[i] + 4 * (32 + Math.round(g.bend[i * 2] * 32)) + 256 * (32 + Math.round(g.bend[i * 2 + 1] * 32));   // 道が引き直されたところ
+      let any = first; for (let i = 0; i < M * M; i++) if (first || next[i] !== sig[i] || bend[i] !== bent[i]) { any = true; const x = i % M, y = (i / M) | 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = Math.floor((x + a) / TILE), v = Math.floor((y + b) / TILE); if (u >= 0 && v >= 0 && u < TN && v < TN) { dirty.add(v * TN + u); Look.touch(v * TN + u); } } }
+      sig = next; bent = bend; if (any) paintMini(who);
     }
     if (Look.on) { landKey = 'ok'; return; }
     let k = 0; const all = landKey === ''; landKey = 'ok'; for (const t of dirty) { paintTile(farLand, 0, 0, t, OV); for (const q of [1, 2]) { const o = chunks.get(t * 4 + q); if (o) o.land = landOf(t, q, o.land); } dirty.delete(t); if (!all && ++k >= 5) break; }
@@ -168,7 +169,8 @@
   // 並木、庭の木、わら束
   function grove(c, i) {
     const s = g.s, t = s.terr[i], x = i % M * CELL, y = ((i / M) | 0) * CELL, lot = g.at[i]; if (t > 1) return;
-    if (g.road[i]) { const h = g.road[i - 1] && g.road[i + 1], v = g.road[i - M] && g.road[i + M]; if (h !== v && hash(i, 51) < .62) for (const k of [4, 12]) { if (hash(i, k + 52) < .3) continue; if (h) tree(c, x + k, y + 2.2, 1.9, hash(i, k)); else tree(c, x + 2.2, y + k, 1.9, hash(i, k)); } return; }
+    if (g.road[i]) { if (g.s.loose || [-1, 1, -M, M].some(d => g.at[i + d] >= 0 && g.s.villages[g.at[i + d]].level > 3)) return;   // 育った町の並木は street.js が置く
+      const h = g.road[i - 1] && g.road[i + 1], v = g.road[i - M] && g.road[i + M]; if (h !== v && hash(i, 51) < .62) for (const k of [4, 12]) { if (hash(i, k + 52) < .3) continue; if (h) tree(c, x + k, y + 2.2, 1.9, hash(i, k)); else tree(c, x + 2.2, y + k, 1.9, hash(i, k)); } return; }
     if (lot >= 0) { const v = s.villages[lot]; if (!Sim.big(v)) { tree(c, x + 2.5, y + 3, 2.1, hash(i, 53)); if (hash(i, 54) < .6) tree(c, x + 14, y + 13.5, 1.8, hash(i, 55)); } else if (hash(i, 56) < .5) tree(c, x + 2 + hash(i, 57) * 12, y + 3, 1.8, hash(i, 58)); return; }
     const h = hash(i, 59); if (h < .07) { tree(c, x + 12, y + 5, 2.6, .2); tree(c, x + 8, y + 4, 2, .8); }
     else if (h < .13) for (const [a, b] of [[5, 6], [10, 7], [7, 11]]) { c.fillStyle = '#5a45202e'; c.fillRect(x + a - 1, y + b + 1, 4, 1.6); c.fillStyle = '#cfa748'; c.beginPath(); c.moveTo(x + a - 1.8, y + b + 2); c.lineTo(x + a, y + b - 2.4); c.lineTo(x + a + 1.8, y + b + 2); c.fill(); }
@@ -200,7 +202,7 @@
 
   // 道路: けもの道、土の道、砂利道、石畳、立派な石畳。となりの道路のマスとつなぐ
   function paintRoads(c, list) {
-    const R = paveLook, on = i => R[i] || g.s.bridge[i], segs = [[], [], [], [], [], []];
+    const R = paveLook, on = i => R[i] || g.s.bridge[i], segs = [[], [], [], [], [], []], free = g.s.loose; if (free) for (const b of Look.bends(list, R)) segs[b[0]].push(b); else
     for (const i of list) {
       if (!R[i] || g.at[i] >= 0) continue; const x = i % M, y = (i / M) | 0; let any = false;
       const e = x < M - 1 && on(i + 1), d = y < M - 1 && on(i + M), w = x > 0 && on(i - 1), n = y > 0 && on(i - M);
@@ -209,16 +211,17 @@
       if (y < M - 1 && x > 0 && on(i + M - 1) && !w && !d) { segs[Math.min(R[i], R[i + M - 1] || 9)].push([i, i + M - 1]); any = true; }
       if (!any && !w && !n) segs[R[i]].push([i, i]);
     }
-    const run = (list, width, col, dash) => { c.strokeStyle = col; c.lineWidth = width; c.setLineDash(dash || []); c.beginPath(); for (const [a, b] of list) { c.moveTo(X(a), Y(a)); c.lineTo(X(b) + (a === b ? .1 : 0), Y(b)); } c.stroke(); c.setLineDash([]); };
+    const run = (list, width, col, dash) => { c.strokeStyle = col; c.lineWidth = width; c.setLineDash(dash || []); if (free) { Look.trace(c, list); return c.setLineDash([]); } c.beginPath(); for (const [a, b] of list) { c.moveTo(X(a), Y(a)); c.lineTo(X(b) + (a === b ? .1 : 0), Y(b)); } c.stroke(); c.setLineDash([]); };
     c.lineCap = c.lineJoin = 'round';
     // 区間に沿って粒をまく: n個、道の幅w、draw(x, y, 乱数)
-    const strew = (list, n, w, draw) => { for (const [a, b] of list) for (let k = 0; k < n; k++) { const t = hash(a, k + b), u = (hash(a, k + 31) - .5) * w, dx = X(b) - X(a), dy = Y(b) - Y(a), l = Math.hypot(dx, dy) || 1; draw(X(a) + dx * t - dy / l * u, Y(a) + dy * t + dx / l * u, hash(b, k + 57)); } };
+    const strew = (list, n, w, draw) => { if (free) { for (const b of list) for (let k = 0; k < n; k++) { const r = i => hash(b[2][0] * 3 + b[2][1] * 7 | 0, k * 5 + i), t = r(1), p = Look.along(b, t), q = Look.along(b, Math.min(1, t + .05)), l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, u = (r(2) - .5) * w; draw(p[0] - (q[1] - p[1]) / l * u, p[1] + (q[0] - p[0]) / l * u, r(3)); } return; } for (const [a, b] of list) for (let k = 0; k < n; k++) { const t = hash(a, k + b), u = (hash(a, k + 31) - .5) * w, dx = X(b) - X(a), dy = Y(b) - Y(a), l = Math.hypot(dx, dy) || 1; draw(X(a) + dx * t - dy / l * u, Y(a) + dy * t + dx / l * u, hash(b, k + 57)); } };
     c.globalAlpha = .75; run(segs[1], 2.2, '#a98f5c', [5, 2.6]); c.globalAlpha = 1; strew(segs[1], 4, 5, (x, y, r) => { c.fillStyle = r < .5 ? '#6f8f45' : '#87a557'; c.fillRect(x, y - 1.6, .9, 2.2); });
     run(segs[2], 4, '#8d7044'); run(segs[2], 2.7, '#cbaa73');
     run(segs[3], 4.8, '#7d7462'); run(segs[3], 3.6, '#b9ad94'); strew(segs[3], 12, 3.2, (x, y, r) => { c.fillStyle = r < .5 ? '#8f8674' : '#ddd4bf'; c.fillRect(x, y, 1, .9); });
     run(segs[4], 5.8, '#76726a'); run(segs[4], 4.4, '#bdb9ab'); strew(segs[4], 9, 3.4, (x, y, r) => { c.fillStyle = r < .5 ? '#86826f' : '#9b9786'; c.fillRect(x, y, 1.7, .8); });
     run(segs[5], 7.4, '#5f5b52'); run(segs[5], 6.6, '#efe9d6'); run(segs[5], 4.8, '#a7a18f'); c.lineCap = 'butt';   // 立派な石畳: 明るい縁石と、並んだ敷石
-    for (const [a, b] of segs[5]) { const dx = X(b) - X(a), dy = Y(b) - Y(a), l = Math.hypot(dx, dy) || 1, p = dx / l, q = dy / l; for (let t = 1.3, k = 0; t < l; t += 2.67, k++) for (const u of [-1.15, 1.15]) { const o = t + (u > 0 ? 1.3 : 0); c.fillStyle = ['#cdc7b4', '#d9d3c1', '#c2bca9'][hash(a, k + (u > 0 ? 90 : 9)) * 3 | 0]; c.save(); c.transform(p, q, -q, p, X(a) + p * o, Y(a) + q * o); c.fillRect(-1, u - .9, 2.1, 1.8); c.restore(); } }
+    if (free) { c.strokeStyle = '#d3cdba'; c.lineWidth = 1.5; for (const [d, k] of [[-1.15, 0], [1.15, 1.3]]) { c.lineDashOffset = k; c.setLineDash([2.1, .57]); Look.trace(c, segs[5], d * .7, -d * .7); } c.setLineDash([]); c.lineDashOffset = 0; }
+    else for (const [a, b] of segs[5]) { const dx = X(b) - X(a), dy = Y(b) - Y(a), l = Math.hypot(dx, dy) || 1, p = dx / l, q = dy / l; for (let t = 1.3, k = 0; t < l; t += 2.67, k++) for (const u of [-1.15, 1.15]) { const o = t + (u > 0 ? 1.3 : 0); c.fillStyle = ['#cdc7b4', '#d9d3c1', '#c2bca9'][hash(a, k + (u > 0 ? 90 : 9)) * 3 | 0]; c.save(); c.transform(p, q, -q, p, X(a) + p * o, Y(a) + q * o); c.fillRect(-1, u - .9, 2.1, 1.8); c.restore(); } }
     c.fillStyle = '#edc152'; for (const i of list) if (digs.has(i)) { c.fillRect(X(i) - 6, Y(i) - 6, 4, 4); c.fillRect(X(i) + 2, Y(i) + 2, 4, 4); }   // 工事中
   }
   // 城壁: 石の壁と角の塔。破られたマスは瓦礫になり、道路と交わる所は門になる
@@ -311,16 +314,20 @@
       return emblem(k, l[7][0] * f, l[7][1] + 3, 11, col);
     }
     // 段階5から: 街路に面した町並み。同じ絵は使い回す
-    const z = cam.z * Math.min(2, devicePixelRatio || 1) > 2.2 ? 5 : 2.5, key = lv + '|' + k + '|' + col + '|' + z; let p = blocks.get(key);
-    if (p) blocks.delete(key); else { p = document.createElement('canvas'); p.width = 60 * z; p.height = 84 * z; const o = ctx; ctx = p.getContext('2d'); ctx.setTransform(z, 0, 0, z, 28 * z, 60 * z); quarter(lv, k, f, col, dye); ctx = o; if (blocks.size > 110) blocks.delete(blocks.keys().next().value); }
+    const z = cam.z * Math.min(2, devicePixelRatio || 1) > 2.55 ? 5 : 2.5, neat = Sim.squared?.(g, v) ?? true, q = neat ? Street.join?.(g, v) || 0 : Street.form?.(g, v) ?? formOf(v), u = neat ? q ? 0 : v.id * 7 % 4 : 0, k2 = neat ? k : k % 4 + (f < 0 ? 5 : 0), key = [lv, k2, col, z, neat, q, u].join('|'); let p = blocks.get(key);
+    if (p) blocks.delete(key); else { p = document.createElement('canvas'); p.width = 60 * z; p.height = 84 * z; const o = ctx; ctx = p.getContext('2d'); ctx.setTransform(z, 0, 0, z, 28 * z, 60 * z); try { if (neat) quarter(lv, k, f, col, dye, q, u); else if (q === 23) core(lv, k2, f, col, dye); else ward(q, lv, k2, f, col, dye); } finally { ctx = o; } if (blocks.size > (z > 3 ? 120 : 360)) blocks.delete(blocks.keys().next().value); }
     blocks.set(key, p); ctx.drawImage(p, -28, -60, 60, 84);
   }
+  const formOf = v => { const h = hash(v.id, 41); return h < .02 ? 23 : h < .07 ? 22 : Math.floor(hash(v.id, 43) * 22); };   // 町の形の割り振り(street.js にまだ無いときの代わり)
   const blocks = new Map(), RANK = [6, 6.8, 7.8, 8.6, 9.4, 10.2, 11, 11.8], SPIRE = [0, 0, 13, 15, 18, 20.5, 23, 26];   // 段階5から12の、北側の建物の高さ
   // 1区画の町: 四方の街路沿いに建物が並び、真ん中が中庭になる。奥から順に描く
-  function quarter(lv, k, f, col, dye) {
+  function quarter(lv, k, f, col, dye, open = 0, u = 0) {
     const H = RANK[lv - 5], T = SPIRE[lv - 5], full = lv > 6, wall = WALLS[k], tile = ['#a5604a', '#8f5540', '#7a6a58'], pick = (i, a) => hash(k * 17 + i, a * 7 + 5), roofOf = i => i % 3 === 1 ? tile[(i + k) % 3] : i % 2 ? dye : col;
-    ctx.fillStyle = '#1a201855'; ctx.fillRect(-18, -12, 41, 33); box_('#d3c8ab', -19.5, -19, 39, 38.5); box_('#c4b896', -19.5, 18, 39, 1.5);
-    box_(lv < 7 ? '#8fb35d' : '#9cbd6a', -12, -8, 24, 22);
+    ctx.fillStyle = '#1a201855'; ctx.fillRect(-18, -12, open & 1 ? 37.5 : 41, open & 2 ? 31 : 33); box_('#d3c8ab', -19.5, -19, 39, 38.5); box_('#c4b896', -19.5, 18, 39, 1.5);
+    const E = open & 1, S = open & 2 || u === 1, W = open & 4, N = open & 8, x0 = W ? -19.5 : -12, x1 = E ? 19.5 : 12, y0 = N ? -19 : -8, y1 = S ? 18 : 14, side = s => (s > 0 ? !E : !W) && u !== 2 && (u !== 3 || s === f);
+    box_(lv < 7 ? '#8fb35d' : '#9cbd6a', x0, y0, x1 - x0, y1 - y0);
+    if (u > 1) for (const s of [-1, 1]) if (!side(s)) { box_('#86b256', s < 0 ? -18.5 : 12, -8, 6.5, 21); for (let q = 0; q < 3; q++) box_(['#e58aa8', '#f2d27a', '#7fae4c'][(q + k) % 3], s < 0 ? -17.6 : 12.9, -5 + q * 6.4, 4.6, 3.4); }
+    if (open) { ctx.fillStyle = '#ddd0ab'; if (E) ctx.fillRect(4, .4, 15.5, 2.2); if (W) ctx.fillRect(-19.5, .4, 15.5, 2.2); if (S) ctx.fillRect(-1.1, 6, 2.2, 13); if (N) ctx.fillRect(-1.1, -19, 2.2, 14); }
     // 街路に向いた建物: 壁、窓、奥へ下がる屋根
     const house = (x, y, w, h, i, shop) => {
       box_('#1a201855', x + 1, y - .6, w + 1.2, 1.8); box_(wall[i % 2], x, y - h, w, h); box_('#0002', x + w - 1.3, y - h, 1.3, h);
@@ -337,14 +344,15 @@
     };
     const row = (y, h, cut, skip, shop) => cut.slice(1).forEach((x1, i) => { if (!skip.includes(i)) house(cut[i], y, x1 - cut[i] - .15, h * (.86 + pick(i, y + 40) * .3), i + (shop ? 4 : 0), shop); });
     const hi = full ? (k % 3) : -1, tower = (x, y, w, h, kind) => { block(x, y, w, h, col, k, wall); top(kind, x, y - h - 2, w, col); };
-    row(-8, H, [-19, -12.5, -5.5, 1.5, 8, 19], lv === 5 ? [f > 0 ? 1 : 3] : [], false);                                    // 北の街路
-    if (full) tower([-13, 0, 13][hi], -8.5, 8, T, k);
-    const wh = H * .85; for (const s of [-1, 1]) if (lv === 5) wing(s, s === f ? -8 : 1, s === f ? 3 : 12, wh, s + 3); else if (lv === 6) { wing(s, -8, 0, wh, s + 3); wing(s, 5, 13, wh * .9, s + 4); } else { wing(s, -9, 2, wh, s + 3); wing(s, 2, 13, wh * .92, s + 6); }
+    if (!N) row(-8, H, [-19, -12.5, -5.5, 1.5, 8, 19], lv === 5 ? [f > 0 ? 1 : 3] : [], false);                                    // 北の街路
+    if (full && !N) tower([-13, 0, 13][hi], -8.5, 8, T, k);
+    const wh = H * .85; for (const s of [-1, 1]) if (!side(s)) { for (const y of [-4, 4, 11]) leafy(s * 17.4, y, 2.1, k + y & 3); } else if (lv === 5) wing(s, s === f ? -8 : 1, s === f ? 3 : 12, wh, s + 3); else if (lv === 6) { wing(s, -8, 0, wh, s + 3); wing(s, 5, 13, wh * .9, s + 4); } else { wing(s, -9, 2, wh, s + 3); wing(s, 2, 13, wh * .92, s + 6); }
     yard(k, f, col, lv);
+    if (S) { if (N) for (const x of [-15, 15]) leafy(x, -14, 2.2, k); for (const x of [-15.5, -9, 9, 15.5]) leafy(x, 17.4, 2.3, x + 16 & 3); if (u === 1) { for (const x of [-19, 3]) { box_('#efe8d4', x, 17.6, 16, .7); for (let q = 0; q < 6; q++) box_('#efe8d4', x + .4 + q * 3, 16.4, .8, 2.6); } } if (lv === 12 && !N) { const x = [-13, 0, 13][hi], y = -10.5 - T; box_('#ffd34d', x - .6, y - 14, 1.2, 12); box_(col, x + .6, y - 14, 7, 4.4); } return; }
     row(19, H * .68 + .6, [-19, -12, -3.2, 3.2, 11, 19], lv < 7 ? lv === 5 ? [2, f > 0 ? 3 : 1] : [2] : [2], true);          // 南の街路。真ん中は中庭への門
     if (full) { const h = H * .68 + .6; box_(wall[1], -3.2, 19 - h, 6.4, h); box_(dye, -3.6, 18 - h, 7.2, 2.2); disc('#3a2b1e', 0, 14.6, 2.1, Math.PI, 0); box_('#3a2b1e', -2.1, 14.5, 4.2, 4.5); box_('#9cbd6a', -1.5, 15.5, 3, 1.2); }
     if (lv > 8) tower(f * 15, 19, 7.4, T * .72, (k + 3) % 10); if (lv > 10) tower(-f * 15, 19, 7, T * .56, (k + 6) % 10);
-    if (lv === 12) { const x = [-13, 0, 13][hi], y = -8.5 - T - 2; box_('#ffd34d', x - .6, y - 14, 1.2, 12); box_(col, x + .6, y - 14, 7, 4.4); }
+    if (lv === 12 && !N) { const x = [-13, 0, 13][hi], y = -8.5 - T - 2; box_('#ffd34d', x - .6, y - 14, 1.2, 12); box_(col, x + .6, y - 14, 7, 4.4); }
   }
   // 中庭: 型ごとに違う暮らしの場。範囲は横が-12から12、縦が-7から10くらい
   function yard(k, f, col, lv) {
@@ -361,6 +369,150 @@
     else { box_('#e6d49a', -10, -4, 8, 6); box_('#d2554a', 3, -5, .7, 5); box_('#d2554a', 8.4, -5, .7, 5); box_('#d2554a', 3, -5.4, 6.1, .7); for (const x of [4.6, 6.9]) { box_('#6d5a48', x, -4.8, .3, 3); box_('#4a86b8', x - .6, -2, 1.5, .6); } tri('#4a86b8', -8.6, 1.6, -6, -2.6, -4.4, 1.6); bush(9, 4.4, 2.2); bush(-9.6, 5, 1.8); }   // 子どもの遊び場
     const wear = ['#d2554a', '#4a86b8', '#f2d27a', '#7a5fa8', '#f4efe0']; for (let i = 0; i < 2 + (lv > 6) + (lv > 8) * 2; i++) man((hash(k, i + 11) - .5) * 20, -4 + hash(k, i + 23) * (top + 3), wear[(i + k) % 5]);
   }
+  /* ---------- 斜めの街路に沿った家並み、公園、街路樹 ---------- */
+  const bits = new Map();                                // 描いた部品の使い回し
+  // 切妻の建物を、どの向きでも描く。u は街路に沿う向き、v は奥行き(負が街路の側)、a は街路の向き
+  function gable(cx, cy, a, u0, u1, v0, v1, H, rise, along, wall, roof, seed, shop) {
+    const p = Math.cos(a), q = Math.sin(a), P = (u, v, z) => [cx + p * u - q * v, cy + q * u + p * v - z], um = (u0 + u1) / 2, vm = (v0 + v1) / 2, face = (c, l) => { ctx.fillStyle = c; ctx.beginPath(); l.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill(); }, lit = nx => 1 - .24 * Math.max(0, nx) - (nx < 0 ? 0 : .03);
+    const sides = [[u1, v0, u0, v0, q, -p, 0], [u0, v1, u1, v1, -q, p, 1], [u0, v0, u0, v1, -p, -q, 2], [u1, v1, u1, v0, p, q, 3]];   // 表、裏、両わき
+    const planes = along ? [[[u0, v0], [u1, v0], [u1, vm], [u0, vm], q, -p], [[u0, v1], [u1, v1], [u1, vm], [u0, vm], -q, p]] : [[[u0, v0], [u0, v1], [um, v1], [um, v0], -p, -q], [[u1, v0], [u1, v1], [um, v1], [um, v0], p, q]];
+    for (const [a1, b1, a2, b2, nx, ny, id] of sides) {
+      if (ny <= .04) continue; const A = P(a1, b1, 0), B = P(a2, b2, 0), gab = along ? id > 1 : id < 2, L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < .5) continue; const flip = A[0] > B[0], S = flip ? B : A, dx = (flip ? A[0] - B[0] : B[0] - A[0]), dy = flip ? A[1] - B[1] : B[1] - A[1], len = id < 2 ? u1 - u0 : v1 - v0, c = dark(wall, lit(nx));
+      const T = [[A[0], A[1]], [B[0], B[1]], [B[0], B[1] - H], ...(gab ? [[(A[0] + B[0]) / 2, (A[1] + B[1]) / 2 - H - rise]] : []), [A[0], A[1] - H]]; face(c, T);
+      ctx.save(); ctx.transform(dx / len, dy / len, 0, 1, S[0], S[1]); const n = Math.max(1, Math.round((len - .8) / 2.3)), gap = (len - .8) / n, front = id === 0 && shop;
+      for (let z = H - 1.7, r = 0; z > (front ? 3.6 : 1.4); z -= 2.7, r++) for (let i = 0; i < n; i++) { ctx.fillStyle = hash(seed + r * 9 + id, i) < .16 ? '#ffd98a' : '#42576a'; ctx.fillRect(.4 + gap * (i + .5) - .6, -z, 1.2, 1.6); }
+      if (gab && rise > 2.4) { ctx.fillStyle = '#42576a'; ctx.fillRect(len / 2 - .5, -H - rise * .45, 1, 1.3); }
+      if (front) { ctx.fillStyle = '#5a4330'; ctx.fillRect(.5, -2.5, len - 1, 2.5); ctx.fillStyle = '#ffd98a'; ctx.fillRect(1, -2, len * .3, 1.4); const m = Math.max(3, Math.round(len / 1.3)); for (let i = 0; i < m; i++) { ctx.fillStyle = i % 2 ? '#f6efdc' : roof; ctx.fillRect(.2 + i * (len - .4) / m, -3.7, (len - .4) / m, 1.4); } }
+      else if (id === 1) { ctx.fillStyle = '#5a4330'; ctx.fillRect(len * .6, -2.3, 1.3, 2.3); }
+      ctx.restore();
+    }
+    planes.sort((s, t) => s[5] - t[5]).forEach(l => { const o = .55, out = ([u, v], i) => { const w = i > 1 ? 0 : 1; return P(along ? u + (u === u0 ? -.3 : .3) : u + (w ? (u === u0 ? -o : o) : 0), along ? v + (w ? (v === v0 ? -o : o) : 0) : v + (v === v0 ? -.3 : .3), i > 1 ? H + rise : H - .3); }; face(dark(roof, 1.04 - .3 * Math.max(0, l[4]) - (l[5] > 0 ? .06 : 0)), l.slice(0, 4).map(out)); });
+    const e = along ? [P(u0, vm, H + rise), P(u1, vm, H + rise)] : [P(um, v0, H + rise), P(um, v1, H + rise)]; ctx.strokeStyle = '#fff5'; ctx.lineWidth = .5; ctx.beginPath(); ctx.moveTo(...e[0]); ctx.lineTo(...e[1]); ctx.stroke();
+    if (hash(seed, 31) < .6) { const [x, y] = along ? P(u0 + (u1 - u0) * .75, vm, H + rise) : P(um, v0 + (v1 - v0) * .7, H + rise); box_('#8d6a55', x - .6, y - 1.6, 1.3, 2.4); box_('#6d4d3c', x - .6, y - 1.6, 1.3, .6); }
+  }
+  // 街路沿いの1軒。floors は 2、3、5。形は v で10通り
+  function terrace(floors, v, a, col, dye) {
+    const w = 5, d = 4, H = floors * 2.35 + .8, wall = WALLS[v], tile = ['#a5604a', '#8f5540', '#7a6a58'], R = i => [col, tile[v % 3], dye, tile[(v + 1) % 3]][(v + i) % 4], p = Math.cos(a), q = Math.sin(a), at = (u, y) => [p * u - q * y, q * u + p * y], l = [];
+    ctx.fillStyle = '#1a201850'; ctx.beginPath(); for (const [u, y] of [[-w, -d], [w, -d], [w, d], [-w, d]]) { const [x, z] = at(u, y); ctx.lineTo(x + 1.6, z + 1); } ctx.fill();
+    const add = (u0, u1, h, rise, along, i) => l.push([at((u0 + u1) / 2, 0)[1], () => gable(0, 0, a, u0, u1, -d, d, h, rise, along, wall[i % 2], R(i), v * 13 + i, true)]), kind = v % 5;
+    if (kind === 0) add(-w, w, H, 3.2, true, 0);                                             // 街路に沿った長い屋根
+    else if (kind === 1) { add(-w, 0, H, 3, false, 0); add(0, w, H * .88, 3, false, 1); }      // 街路に三角の壁を向けた2軒
+    else if (kind === 2) { add(-w, 1, H * .9, 3, true, 0); add(1, w, H * 1.06, 3.4, false, 1); }
+    else if (kind === 3) { add(-w, -1.6, H * .92, 2.6, false, 0); add(-1.6, 1.8, H * 1.08, 2.8, false, 1); add(1.8, w, H * .84, 2.6, false, 2); }   // 細い3軒
+    else { add(-w, -1, H * 1.04, 3.2, false, 0); add(-1, w, H * .86, 2.8, true, 1); }
+    l.sort((s, t) => s[0] - t[0]).forEach(e => e[1]());
+    if (floors > 4 && v % 3 === 0) { const [x, y] = at(v % 2 ? -3.4 : 3.4, -2.4), h = H + 3; box_('#e6e0d0', x - 1.7, y - h, 3.4, h - H * .5); box_('#0002', x + .5, y - h, 1.2, h - H * .5); box_('#42576a', x - .6, y - h + 1.4, 1.1, 1.7); tri(col, x - 2.3, y - h, x, y - h - 5.5, x + 2.3, y - h); tri('#0003', x, y - h - 5.5, x + 2.3, y - h, x + .3, y - h); }   // 角の小塔
+  }
+  const leafy = (x, y, r, k) => { ctx.fillStyle = '#16301e55'; ctx.beginPath(); ctx.ellipse(x + r * .6, y + .3, r * 1.05, r * .5, 0, 0, 7); ctx.fill(); box_('#6b4a30', x - .4, y - r * .9, .8, r * .9 + .3); disc(['#3f6b3b', '#4a7741', '#55803f', '#6d7f35'][k % 4], x, y - r * 1.5, r); disc(['#639152', '#74a05c', '#83ab58', '#97a64c'][k % 4], x - r * .28, y - r * 1.8, r * .58); };
+  function lawn(x, y, w, h) { ctx.fillStyle = '#cfc4a4'; ctx.beginPath(); ctx.roundRect(x, y, w, h, 2); ctx.fill(); ctx.fillStyle = '#86b256'; ctx.beginPath(); ctx.roundRect(x + .8, y + .8, w - 1.6, h - 1.6, 1.6); ctx.fill(); ctx.fillStyle = '#9ac468'; for (let k = 0; k < w * h / 9; k++) ctx.fillRect(x + 1.4 + hash(k, w) * (w - 3.4), y + 1.4 + hash(k, w + 9) * (h - 2.8), 1, .5); }
+  const seat = (x, y) => { box_('#1a201840', x - 1.6, y + .7, 3.8, .7); box_('#8a5a34', x - 1.8, y - .8, 3.6, .7); box_('#a8733f', x - 1.8, y, 3.6, .8); }, bed = (x, y, w, h, c) => { box_('#4f8a45', x, y, w, h); for (let k = 0; k < w * h / 1.7; k++) disc(c, x + .6 + hash(k, 3 + x | 0) * (w - 1.2), y + .5 + hash(k, 8 + y | 0) * (h - 1), .48); };
+  const pool = (x, y, r) => { ctx.fillStyle = '#b9b29c'; ctx.beginPath(); ctx.ellipse(x, y, r, r * .72, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#7fc0dc'; ctx.beginPath(); ctx.ellipse(x, y - .2, r - .7, r * .72 - .6, 0, 0, 7); ctx.fill(); }, jet = (x, y, r) => { pool(x, y, r); box_('#d9d3c1', x - .7, y - r * .6, 1.4, r * .6); disc('#d9d3c1', x, y - r * .6, r * .3); disc('#e9f7ff', x, y - r * .85, r * .22); box_('#e9f7ffaa', x - r * .42, y - r * .7, .5, r * .5); box_('#e9f7ffaa', x + r * .3, y - r * .7, .5, r * .5); };
+  const figure = (x, y, s) => { box_('#a7a18f', x - s * .5, y - s * .35, s, s * .45); box_('#d9d3c1', x - s * .33, y - s * .9, s * .66, s * .55); box_('#5f8f86', x - s * .17, y - s * 1.75, s * .34, s * .85); disc('#5f8f86', x, y - s * 1.9, s * .22); };
+  function park(two, v) {
+    const F = ['#e58aa8', '#f2d27a', '#e06a5a', '#b58ad0', '#f4efe0'];
+    if (!two) { lawn(-7.4, -7.4, 14.8, 14.8); const k = v % 5; box_('#ddd0ab', -1, 1.5, 2, 5.2);
+      if (k === 0) { leafy(-4, -1.6, 2.4, v); jet(1.6, .6, 3.2); seat(-4.2, 4.4); bed(3.2, 3.8, 3.2, 2.2, F[v % 4]); }
+      else if (k === 1) { leafy(-3.8, -1.4, 2.6, 1); leafy(3.6, -2.2, 2.3, 2); seat(0, 1); bed(-6.2, 3.4, 4, 2.4, F[1]); bed(2.4, 3.4, 4, 2.4, F[0]); }
+      else if (k === 2) { ctx.fillStyle = '#6fb4cf'; ctx.beginPath(); ctx.ellipse(-.6, -1.6, 4.8, 2.7, .1, 0, 7); ctx.fill(); box_('#dff5ff88', -3, -2.4, 3, .5); leafy(4.6, .4, 2.1, 0); seat(-3.6, 4.2); disc('#e6a5bd', 1.4, -.8, .6); }
+      else if (k === 3) { figure(0, .4, 3.4); for (const s of [-1, 1]) { bed(s * 4.2 - 1.8, -5.4, 3.6, 2, F[v % 5]); leafy(s * 4.6, 2.6, 1.9, v + s + 1); } }
+      else { box_('#e6d49a', -5.8, -5, 5, 4); box_('#d2554a', 1.4, -5.2, .6, 4.6); box_('#d2554a', 5.4, -5.2, .6, 4.6); box_('#d2554a', 1.4, -5.6, 4.6, .6); box_('#6d5a48', 3.5, -5, .3, 2.6); box_('#4a86b8', 2.8, -2.6, 1.6, .6); leafy(-4.4, 4.8, 2.2, 3); seat(4, 3.6); }
+      return; }
+    lawn(-15, -15, 30, 30); const k = v % 5; box_('#ddd0ab', -1.4, -14.4, 2.8, 28.8); box_('#ddd0ab', -14.4, -1.4, 28.8, 2.8); disc('#ddd0ab', 0, 0, 6.4);
+    for (const x of [-11.6, -5.4, 5.4, 11.6]) leafy(x, -8.6, 2.5, x + 12 | 0);
+    for (const s of [-1, 1]) { bed(s * 8.4 - 3, -6.6, 6, 2.4, F[(v + s + 5) % 5]); seat(s * 9, -2.2); }
+    if (k === 0) jet(0, 0, 4.8); else if (k === 1) { box_('#e9e2cd', -4, -.4, 8, 1.6); for (const x of [-3.6, -1.2, 1.2, 3.2]) box_('#f3eedf', x, -5.4, .7, 5.4); tri('#6f8fa8', -5, -5.2, 0, -9.4, 5, -5.2); disc('#e9c25a', 0, -9.6, .7); }   // あずまや
+    else if (k === 2) figure(0, 1.6, 5); else if (k === 3) { ctx.fillStyle = '#b9b29c'; ctx.beginPath(); ctx.ellipse(0, 0, 9.4, 5, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#6fb4cf'; ctx.beginPath(); ctx.ellipse(0, -.2, 8.6, 4.3, 0, 0, 7); ctx.fill(); box_('#a3623f', -1, -5, 2, 9.6); box_('#d8895f', -1, -5, .5, 9.6); for (const x of [-5, 5.4]) { box_('#fff', x - 1, -.6, 2, .8); box_('#f0a23c', x + 1, -.8, .6, .5); } }
+    else { for (const [x, y, i] of [[-3, -2, 0], [3, -2, 1], [0, 2.4, 2]]) { disc('#1a201844', x + .6, y + .8, 2.1); disc(F[i], x, y - 1, 2.2); tri('#f6efdc', x, y - 1, x - 2, y - 2, x - 2, y); tri('#f6efdc', x, y - 1, x + 2, y - 2, x + 2, y); } }
+    for (const s of [-1, 1]) { bed(s * 8.4 - 3, 5, 6, 2.4, F[(v + s + 7) % 5]); seat(s * 8.4, 4); } for (const x of [-11.8, -5.6, 5.6, 11.8]) leafy(x, 13, 2.6, x + 13 | 0);
+  }
+  const lantern = () => { box_('#1a201844', .2, -.2, 2.2, .6); box_('#3a3f3d', -.3, -6.6, .6, 6.6); box_('#3a3f3d', -.8, -.5, 1.6, .6); disc('#ffe9a844', 0, -7.4, 2.2); box_('#ffe08a', -.75, -8.4, 1.5, 1.8); tri('#3a3f3d', -1.1, -8.3, 0, -9.5, 1.1, -8.3); };
+  // 一覧の1件を描く。向きは32段階に丸め、同じ絵を使い回す
+  function scenery(o) {
+    const col = g.s.nations[o.n].color, z = cam.z * Math.min(2, devicePixelRatio || 1) > 2.55 ? 5 : 2.5, home = o.k[0] === 'h', t = home ? Math.round(o.a * 16 / Math.PI) & 31 : 0, key = o.k + o.v + '|' + t + (home ? col : '') + z, [w, h, y0] = home ? [22, 34, 25] : o.k === 'p2' ? [32, 34, 18] : o.k === 'p1' ? [16, 20, 12] : [10, 14, 11]; let p = bits.get(key);
+    if (p) { if (bits.size > 500) { bits.delete(key); bits.set(key, p); } }
+    else { p = document.createElement('canvas'); p.width = w * z; p.height = h * z; const c = ctx; ctx = p.getContext('2d'); ctx.setTransform(z, 0, 0, z, w / 2 * z, y0 * z); if (home) terrace({ h2: 2, h3: 3, h4: 5 }[o.k], o.v, t * Math.PI / 16, col, dark(col, .78)); else if (o.k[0] === 'p') park(o.k === 'p2', o.v); else if (o.k === 'lamp') lantern(); else leafy(0, 0, (o.k === 't2' ? 2.5 : 1.7) + o.v * .03, o.v); ctx = c; bits.set(key, p); if (bits.size > 700) bits.delete(bits.keys().next().value); }
+    ctx.drawImage(p, o.x - w / 2, o.y - y0, w, h);
+  }
+  // 街路の絵は16×16マスの区画ごとに1枚へまとめて描いておく。すぐ北の町に重なる物だけは、町の後に描けるよう別にする(小さく見るときは、見分けがつかないので全部まとめる)
+  const plats = new Map(), TALL = { h: 21, l: 10, t: 8, p: 0 }; let platOf = null, platSig = [], fronts = [];
+  function sortStreet() {
+    const l = Street.all(g); if (l === platOf) return; platOf = l; const back = new Map(), full = new Map(), near = new Map(), key = (x, y) => (y / 48 | 0) * 999 + (x / 48 | 0); fronts = []; platSig = [];
+    for (const v of g.s.villages) { const q = key(VX(v), VY(v)); near.has(q) ? near.get(q).push(v) : near.set(q, [v]); }
+    for (const o of l) {
+      const h = TALL[o.k[0]], w = o.k[0] === 'h' ? 27 : 22; let hit = false; if (h) for (let b = -1; b <= 0 && !hit; b++) for (let a = -1; a <= 1 && !hit; a++) hit = near.get(key(o.x + a * 48, o.y + b * 48))?.some(v => { const d = o.y - VY(v); return d > 0 && d < h + (v.keep === 3 ? 26 : 20) && Math.abs(o.x - VX(v)) < w + (v.keep === 3 ? 8 : 0); });
+      const t = (o.y / TPX | 0) * TN + (o.x / TPX | 0); for (const m of hit ? [full] : [full, back]) m.has(t) ? m.get(t).push(o) : m.set(t, [o]); if (hit) fronts.push(o);
+    }
+    for (const [t, l] of full) { let q = 7; for (const o of l) q = Math.imul(q, 31) + (o.x * 9 | 0) + (o.y * 9 | 0) * 4099 + o.k.charCodeAt(1) * 77 + o.k.charCodeAt(0) + o.v * 13 + o.n * 5 + (o.a * 9 | 0) * 3 | 0; platSig[t] = { l: back.get(t) || [], all: l, q }; }
+  }
+  function drawStreet(k, L, Tp, Rr, Bt) {               // 大きく拡大したときは数が少ないので、まとめずに描く
+    sortStreet(); const z = k <= 1.3 ? 1.25 : 2.5, w = TPX + 24, h = TPX + 36, t0 = performance.now();
+    for (let v = Math.max(0, Tp / TPX | 0); v <= Math.min(TN - 1, Bt / TPX | 0); v++) for (let u = Math.max(0, L / TPX | 0); u <= Math.min(TN - 1, Rr / TPX | 0); u++) {
+      const t = v * TN + u, s = platSig[t], x = u * TPX, y = v * TPX; if (!s) continue;
+      if (k > 2.7) { for (const o of s.l) if (o.x > L && o.x < Rr && o.y > Tp && o.y < Bt) scenery(o); continue; }
+      let p = plats.get(t); if (!p || (p.q !== s.q || p.z !== z || p.g !== g) && (p.g !== g || performance.now() - t0 < 6)) {
+        p ||= { c: document.createElement('canvas') }; if (p.z !== z) { p.c.width = Math.ceil(w * z); p.c.height = Math.ceil(h * z); } Object.assign(p, { q: s.q, z, g }); const own = ctx; ctx = p.c.getContext('2d'); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, p.c.width, p.c.height); ctx.setTransform(z, 0, 0, z, (12 - x) * z, (28 - y) * z); try { for (const o of z < 2 ? s.all : s.l) scenery(o); } finally { ctx = own; }
+      }
+      plats.delete(t); plats.set(t, p); if (plats.size > 48) plats.delete(plats.keys().next().value); ctx.drawImage(p.c, x - 12, y - 28, p.c.width / p.z, p.c.height / p.z);
+    }
+  }
+  // そろっていない町の形。家は [横, 縦, 向き(度), 間口, 奥行, 高さの割合, 屋根が街路に沿うか]。0〜9 は目印のある形、10〜21 は家並みだけの形、22 は傾いた四角の囲み
+  const WARD = [
+    [[-9, -9, 8, 10, 7, .9, 1], [10, 7, -70, 9, 6.6, .8, 1], [-9.5, 9, -12, 9, 6.6, .8, 0]],                                        // 0 聖堂
+    [[-9, -9, -8, 11, 7, 1, 1], [3, -10.6, -8, 9.6, 7, .9, 0], [-4, 10.6, -8, 9.6, 7, .75, 0], [7, 9, -8, 10, 7, .8, 1]],               // 1 市場通り
+    [[11, 9, -80, 8.6, 6.4, .7, 1]],                                                                                                 // 2 館
+    [[-8.6, -7, 24, 10, 7, .85, 1], [-6, 8.6, -18, 10, 7, .8, 0], [9.6, 9, 14, 8.6, 6.6, .75, 1]],                                    // 3 塔
+    [[-9, 8.4, 6, 11, 7, .75, 1], [9.4, 9.4, -24, 9, 6.6, .75, 0]],                                                                  // 4 風車
+    [[-11, 8, 82, 9, 6.6, .75, 1], [11, 8, -82, 9, 6.6, .75, 1]],                                                                    // 5 町役場
+    [[9, -9, 14, 9.6, 7, .85, 0], [10, 6, 74, 9.6, 6.6, .8, 1]],                                                                     // 6 倉
+    [[-8, -9, -10, 11, 7, .9, 1], [-11, 5, 80, 9, 6.6, .8, 0]],                                                                      // 7 果樹園の家
+    [[-9.6, -8.6, 20, 10, 7, .85, 0], [9, -9.4, -14, 10.6, 7, .9, 1], [10.6, 8.4, 60, 8.6, 6.4, .75, 0]],                             // 8 池のほとり
+    [[-9.4, -8.4, 4, 9.6, 7, .85, 0], [-8, 9, -8, 11, 7, .75, 1]],                                                                   // 9 工房
+    [[-10, -4, 86, 13, 7, 1, 1], [-8, 9.4, 4, 12, 7, .85, 1], [5, 10, 4, 10, 6.8, .75, 0]],                                          // 10 L字
+    [[-10.6, 2, 88, 14, 7, .85, 1], [0, -10.4, 0, 13, 7, 1, 1], [10.6, 2, -88, 14, 7, .85, 1]],                                       // 11 コの字
+    [[-7.6, -8, 6, 11, 7, .95, 1], [4.4, -6.8, 6, 10, 7, 1.05, 0], [-6, 8, 6, 10, 7, .8, 0], [5.6, 9.2, 6, 11, 7, .85, 1]],             // 12 2列の通り
+    [[-10, -1, 48, 10, 6.8, .9, 1], [-2, -10, 48, 9.6, 6.8, 1, 0], [2, 9.6, 48, 10, 6.8, .8, 1], [10.4, 1.6, 48, 9.6, 6.8, .85, 0]],     // 13 斜めの2列
+    [[-10.4, -10, 0, 8.6, 6.8, .8, 0], [-3.4, -3, 0, 8.6, 6.8, .9, 0], [3.8, 4, 0, 8.6, 6.8, .85, 0], [10.6, 11, 0, 8, 6.6, .75, 0]],    // 14 段々の家
+    [[-8.6, -9, -4, 11, 7, 1, 1], [3.4, -9.8, -4, 11, 7, .9, 0], [12, -9.6, -4, 6, 7, 1.05, 1]],                                      // 15 1列と前庭
+    [[-9, -9.6, 0, 10, 7, .9, 1], [1.4, -9.6, 0, 10, 7, 1, 0], [11.4, -9.6, 0, 9, 7, .85, 1], [1, 5, 90, 13, 7, .8, 1]],                 // 16 T字
+    [[-8.6, 2, -38, 13, 7, .9, 1], [8.6, 2, 38, 13, 7, .9, 1]],                                                                      // 17 八の字
+    [[-9.6, -8.6, 12, 8.6, 7, .85, 0], [6, -9.4, -16, 9, 7, .9, 1], [-3, 1, 30, 8.6, 6.8, .75, 1], [-9.8, 10.6, -10, 8, 6.4, .7, 0], [9.6, 8, 8, 9, 6.8, .8, 0]],   // 18 ばらばらの家
+    [[-4, -8, -14, 18, 7.4, 1, 1], [8.6, 7, -14, 9, 6.8, .75, 0]],                                                                   // 19 長い家と離れ
+    [[-9.6, -9, 30, 9.6, 7, .9, 1], [9.6, -9, -30, 9.6, 7, .9, 1], [-9.6, 9.4, -30, 9.6, 7, .75, 0], [9.6, 9.4, 30, 9.6, 7, .75, 0]],    // 20 四つ辻の家
+    [[-10.4, 0, 84, 15, 6.8, .9, 1], [0, 1.4, 84, 15, 6.8, .8, 1], [10.4, 2.6, 84, 15, 6.8, .85, 1]],                                 // 21 3列の長屋
+    [[-7, -8, -28, 12, 6.4, 1, 1], [8, -6.4, 62, 12, 6.4, .9, 1], [-8, 6.4, 62, 12, 6.4, .8, 1], [7, 8, -28, 12, 6.4, .75, 1]]];
+  // 地面の道すじ。家の並びに合わせた小道で、石畳の広場は作らない
+  const LANE = { 0: [-14, 15, -2, 4, 14, -3], 1: [-16, 2, 16, -2], 2: [0, 16, 0, 4], 3: [-15, 1, 2, 1, 15, 13], 4: [-15, 14, 2, 3, 14, 14], 5: [0, 16, 0, 2], 6: [2, 16, 1, -14], 7: [-15, -3, -3, -2, 3, 15], 8: [-14, 15, -9, 0, 0, -4, 14, 0], 9: [-15, 0, 15, 2], 10: [-3, -15, -3, 3, 15, 4], 11: [0, 16, 0, -3], 12: [-16, -1, 16, 2], 13: [-12, 13, 12, -13], 14: [-15, -3, 6, 15], 15: [-16, -3, 16, -4], 16: [-15, -2, 15, -2], 17: [0, 16, 0, -10], 18: [-15, -2, 2, -4, 5, 15], 19: [-15, 3, 2, 1, 4, 15], 20: [-15, 0, 15, 0, 0, 0, 0, 15, 0, -15], 21: [-5, 15, -5, -14, 5, -12, 5, 15], 22: [-1, 0, 1, 0] };
+  function ward(q, lv, k, f, col, dye) {
+    const H = [6, 7.4, 8.8, 10, 11, 12, 13, 14][lv - 5], T = [13, 17, 20, 23, 26, 29, 32, 35][lv - 5], wall = WALLS[(k * 3 + q) % 10], tile = ['#a5604a', '#8f5540', '#7a6a58'], roof = i => [col, tile[(q + k) % 3], dye, tile[(q + k + 1) % 3]][(i + k) % 4], l = [], put = (x, y, fn) => l.push([y, () => { ctx.save(); ctx.translate(x * f, y); fn(); ctx.restore(); }]);
+    const lane = LANE[q] || []; for (const [w, c] of [[5, '#b9ad8a'], [4, '#d6cbad']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round'; ctx.beginPath(); for (let i = 0; i < lane.length; i += 2) i ? ctx.lineTo(lane[i] * f, lane[i + 1]) : ctx.moveTo(lane[i] * f, lane[i + 1]); ctx.stroke(); }
+    WARD[q].forEach(([x, y, a, w, d, h, along], i) => put(x, y, () => { const t = (a * f + 180) * Math.PI / 180; ctx.fillStyle = '#1a201840'; ctx.beginPath(); for (const [u, v] of [[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]]) ctx.lineTo(Math.cos(t) * u - Math.sin(t) * v + 1.5, Math.sin(t) * u + Math.cos(t) * v + 1); ctx.fill(); gable(0, 0, t, -w / 2, w / 2, -d / 2, d / 2, H * h, 3.2, !!along, wall[i % 2], roof(i), q * 9 + i, y < 0); }));
+    const tree = (x, y, r = 2, c = q + k) => put(x, y, () => leafy(0, 0, r, c & 3)), plot = (x, y, w, h, c) => { ctx.save(); ctx.scale(f, 1); bed(x, y, w, h, c); ctx.restore(); }, F = ['#e58aa8', '#f2d27a', '#e06a5a', '#f4efe0'][k % 4], stall = (x, y, c) => put(x, y, () => { box_('#1a201840', -2.4, .2, 6, .9); box_('#7a5738', -2.4, -1.4, 5, 1.8); for (let i = 0; i < 5; i++) box_(i % 2 ? '#f6efdc' : c, -2.8 + i * 1.2, -4, 1.2, 1.9); });
+    if (q === 0) { put(1.5, 1, () => { gable(0, 0, Math.PI / 2, -7, 7, -4, 4, H * 1.05, 4.6, true, '#ece5d4', '#6f6a72', 5, false); }); put(1.5, 9, () => { box_('#ece5d4', -2.8, -T, 5.6, T); box_('#0002', 1.2, -T, 1.6, T); box_('#4a3a2a', -1.1, -3.4, 2.2, 3.4); disc('#4a3a2a', 0, -3.4, 1.1, Math.PI, 0); box_('#42576a', -.7, -T + 2, 1.4, 2.4); tri(col, -3.5, -T, 0, -T - 8, 3.5, -T); tri('#0003', 0, -T - 8, 3.5, -T, .4, -T); box_('#ffd34d', -.3, -T - 11, .7, 3.4); box_('#ffd34d', -1.2, -T - 10, 2.5, .7); }); tree(-3, 13); tree(6, 13.6, 1.7); }
+    else if (q === 1) { stall(-9, 1.6, '#d2554a'); stall(-1.4, .6, '#4a86b8'); stall(6.4, -.4, '#e0a63c'); tree(13.6, -5); tree(-13.6, 7.6, 1.8); }
+    else if (q === 2) { plot(-12, 5, 8, 3, F); plot(3, 5, 5, 3, F); put(-9.6, -3, () => gable(0, 0, Math.PI / 2, -6, 6, -3.6, 3.6, H * .95, 3.6, true, wall[0], dye, 21, false)); put(9.6, -3, () => gable(0, 0, -Math.PI / 2, -6, 6, -3.6, 3.6, H * .95, 3.6, true, wall[0], dye, 22, false)); put(0, -7, () => { gable(0, 0, Math.PI, -7, 7, -3.8, 3.8, H * 1.2, 4, true, wall[0], col, 23, false); box_('#efe8d4', -1.8, -H * .3, 3.6, H * .3 + 4); box_('#4a3a2a', -1, 0, 2, 4); }); tree(-4, 12); tree(4, 12); tree(-12.6, 13, 1.8); }
+    else if (q === 3) { put(6.4, -5, () => { block(0, 0, 7, T, col, k, wall); top([1, 6, 2, 4][k % 4], 0, -T - 2, 7, col); }); tree(1, 7.6); tree(-13, 2, 1.7); }
+    else if (q === 4) { plot(-13, -12, 11, 4, '#e7c56a'); plot(-13, -6.6, 11, 4, '#a7cf66'); put(6, 0, () => emblem(0, 0, 0, T * .92, col)); tree(-1.6, 13, 1.8); }
+    else if (q === 5) { put(0, -6, () => { gable(0, 0, Math.PI, -10, 10, -4.4, 4.4, H * 1.1, 4.2, true, wall[0], col, 25, false); box_('#efe8d4', -3, -T * .9, 6, T * .9 + 4.4); box_('#0002', 1.4, -T * .9, 1.6, T * .9 + 4.4); disc('#fff', 0, -T * .9 + 3.4, 1.9); box_('#333', -.25, -T * .9 + 1.9, .5, 1.7); box_('#333', 0, -T * .9 + 3.2, 1.2, .5); box_('#4a3a2a', -1.2, .6, 2.4, 3.8); tri(dye, -3.8, -T * .9, 0, -T * .9 - 6, 3.8, -T * .9); }); put(0, 8, () => figure(0, 0, 3)); tree(-5, 13); tree(5, 13); }
+    else if (q === 6) { put(-7, -2, () => { gable(0, 0, Math.PI / 2 + .06 * f, -10, 10, -4.6, 4.6, H * 1.1, 4.4, true, '#b5775a', '#6d5a4a', 27, false); }); put(-7, 11.4, () => { for (const [x, y] of [[-3.4, 0], [0, .8], [3, -.2]]) { box_('#9a7350', x - 1.3, y - 2.4, 2.6, 2.6); box_('#c79a5b', x - 1.3, y - 2.4, 2.6, .8); } }); tree(5, 13.6); tree(13.4, -2, 1.8); }
+    else if (q === 7) for (const [x, y] of [[3, -5], [8.4, -8], [13, -4.4], [4, 3], [9.4, 1], [6, 10.4], [12, 8]]) put(x, y, () => { leafy(0, 0, 1.9, 1); for (const [a, b] of [[-.8, -3], [.7, -2.4], [.2, -3.9]]) disc('#e9863b', a, b, .5); });
+    else if (q === 8) { ctx.fillStyle = '#b9b29c'; ctx.beginPath(); ctx.ellipse(-1 * f, 4.4, 7.4, 4.8, .2, 0, 7); ctx.fill(); ctx.fillStyle = '#6fb4cf'; ctx.beginPath(); ctx.ellipse(-1 * f, 4.2, 6.6, 4.1, .2, 0, 7); ctx.fill(); box_('#dff5ff88', -3.6, 2.6, 3.6, .6); put(3, 6, () => { box_('#8a5a34', -1.6, -.6, 3.2, 1); }); tree(-11, 7); tree(-6, 13, 1.8); tree(4.4, 13.6, 1.7); }
+    else if (q === 9) { put(6.4, -3, () => { gable(0, 0, Math.PI, -7, 7, -5, 5, H * .9, 3, false, '#a9b3b5', '#6d6a64', 29, false); for (const x of [-3.4, 3]) { box_('#a5604a', x, -T * .95, 2.2, T * .95 - H * .6); box_('#efe8d4', x, -T * .95, 2.2, 1); } }); put(7, 9, () => { for (let i = 0; i < 3; i++) box_('#8a5a34', -4, -i * 1.4, 8 - i * 2, 1.2); }); tree(-1, 13.4); }
+    else {                                                // 家並みだけの形: 空いた所を庭と木で埋める
+      const G = { 10: [[4, -10, 9, 5], [4, -3.6, 9, 3]], 11: [[-6, -4, 4, 10], [2.4, -4, 4, 10]], 12: [], 13: [], 14: [[3, -11, 10, 5], [-13, 6, 9, 5]], 15: [[-13, 1, 11, 4], [0, 1, 11, 4], [-13, 7, 11, 4], [0, 7, 11, 4]], 16: [[-13, 2, 9, 4], [6, 2, 8, 4]], 17: [[-5, -12, 10, 4]], 18: [], 19: [[-13, 7, 11, 5]], 20: [], 21: [], 22: [[-2.6, -1.6, 5, 4]] }[q] || [], A = { 10: [[12, 2]], 11: [[-13, 12.4], [13, 12.4]], 12: [[13, 0], [-13.4, 1]], 13: [[-12, -10], [12, 11.6]], 14: [[12, 1], [-2, 13]], 15: [[-14, 14], [-1.4, 14], [12.6, 14]], 16: [[-9, 12], [9, 12]], 17: [[-7, 13], [7, 13], [12, -9]], 18: [[2.4, 10], [13, -1]], 19: [[-13, 0], [12, -4], [2.4, 13]], 20: [[0, -4], [-13, 0], [13, 0]], 21: [[-5, 13.6], [5, 14]], 22: [[-13, -12], [13, 13]] }[q] || [];
+      G.forEach(([x, y, w, h], i) => plot(x, y, w, h, i % 2 ? '#a7cf66' : F)); A.forEach(([x, y], i) => tree(x, y, 1.9 + i % 2 * .4, i + k)); if (q === 20 || q === 11) put(0, 3, () => q === 20 ? figure(0, 0, 2.6) : emblem(3, 0, 1, 8, col));
+      if (lv > 7) { const b = WARD[q][0]; put(b[0], b[1] + .2, () => { const h = H * b[5] + 5.5; box_('#e6e0d0', -1.8, -h, 3.6, 6); box_('#42576a', -.6, -h + 1.4, 1.2, 1.7); tri(col, -2.5, -h, 0, -h - 5.4, 2.5, -h); }); }
+    }
+    l.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
+  }
+  // 円い広場の町。数は少しだけ: 石畳の広場と、それを見下ろす教会や塔
+  function core(lv, k, f, col, dye) {
+    const H = [6, 7.4, 8.8, 10, 11, 12, 13, 14][lv - 5], T = [13, 17, 21, 24, 27, 30, 33, 36][lv - 5], wall = WALLS[k];
+    ctx.fillStyle = '#c4b896'; ctx.beginPath(); ctx.ellipse(0, .6, 15.4, 14.8, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#d6cbad'; ctx.beginPath(); ctx.ellipse(0, 0, 15, 14.2, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#b7ab88'; ctx.lineWidth = .5; for (const r of [5, 9, 12.6]) { ctx.beginPath(); ctx.ellipse(0, 1, r, r * .93, 0, 0, 7); ctx.stroke(); }
+    const l = [], put = (x, y, fn) => l.push([y, () => { ctx.save(); ctx.translate(x, y); fn(); ctx.restore(); }]), m5 = k % 5, turn = [0, 18, -14, 26, -24][m5] * f, ring = [[-90, 1], [-140, 1], [-40, 1], [-185, .8], [5, .8]].slice(0, lv === 5 ? 3 : 5).filter((e, i) => m5 !== 1 || i).map(([d, m]) => [d + turn, m]), tx = [-6, 0, 7, -2, 4][m5] * f, hx = [-1.5, 6, -2, 5, -5][m5] * f, ha = [.12, -.5, .1, .55, -.35][m5] * f;
+    ring.forEach(([d, m], i) => { const t = d * Math.PI / 180, x = Math.cos(t) * 11, y = Math.sin(t) * 9.6; put(x, y, () => { ctx.scale(.86, .86); gable(0, 0, t - Math.PI / 2 + Math.PI, -5, 5, -3.6, 3.6, H * m, 3, i % 2 === 0, wall[i % 2], i % 2 ? dye : ['#a5604a', col, '#8f5540'][(i + k) % 3], k * 9 + i, i > 0); }); });
+    put(hx, 1, () => { gable(0, 0, ha, -5, 5, -3.2, 3.2, H * .8, 3.8, true, '#e6e0d0', dye, k + 70, false); }); put(tx, [2.4, -4, 2.4, 0, -2][m5], () => { block(0, 0, [6, 7, 5.4, 6.6, 5.8][m5], T, col, k, ['#e6e0d0', '#e6e0d0']); top(k, 0, -T - 2, 6, col); if (lv === 12) { box_('#ffd34d', -.5, -T - 16, 1, 12); box_(col, .5, -T - 16, 6.4, 4.2); } });
+    put([5, 0, -5, 0, 6][m5] * f, 10, () => k % 3 ? jet(0, 0, 3) : figure(0, 0, 3.4)); if (lv > 5) for (const x of [[-10, -5], [-9, 9], [10, 5], [-8, 8], [-9, -4]][m5]) put(x * f, 11 + x * .1, () => leafy(0, 0, 1.9, k)); l.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
+  }
   function drawBarrack(b, col, need = 2) {
     ctx.fillStyle = '#141b1766'; ctx.fillRect(-13, 8, 32, 6);
     if (b.build) { ctx.strokeStyle = '#e8c27a'; ctx.lineWidth = 1.4; ctx.strokeRect(-14, -9, 28, 20); ctx.beginPath(); for (let k = -7; k < 14; k += 7) { ctx.moveTo(k, -9); ctx.lineTo(k, 11); } ctx.moveTo(-14, 1); ctx.lineTo(14, 1); ctx.stroke(); ctx.fillStyle = '#16211c'; ctx.fillRect(-14, -17, 28, 5); ctx.fillStyle = '#edc152'; ctx.fillRect(-13, -16, 26 * (1 - b.build / Sim.RULE.barrackDays), 3); return; }
@@ -373,7 +525,7 @@
   // 2段階目までは1マス、3段階目からは4マスに建つ(原点は建物の中心)
   function drawVillage(v, col, need = 2) {
     const full = v.pop / v.cap;
-    if (Look.on) Look.village(ctx, v, need); else if (v.keep) {                                       // 城: 王は9マスの巨大な城、王族と世継ぎは4マスの城
+    if (Look.on) Look.village(ctx, v, need); else if (v.keep) {                                       // 城: 王は9マスの巨大な城、王族と王子は4マスの城
       if (v.keep === 3) palace(col);
       else { ctx.save(); ctx.scale(1.12, 1.12); castle(0, 3, col); ctx.restore(); }
     }
@@ -424,10 +576,10 @@
     if (spear) { ctx.fillStyle = '#59636b'; ctx.beginPath(); ctx.arc(x, y - 4.2, 2.2, Math.PI, 0); ctx.fill(); ctx.strokeStyle = '#4b3a26'; ctx.lineWidth = .9; ctx.beginPath(); ctx.moveTo(x + 3, y + 4); ctx.lineTo(x + 3, y - 8); ctx.stroke(); }
     else { ctx.fillStyle = '#c8a45c'; ctx.beginPath(); ctx.ellipse(x, y - 4.8, 3, 1.1, 0, 0, 7); ctx.fill(); }
   }
-  // 王族の印。色と形の両方で見分ける: 王=金の冠、世継ぎ=緑の冠に星、王族=桃色の丸い飾りの冠。原点は印の下の中央
+  // 王族の印。色と形の両方で見分ける: 王=金の冠、王子=緑の冠に星、王族=桃色の丸い飾りの冠。原点は印の下の中央
   const MARK = {
     '王': ['#ffd34d', 'M-7 0L-8 -9L-3.5 -5L0 -11L3.5 -5L8 -9L7 0Z'],
-    '世継ぎ': ['#3fe0a0', 'M-7 0L-7 -5L7 -5L7 0ZM0 -16.5L1.7 -12.6L5.9 -12.2L2.7 -9.4L3.7 -5.2L0 -7.5L-3.7 -5.2L-2.7 -9.4L-5.9 -12.2L-1.7 -12.6Z'],
+    '王子': ['#3fe0a0', 'M-7 0L-7 -5L7 -5L7 0ZM0 -16.5L1.7 -12.6L5.9 -12.2L2.7 -9.4L3.7 -5.2L0 -7.5L-3.7 -5.2L-2.7 -9.4L-5.9 -12.2L-1.7 -12.6Z'],
     '王族': ['#ff9fcb', 'M-7 0L-8.4 -5.2A2.7 2.7 0 1 1 -4.6 -5.6L-1.8 -8A2.9 2.9 0 1 1 1.8 -8L4.6 -5.6A2.7 2.7 0 1 1 8.4 -5.2L7 0Z'],
   };
   for (const k in MARK) MARK[k].push(new Path2D(MARK[k][1]));
@@ -484,16 +636,18 @@
     const picked = tool?.type === 'royal' || tool?.type === 'new' ? s.royals.filter(o => o.n === 0 && o.alive) : [];
     for (const o of picked) { const c = Sim.royalCell(g, o); if (c === undefined || o.at !== 'village') continue; ctx.fillStyle = '#ffe07a30'; ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); ctx.beginPath(); ctx.arc(X(c), Y(c), Sim.RULE.royalRange * CELL, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); }
     // 自動の土地開発が届く範囲。王族の欄を開いているときと、場所を選ぶときに出す
-    if (tray === 'court' || ['royal', 'barrack', 'plot'].includes(tool?.type)) {
-      ctx.fillStyle = '#ffffff16'; ctx.strokeStyle = '#ffffffd0'; ctx.lineWidth = 2 / Math.max(.5, cam.z); const box = (c, r) => { ctx.beginPath(); ctx.roundRect(X(c) - (r + .5) * CELL, Y(c) - (r + .5) * CELL, (2 * r + 2) * CELL, (2 * r + 2) * CELL, 10); };
+    if (spanned()) {
+      ctx.fillStyle = '#ffffff16'; ctx.strokeStyle = '#ffffffd0'; ctx.lineWidth = 2 / Math.max(.5, cam.z); const box = (c, r) => { ctx.beginPath(); ctx.arc(X(c) + CELL / 2, Y(c) + CELL / 2, (r + Sim.RULE.brim + .5) * CELL, 0, 7); };
       for (const d of Sim.domains(g, 0)) { box(d.cell, d.r); ctx.fill(); ctx.stroke(); }
-      if (tool?.type === 'barrack' && tool.hover >= 0) { box(Sim.lotOf(tool.hover), Sim.RULE.domain.兵舎); ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]); }
+      if (tool?.type === 'barrack' && tool.hover >= 0) { box(Sim.lotOf(tool.hover, g), Sim.RULE.domain.兵舎); ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]); }
     }
     if (tool?.type === 'bridge') { const v = tool.show; for (const c of v) { ctx.fillStyle = '#ffe07acc'; ctx.beginPath(); ctx.arc(X(c), Y(c), 4, 0, 7); ctx.fill(); } }
     const scale = Math.max(1.2, Math.min(1.8, 1.4 / cam.z));
     const L = cam.x - cv.clientWidth / 2 / cam.z - 60, Rr = cam.x + cv.clientWidth / 2 / cam.z + 60, Tp = cam.y - cv.clientHeight / 2 / cam.z - 60, Bt = cam.y + cv.clientHeight / 2 / cam.z + 80, seen = ([x, y]) => x > L && x < Rr && y > Tp && y < Bt;
-    const at = { has: c => g.at[c] >= 0 }, things = [...s.villages.filter(v => shownTo(v) && seen([VX(v), VY(v)])).map(v => [VY(v), v, 0]), ...s.barracks.map(b => [VY(b), b, 0]), ...ghosts.filter(o => shownTo(o.u)).map(o => [o.y + 2, o.u, 1, o]), ...s.units.filter(u => shownTo(u) && seen(pos(u))).map(u => [pos(u)[1] + 2, u, 1])].sort((a, b) => a[0] - b[0]);
+    const streets = !Look.on && cam.z >= .5; if (streets) drawStreet(k, L, Tp, Rr, Bt);
+    const at = { has: c => g.at[c] >= 0 }, things = [...s.villages.filter(v => shownTo(v) && seen([VX(v), VY(v)])).map(v => [VY(v), v, 0]), ...s.barracks.map(b => [VY(b), b, 0]), ...(streets && k > 1.3 ? fronts.filter(o => seen([o.x, o.y])) : []).map(o => [o.y - (o.k[0] === 'h' ? 3 : 0), o, 2]), ...ghosts.filter(o => shownTo(o.u)).map(o => [o.y + 2, o.u, 1, o]), ...s.units.filter(u => shownTo(u) && seen(pos(u))).map(u => [pos(u)[1] + 2, u, 1])].sort((a, b) => a[0] - b[0]);
     for (const [, o, isUnit, gone] of things) {
+      if (isUnit === 2) { scenery(o); continue; }
       const col = s.nations[o.n].color, [x, y] = gone ? [gone.x, gone.y] : isUnit ? pos(o) : [VX(o), VY(o)];
       ctx.save(); ctx.translate(x, y); if (gone) ctx.globalAlpha = Math.max(0, 1 - (now - gone.t) / 420); if (isUnit) ctx.scale(scale, scale); if (isUnit && o.kind === 'army' && !o.path.length && at.has(o.cell)) ctx.translate(0, 15);
       if (isUnit && Look.on) pen = { n: o.n, need: k * scale, side: Look.turn(o) };
@@ -523,24 +677,31 @@
       const c = b.move.cell, x = c % M * CELL, y = ((c / M) | 0) * CELL, k = 1 - b.move.left / Sim.RULE.barrackDays; ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.strokeRect(x + 1, y + 1, CELL * 2 - 2, CELL * 2 - 2); ctx.beginPath(); ctx.moveTo(VX(b), VY(b)); ctx.lineTo(x + CELL, y + CELL); ctx.stroke(); ctx.setLineDash([]);
       ctx.fillStyle = '#16211c'; ctx.fillRect(x + 2, y - 7, CELL * 2 - 4, 4); ctx.fillStyle = '#ffd34d'; ctx.fillRect(x + 2, y - 7, (CELL * 2 - 4) * k, 4);
     }
-    if (tool?.type === 'barrack' && tool.hover >= 0) { const c = Sim.lotOf(tool.hover); ctx.fillStyle = Sim.barrackSite(g, 0, c, tool.move) ? '#dd4b3977' : '#58b36888'; ctx.fillRect(c % M * CELL, ((c / M) | 0) * CELL, CELL * 2, CELL * 2); }
+    if (tool?.type === 'barrack' && tool.hover >= 0) { const c = Sim.lotOf(tool.hover, g); ctx.fillStyle = Sim.barrackSite(g, 0, c, tool.move) ? '#dd4b3977' : '#58b36888'; ctx.fillRect(c % M * CELL, ((c / M) | 0) * CELL, CELL * 2, CELL * 2); }
     for (const c of s.nations[0].plots || []) {        // 村の予定地
       const x = c % M * CELL, y = ((c / M) | 0) * CELL; ctx.fillStyle = '#fff3c499'; ctx.fillRect(x + 1, y + 1, CELL * 2 - 2, CELL * 2 - 2); ctx.strokeStyle = '#7a3b1e'; ctx.lineWidth = 1.8; ctx.setLineDash([4, 3]); ctx.strokeRect(x + 1, y + 1, CELL * 2 - 2, CELL * 2 - 2); ctx.setLineDash([]);
       ctx.fillStyle = '#7a3b1e'; ctx.beginPath(); ctx.moveTo(x + 7, y + 16); ctx.lineTo(x + 16, y + 7); ctx.lineTo(x + 25, y + 16); ctx.fill(); ctx.fillRect(x + 10, y + 16, 12, 8);
     }
-    if (tray === 'army') { const b = Sim.baseOf(g, 0, grp); if (b?.ref.mode === 'attack') { const r = Sim.tune(b.ref, 'roam'); ctx.strokeStyle = '#ff6a4d'; ctx.lineWidth = 2 / cam.z; ctx.setLineDash([10 / cam.z, 7 / cam.z]); ctx.strokeRect((b.cell % M - r) * CELL, (((b.cell / M) | 0) - r) * CELL, (2 * r + 1) * CELL, (2 * r + 1) * CELL); ctx.setLineDash([]); } }   // 遠征の範囲
+    if (chosen()) { const b = Sim.baseOf(g, 0, grp); if (b?.ref.mode === 'attack') { const r = Sim.tune(b.ref, 'roam'); ctx.strokeStyle = '#ff6a4d'; ctx.lineWidth = 2 / cam.z; ctx.setLineDash([10 / cam.z, 7 / cam.z]); ctx.strokeRect((b.cell % M - r) * CELL, (((b.cell / M) | 0) - r) * CELL, (2 * r + 1) * CELL, (2 * r + 1) * CELL); ctx.setLineDash([]); } }   // 遠征の範囲
     for (const b of Sim.bases(g, 0)) if (b.ref.raid) {     // 攻めの命令: 拠点から目標への線と印
       const v = Sim.village(g, b.ref.raid.v); if (!v) continue; const x = VX(v), y = VY(v), z = Math.max(1, .8 / cam.z); ctx.save(); ctx.strokeStyle = '#ff6a4d'; ctx.lineWidth = 2.4 * z; ctx.setLineDash([9 * z, 7 * z]); ctx.beginPath(); ctx.moveTo(X(b.cell), Y(b.cell)); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]); ctx.beginPath(); ctx.arc(x, y, 20 * z, 0, 7); ctx.moveTo(x - 27 * z, y); ctx.lineTo(x - 13 * z, y); ctx.moveTo(x + 13 * z, y); ctx.lineTo(x + 27 * z, y); ctx.moveTo(x, y - 27 * z); ctx.lineTo(x, y - 13 * z); ctx.moveTo(x, y + 13 * z); ctx.lineTo(x, y + 27 * z); ctx.stroke(); ctx.restore();
     }
-    if (tool?.type === 'plot' && tool.hover >= 0) { const c = Sim.lotOf(tool.hover); if (tool.seen !== c || tool.day !== s.day) { tool.seen = c; tool.day = s.day; tool.bad = !(s.nations[0].plots || []).includes(c) && !!Sim.plotSite(g, 0, c); } ctx.fillStyle = tool.bad ? '#dd4b3977' : '#58b36888'; ctx.fillRect(c % M * CELL, ((c / M) | 0) * CELL, CELL * 2, CELL * 2); }
+    if (tool?.type === 'plot' && tool.hover >= 0) { const c = Sim.lotOf(tool.hover, g); if (tool.seen !== c || tool.day !== s.day) { tool.seen = c; tool.day = s.day; tool.bad = !(s.nations[0].plots || []).includes(c) && !!Sim.plotSite(g, 0, c); } ctx.fillStyle = tool.bad ? '#dd4b3977' : '#58b36888'; ctx.fillRect(c % M * CELL, ((c / M) | 0) * CELL, CELL * 2, CELL * 2); }
     for (const c of g.gains?.splice(0) || []) coins.push([c, performance.now(), '+' + Sim.RULE.bounty, '#ffd34d', 0]);        // 敵の部隊を倒して入ったお金
     for (const [c, k] of g.woes?.splice(0) || []) if (k >= .5) coins.push([c, performance.now(), '幸福-' + Math.round(k), '#ff9a86', 20]);        // 負け戦で下がった幸福
     for (const [c, k] of g.joys?.splice(0) || []) if (k >= .5) coins.push([c, performance.now(), '幸福+' + Math.round(k), '#9be08a', 20]);        // 敵を退けて上がった幸福
     coins = coins.filter(o => performance.now() - o[1] < 1600); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
     for (const [c, t, label, col, dy] of coins) { const k = (performance.now() - t) / 1600, z = Math.max(1, 1 / cam.z); ctx.globalAlpha = Math.min(1, 2 - 2 * k); ctx.font = `900 ${15 * z}px "Zen Kaku Gothic New",sans-serif`; ctx.lineWidth = 4 * z; ctx.strokeStyle = '#2a1d0a'; ctx.strokeText(label, X(c), Y(c) - 14 + (dy - 22 * k) * z); ctx.fillStyle = col; ctx.fillText(label, X(c), Y(c) - 14 + (dy - 22 * k) * z); } ctx.globalAlpha = 1;
-    if (tool?.type === 'clear') { ctx.fillStyle = '#ffe07a40'; tool.map.forEach((v, c) => { if (v) ctx.fillRect(c % M * CELL + 1, ((c / M) | 0) * CELL + 1, CELL - 2, CELL - 2); }); }
+    // 道を作る: 選んだ始点と、見込みの道筋。急斜面を切り開く所は濃い色にする
+    const track = (l, col, dash) => { if (l.length < 2) return; ctx.strokeStyle = col; ctx.lineWidth = 4 / Math.min(1.6, cam.z); ctx.lineJoin = ctx.lineCap = 'round'; ctx.setLineDash(dash.map(k => k / cam.z)); ctx.beginPath(); l.forEach((c, i) => ctx[i ? 'lineTo' : 'moveTo'](X(c), Y(c))); ctx.stroke(); ctx.setLineDash([]); };
+    if (tool?.type === 'way') {
+      if (tool.from >= 0 && !tool.plan && tool.hover >= 0 && tool.seen !== tool.hover) { tool.seen = tool.hover; const c = Sim.wayEnd(g, 0, tool.hover), p = c >= 0 && c !== tool.from ? Sim.planWay(g, 0, tool.from, c) : null; tool.trial = p?.list ? p : null; }
+      const p = tool.plan || tool.trial; if (p) { track(p.list, '#16211c', []); track(p.list, '#ffd34d', tool.plan ? [] : [9, 7]); const t = new Set(p.work); ctx.fillStyle = '#ff7a3d'; for (const c of p.list) if (t.has(c) && [Terrain.CLIFF, Terrain.RIVER].includes(s.terr[c])) { ctx.beginPath(); ctx.arc(X(c), Y(c), 3.4, 0, 7); ctx.fill(); } }
+      for (const c of [tool.from, tool.to]) if (c >= 0) { ctx.fillStyle = '#ffd34d'; ctx.strokeStyle = '#16211c'; ctx.lineWidth = 2 / Math.min(1.6, cam.z); ctx.beginPath(); ctx.arc(X(c), Y(c), 7 / Math.min(1.6, cam.z), 0, 7); ctx.fill(); ctx.stroke(); }
+    }
+    for (const u of s.units) if (u.n === 0 && u.task === 'way' && !u.done) track(u.path.length ? u.list : [u.cell, ...u.list], '#ffd34d', [5, 7]);
     ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 1.6; for (const u of s.units) if (u.n === 0 && (u.task === 'clear' && !u.done || u.job?.type === 'fence')) for (const c of u.list || u.job.list) ctx.strokeRect(c % M * CELL + 2, ((c / M) | 0) * CELL + 2, CELL - 4, CELL - 4);   // 開拓の予定地
-    const plan = tool?.cells || (sel?.job?.type === 'fence' ? sel.job.list : sel?.task === 'clear' && !sel.done ? sel.list : null);   // なぞった所、工事の予定
+    const plan = tool?.type !== 'way' && tool?.cells || (sel?.job?.type === 'fence' ? sel.job.list : sel?.task === 'clear' && !sel.done ? sel.list : null);   // なぞった所、工事の予定
     if (plan) { ctx.fillStyle = '#ffd34dbb'; ctx.strokeStyle = '#1b2219'; ctx.lineWidth = 1; for (const c of plan) { ctx.fillRect(X(c) - 5, Y(c) - 5, 10, 10); ctx.strokeRect(X(c) - 5, Y(c) - 5, 10, 10); } }
     if (sel) {
       const [x, y] = sel.kind ? pos(sel) : [VX(sel), VY(sel)]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.ellipse(x, y + 3, 17 * scale, 12 * scale, 0, 0, 7); ctx.stroke();
@@ -561,28 +722,29 @@
       const at = q => [X(a.c) + (a.x + a.dx - X(a.c)) * q, Y(a.c) - 16 + (a.y + a.dy - 4 - Y(a.c) + 16) * q - Math.sin(Math.PI * q) * 20], [x, y] = at(Math.min(1, q)), [u, v] = at(Math.min(1, q) - .12), z = Math.max(1, .9 / cam.z);
       ctx.globalAlpha = q > 1 ? Math.max(0, 1 - (q - 1) / .29) : 1; ctx.strokeStyle = '#2b1c10'; ctx.lineWidth = 2.6 * z; ctx.beginPath(); ctx.moveTo(u, v); ctx.lineTo(x, y); ctx.stroke(); ctx.strokeStyle = '#fff3cf'; ctx.lineWidth = 1.2 * z; ctx.stroke(); ctx.globalAlpha = 1;
     }
-    if (tray === 'court' || ['royal', 'barrack', 'plot'].includes(tool?.type)) {      // 町の城壁の進み具合
+    if (spanned()) {      // 町の城壁の進み具合
       ctx.font = `800 ${13 / cam.z}px "Zen Kaku Gothic New",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       for (const o of Sim.townWalls(g, 0)) { const t = `${o.name} ${townText(o)}`, y = Y(o.cell) - (o.r + .5) * CELL + 12 / cam.z; ctx.lineWidth = 4 / cam.z; ctx.strokeStyle = '#16211cdd'; ctx.strokeText(t, X(o.cell) + CELL / 2, y); ctx.fillStyle = '#fff'; ctx.fillText(t, X(o.cell) + CELL / 2, y); }
       ctx.textBaseline = 'alphabetic';
     }
     const m = $('eye').style, w = cv.clientWidth / cam.z / SIZE * 100, h = cv.clientHeight / cam.z / SIZE * 100; m.left = cam.x / SIZE * 100 - w / 2 + '%'; m.top = cam.y / SIZE * 100 - h / 2 + '%'; m.width = w + '%'; m.height = h + '%';
-    const R = tray === 'army' && Sim.baseOf(g, 0, grp), raids = R && R.ref.mode === 'attack', frame = $('reach'); if (frame.hidden === !!raids) frame.hidden = !raids; if (raids) { const r = Sim.tune(R.ref, 'roam'), k = 100 / M; frame.style.left = (R.cell % M - r) * k + '%'; frame.style.top = (((R.cell / M) | 0) - r) * k + '%'; frame.style.width = frame.style.height = (2 * r + 1) * k + '%'; }
+    const R = chosen() && Sim.baseOf(g, 0, grp), raids = R && R.ref.mode === 'attack', frame = $('reach'); if (frame.hidden === !!raids) frame.hidden = !raids; if (raids) { const r = Sim.tune(R.ref, 'roam'), k = 100 / M; frame.style.left = (R.cell % M - r) * k + '%'; frame.style.top = (((R.cell / M) | 0) - r) * k + '%'; frame.style.width = frame.style.height = (2 * r + 1) * k + '%'; }
   }
+  const spanned = () => span || !g.s.day || ['royal', 'barrack', 'plot'].includes(tool?.type), chosen = () => tab === 'gun' && picked;   // 自動の土地開発の範囲を出すか。軍を1つ選んでいるか
   const modeOf = u => (Sim.baseOf(g, 0, u.base)?.ref || me()).mode;
   const ready = () => g.s.day ? g.s.villages.filter(v => v.n === 0 && Sim.canGrow(g, v)) : [];
   function grow(v) { const k = Sim.growCost(g, v); if (Sim.develop(g, v)) toast(`${k}を使って建設を始めました。${v.build}日ほどで${Sim.STAGE[v.level + 1]}になり、幸福が上がります`); panel(); }
-  const payable = () => { let left = me().gold; return ready().sort((a, b) => Sim.growCost(g, a) - Sim.growCost(g, b)).filter(v => (left -= Sim.growCost(g, v)) >= 0); };   // 今のお金で発展できる村。安い順
+  const payable = () => { let left = me().gold; return (l => l.sort((a, b) => Sim.seatFar(g, a, l.hub) - Sim.seatFar(g, b, l.hub)))(Object.assign(ready(), { hub: Sim.seatsOf(g, 0) })).filter(v => (left -= Sim.growCost(g, v)) >= 0); };   // 今のお金で発展できる村。王たちの居住地に近い順
   // 画面の下のアイコン(24×24の線画)
   const ICON = {
     pause: 'M8 5v14M16 5v14', play: 'M7 4l13 8-13 8z', s1: 'M10 7l5 5-5 5', s2: 'M8 5l9 7-9 7z', s3: 'M4 6l8 6-8 6zM12 6l8 6-8 6z', s4: 'M2 7l6 5-6 5zM9 7l6 5-6 5zM16 7l6 5-6 5z',
     grow: 'M4 20V12l5-4 5 4v8M4 20h16M9 20v-4M18 16V5M14.5 8.5L18 5l3.5 3.5', make: 'M4 20l9-9M11 5l8 8M9.5 6.5L13 3l8 8-3.5 3.5z', army: 'M5 3l13 13M19 3L6 16M4 14l6 6M20 14l-6 6M3 21l3-3M21 21l-3-3',
-    court: 'M4 18h16M4 18L3 7l5 4 4-7 4 7 5-4-1 11', sel: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 9v6M9 12h6', more: 'M5 12h.01M12 12h.01M19 12h.01', undo: 'M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-3', ok: 'M4 13l5 5L20 6',
-    bridge: 'M2 10h20M4 10v8M20 10v8M4 14c4-5 12-5 16 0M9 10v1M15 10v1', barrack: 'M4 20V9h16v11zM4 9V5h3v2h3V5h4v2h3V5h3v4M10 20v-5h4v5', fence: 'M5 20V8l2-3 2 3v12M15 20V8l2-3 2 3v12M2 11h20M2 16h20', clear: 'M8 3l5 8H3zM8 11v4M14 20h8M18 20V9M14.5 12.5L18 9l3.5 3.5M3 20h7', plot: 'M3 12l6-6 6 6M5 11v8h8v-8M19 4v6M16 7h6', unplot: 'M3 12l6-6 6 6M5 11v8h8v-8M16 4l5 5M21 4l-5 5',
+    gear: 'M12 8.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM10.300 3h3.400l.5 2.700 2 1.200 2.600-1 1.700 3-2.100 1.700v2.800l2.100 1.700-1.700 3-2.600-1-2 1.200-.5 2.700h-3.400l-.5-2.700-2-1.200-2.600 1-1.700-3 2.100-1.700v-2.800L3.500 8.900l1.700-3 2.600 1 2-1.200z', info: 'M4 20V10M9 20V5M14 20v-8M19 20V8', court: 'M4 18h16M4 18L3 7l5 4 4-7 4 7 5-4-1 11', sel: 'M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M12 9v6M9 12h6', more: 'M5 12h.01M12 12h.01M19 12h.01', undo: 'M9 6L4 11l5 5M4 11h10a5 5 0 010 10h-3', ok: 'M4 13l5 5L20 6',
+    bridge: 'M2 10h20M4 10v8M20 10v8M4 14c4-5 12-5 16 0M9 10v1M15 10v1', barrack: 'M4 20V9h16v11zM4 9V5h3v2h3V5h4v2h3V5h3v4M10 20v-5h4v5', fence: 'M5 20V8l2-3 2 3v12M15 20V8l2-3 2 3v12M2 11h20M2 16h20', way: 'M8 21c0-5 6-5 6-9s-5-4-5-9M14 21c0-4 6-5 6-9s-5-4-5-9M2 21l3-5 2 3', clear: 'M8 3l5 8H3zM8 11v4M14 20h8M18 20V9M14.5 12.5L18 9l3.5 3.5M3 20h7', plot: 'M3 12l6-6 6 6M5 11v8h8v-8M19 4v6M16 7h6', unplot: 'M3 12l6-6 6 6M5 11v8h8v-8M16 4l5 5M21 4l-5 5',
     attack: 'M20 4l-11 11M20 4h-5M20 4v5M6 12l6 6M4 20l4-4', defend: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', manual: 'M8 12V5a1.6 1.6 0 013.2 0v6M11.200 10a1.600 1.600 0 013.200 0v2M14.400 11.500a1.600 1.600 0 013.200 0V15c0 4-2 6-5.500 6S7 19 5 14.500c-.6-1.600 1.500-2.500 2.500-1L8 14.500',
     ring: 'M12 3h.01M18.500 6h.01M21 12h.01M18.500 18h.01M12 21h.01M5.500 18h.01M3 12h.01M5.500 6h.01M9 14v-4l3-2 3 2v4z', spread: 'M5 5h.01M12 8h.01M19 5h.01M7 13h.01M17 13h.01M5 20h.01M12 17h.01M19 20h.01', mass: 'M3 3l5 5M8 4v4H4M21 3l-5 5M16 4v4h4M3 21l5-5M8 20v-4H4M21 21l-5-5M16 20v-4h4M12 12h.01',
     raid: 'M12 3v4M12 17v4M3 12h4M17 12h4M12 6.500a5.500 5.500 0 100 11 5.500 5.500 0 000-11zM12 12h.01', unraid: 'M5 21V4M5 4h12l-3 4 3 4H5M15 16l5 5M20 16l-5 5', same: 'M4 8h12M13 5l3 3-3 3M20 16H8M11 13l-3 3 3 3',
-    zoomin: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5M10 7.500v5M7.500 10h5', zoomout: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5M7.500 10h5', lens: 'M12 4a8 8 0 100 16 8 8 0 000-16zM8.500 14c2 2.500 5 2.500 7 0M9 10h.01M15 10h.01', help: 'M9 9a3 3 0 114.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18h.01', newmap: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
+    zoomin: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5M10 7.500v5M7.500 10h5', zoomout: 'M10 4a6 6 0 100 12 6 6 0 000-12zM15 15l5 5M7.500 10h5', lens: 'M12 4a8 8 0 100 16 8 8 0 000-16zM8.500 14c2 2.500 5 2.500 7 0M9 10h.01M15 10h.01', help: 'M9 9a3 3 0 114.500 2.600c-1 .6-1.500 1.200-1.500 2.400M12 18h.01', world: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3.500 3 3.500 15 0 18M12 3c-3.500 3-3.500 15 0 18', annals: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3zM5 17a3 3 0 013-3h11M9 8h6', totitle: 'M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6', newmap: 'M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14',
     r0: 'M3 18c3-6 5-6 8-2 2-4 5-4 10 2M3 21h18', c0: 'M12 3a5 5 0 0 0-3 9M12 3a5 5 0 0 1 3 9M9 12h6M12 12v8M6 20h12', c1: 'M2 19c4-6 7-6 11 0M10 15c4-5 8-4 12 4M2 19h20M17 5a2 2 0 1 0 .1 0', c2: 'M12 3v18M4.500 7.500l15 9M19.500 7.500l-15 9M9 4l3 3 3-3M9 20l3-3 3 3', r1: 'M3 17h18M5 13h5M13 13h6M8 9h8', r2: 'M2 20L9 6l4 8 3-5 6 11z', r3: 'M8 3L3 12h3l-3 5h10l-3-5h3zM17 8l-3 6h2l-2 4h7l-2-4h2zM8 17v4M17.500 18v3', r4: 'M5 9c3-4 11-4 14 0s1 8-4 9-9 1-11-2-1-5 1-7zM8 13c2-1 3 1 5 0s2-1 3 0', r5: 'M3 4h5l2 6-2 5 2 6H3zM21 4h-5l-2 6 2 5-2 6h7z',
     m0: 'M4 4h16v16H4zM4 14l5-5 4 4 3-3 4 4', m1: 'M7 6c4-3 9-1 11 2s2 8-2 10-9 1-11-2-1-8 2-10z', m2: 'M16 4a8.500 8.500 0 100 16 10 10 0 010-16z', m3: 'M7 3.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM17 3.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM7 13.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM17 13.500a3.500 3.500 0 100 7 3.500 3.500 0 000-7zM9.500 9.500l5 5M14.500 9.500l-5 5', m4: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 9a3 3 0 100 6 3 3 0 000-6z',
     chain: 'M5 6h.01M5 12h.01M5 18h.01M9 6h11M9 12h11M9 18h6M19 16v5M16.500 18.500h5', clearq: 'M5 6h.01M5 12h.01M5 18h.01M9 6h11M9 12h11M9 18h4M16 16l5 5M21 16l-5 5', mode: 'M4 12a8 8 0 108-8H7M10 1L7 4l3 3', repair: 'M5 20V9l2-3 2 3v11M2 12h9M2 17h9M13 20l5-5M21 8a4 4 0 01-5 5M16 13a4 4 0 014-6l-2 3 1 1z', halt: 'M4 20l8-8M10 6l7 7M9 7l3-3 7 7-2 2M4 4l16 16', split: 'M12 21v-7M12 14L5 7M12 14l7-7M5 12V7h5M19 12V7h-5', stop: 'M6 6h12v12H6z', break: 'M2 10h7l1 3M22 10h-7l-1 3M4 10v8M20 10v8M12 3v5M9 5l1.500 3M15 5l-1.500 3', settle: 'M12 3a3 3 0 100 6 3 3 0 000-6zM6 21v-4c0-4 2-6 6-6s6 2 6 6v4M9 21h6', movebar: 'M3 20V11l5-4 5 4v9zM15 14h6M18.500 11l3 3-3 3', raze: 'M4 20V11h5M20 20V9h-4M4 20h16M4 11V7h3M20 9V5h-3M10 9l3 4-2 3 3 4',
@@ -613,28 +775,37 @@
     x.lineJoin = x.lineCap = 'round'; x.lineWidth = 2;
     LINES.forEach(([, col], i) => { const v = rows.map(r => r[i + 1]), hi = i === 3 ? 100 : Math.max(1, ...v), lo = Math.min(0, ...v), y = q => B - (B - T) * (q - lo) / (hi - lo); x.strokeStyle = col; x.beginPath(); rows.forEach((r, j) => x[j ? 'lineTo' : 'moveTo'](px(r[0]), y(v[j]))); x.stroke(); const at = past || rows.at(-1); x.fillStyle = '#14211d'; x.beginPath(); x.arc(px(at[0]), y(at[i + 1]), 5, 0, 7); x.fill(); x.fillStyle = col; x.beginPath(); x.arc(px(at[0]), y(at[i + 1]), 3.4, 0, 7); x.fill(); });
     if (past) { x.strokeStyle = '#f1f3e6aa'; x.lineWidth = 1; x.beginPath(); x.moveTo(px(past[0]), T); x.lineTo(px(past[0]), B); x.stroke(); }
-    x.fillStyle = '#b4c2b2'; x.font = '500 12px "Zen Kaku Gothic New",sans-serif'; x.textAlign = 'left'; x.fillText(past ? `${past[0]}日の値を表示中` : `${d0}日`, L, H - 5); x.textAlign = 'right'; x.fillText(`${rows.at(-1)[0]}日`, R, H - 5);
+    x.fillStyle = '#b4c2b2'; x.font = '500 12px "Zen Kaku Gothic New",sans-serif'; x.textAlign = 'left'; if (past) { x.textAlign = 'center'; x.fillText(`${past[0]}日の値`, W / 2, H - 5); } else { x.fillText(`${d0}日`, L, H - 5); x.textAlign = 'right'; x.fillText(`${rows.at(-1)[0]}日`, R, H - 5); }
     c.setAttribute('aria-label', `${d0}日から${d1}日までの変化。今は` + LINES.map(([t], i) => t + Math.round(now[i])).join('、'));
+  }
+  // 各国の勢力(住民と兵士の合計)の円グラフ。見つけていない国は入れない
+  let pied = '';
+  function pie(force, met) {
+    const c = $('pie'), W = c.clientWidth, H = c.clientHeight, l = g.s.nations.map((o, i) => [o, met[i] ? force[i] : 0]).filter(q => q[1] > 0), sum = l.reduce((a, q) => a + q[1], 0) || 1, key = [W, H, ...l.map(q => q[0].id + ':' + (q[1] / sum * 1000 | 0))].join(); if (!W || key === pied) return; pied = key;
+    const k = devicePixelRatio || 1, x = c.getContext('2d'); c.width = W * k; c.height = H * k; x.scale(k, k); const R = Math.min(W, H) / 2 - 2, X0 = W / 2, Y0 = H / 2; let a = -Math.PI / 2; x.lineJoin = 'round';
+    for (const [o, v] of l) { const b = a + v / sum * Math.PI * 2; x.fillStyle = o.color; x.beginPath(); if (l.length > 1) x.moveTo(X0, Y0); x.arc(X0, Y0, R, a, b); x.closePath(); x.fill(); if (l.length > 1) { x.strokeStyle = '#1b2a24'; x.lineWidth = 2; x.stroke(); } a = b; }
+    a = -Math.PI / 2; x.font = '900 14px "Zen Kaku Gothic New",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    for (const [, v] of l) { const q = v / sum, m = a + q * Math.PI; a += q * Math.PI * 2; if (q < .09) continue; const d = l.length > 1 ? R * .62 : 0, t = Math.round(q * 100) + '%'; x.lineWidth = 3.5; x.strokeStyle = '#14211dcc'; x.strokeText(t, X0 + Math.cos(m) * d, Y0 + Math.sin(m) * d); x.fillStyle = '#fff'; x.fillText(t, X0 + Math.cos(m) * d, Y0 + Math.sin(m) * d); }
+    c.setAttribute('aria-label', '見つけた国の勢力。' + l.map(([o, v]) => `${o.name}${Math.round(v / sum * 100)}%`).join('、'));
   }
   { const c = $('graph'), at = e => { const l = g?.s.hist?.rows; if (!l?.length) return; const r = c.getBoundingClientRect(), d = l[0][0] + (g.s.day - l[0][0]) * (e.clientX - r.left - 6) / (r.width - 12); peek = l.reduce((a, q, i) => Math.abs(q[0] - d) < Math.abs(l[a][0] - d) ? i : a, 0); panel(); }; c.onpointermove = at; c.onpointerdown = at; c.onpointerleave = c.onpointercancel = () => { peek = -1; panel(); }; }
   function panel() {
     const s = g.s, n = me(), b = Sim.budget(g, n), own = s.units.filter(u => u.n === 0 && u.kind === 'army'), men = own.reduce((a, u) => a + u.men, 0), morale = men ? own.reduce((a, u) => a + u.morale * u.men, 0) / men : 0;
-    $('day').textContent = s.day + '日'; $('begin').hidden = s.day > 0 || !!s.over;
+    $('day').textContent = s.day + '日'; $('begin').hidden = $('ready').hidden = s.day > 0 || !!s.over;
 const now = [n.gold, b.pop, men, average(0)], past = peek >= 0 && s.hist?.rows[peek], show_ = past ? past.slice(1) : now;
     put($('stats'), LINES.map(([k, c], i) => `<div><span><i style="background:${c}"></i>${k}</span><b${show_[i] < 0 ? ' class="debt"' : ''}>${Math.round(show_[i])}</b></div>`).join('')); chart(now, past);
     $('taxo').textContent = n.tax + '%'; $('drafto').textContent = n.draft + '%'; if (document.activeElement !== $('tax')) $('tax').value = n.tax; if (document.activeElement !== $('draft')) $('draft').value = n.draft;
     let want = 0, pop = 0, cut = 0, bad = 0; for (const v of s.villages) if (v.n === 0) { if (v.happy < Sim.RULE.gloom) bad++; want += Sim.wantedHappy(g, v) * v.pop; pop += v.pop; if (!v.linked) cut++; }
     const net = b.income * (1 - Sim.RULE.plowShare) - b.spend;
     $('forecast').textContent = `収支は10日で${net >= 0 ? '+' : ''}${(net * 10).toFixed(0)}です。${bad ? `${bad}つの村で住民が去っています。` : ''}幸福は${Math.round(want / (pop || 1))}へ${n.grief >= 1 ? `(負け戦で-${Math.round(n.grief)})` : ''}${n.glory >= 1 ? `(撃退で+${Math.round(n.glory)})` : ''}${n.peace >= 1 ? `(守りで+${Math.floor(n.peace)})` : ''}、兵士は${Math.round((b.pop + b.men) * n.draft / 100)}人へ向かいます。開拓費は${Math.round(n.till || 0)}たまっています。${n.gold < 0 ? `借金で幸福と士気が下がり、兵士が逃げます。${net > 0 ? `約${Math.ceil(-n.gold / net)}日で返せます。` : '借金は増え続けています。'}` : net < 0 ? `約${Math.ceil(n.gold / -net)}日でお金がマイナスになります。` : ''}${b.seat < 1 ? '王が城にいないため、税は半分です。' : ''}${cut ? `${cut}つの村は道が切れ、税が届きません。` : ''}`;
-    put($('royals'), s.royals.filter(o => o.n === 0).map(o => `<button data-royal="${o.id}" ${o.alive ? '' : 'disabled'} aria-pressed="${tool?.type === 'royal' && tool.id === o.id}">${face(o.role, n.color)}<span>${o.role}<small>${o.alive ? where(o) : '捕らえられた'}</small></span></button>`).join(''));
     if (sel && !(sel.no ? s.barracks : sel.kind ? s.units : s.villages).includes(sel)) { const m = sel.mergedInto && Sim.unit(g, sel.mergedInto); sel = m || null; }
-    let h; const group = b => b.seat ? b.seat.length > 1 ? '王族と世継ぎ' : b.seat[0] + 'の城' : b.id ? `兵舎${b.ref.no}` : '本城', all = Sim.bases(g, 0); if (!all.some(b => b.id === grp)) grp = 0; const G = all.find(b => b.id === grp) || { id: 0, ref: n };
+    let h; if (sel?.kind === 'army' && !sel.n) grp = sel.base || 0; const group = b => b.seat ? b.seat[0] : b.id ? `兵舎${b.ref.no}` : '本城', all = Sim.bases(g, 0); if (!all.some(b => b.id === grp)) grp = 0; const G = all.find(b => b.id === grp) || { id: 0, ref: n };
     // 選んだものの欄: 見出し1行、決まった高さの説明、いつも同じ並びのボタン。使えないボタンは消さずに薄くする
     let orders = ''; const box = (title, says, acts = [], more = '') => { orders = acts.map(([act, ic, text, on = true, press, small]) => `<button data-act="${act}" data-ic="${ic}"${on ? '' : ' disabled'}${press === undefined ? '' : ` aria-pressed="${press}"`}>${icon(ic)}<span>${text}</span><small>${small ?? ''}</small></button>`).join('') + more; return `<h2>${title}</h2><div class="say">${says.filter(Boolean).map(t => `<p>${t}</p>`).join('')}</div>`; };
     if (tool?.type === 'fence') {
       const all_ = Sim.fenceCost(g, tool.cells), k = tool.cells.length; h = box('柵を作る', k ? [`${k}マス、費用は全部で${all_}です。`, `地図を${hit()}すると決定し、${sel?.kind === 'army' && sel.n === 0 && chain ? '選んでいる部隊が' : '近くの兵士が'}向かいます。`, all_ > n.gold && '今のお金では足りないため、途中で止まることがあります。'] : ['地図をなぞって選んでください。', `何もない所は柵(${cost(20)})になり、できている柵は石垣(${cost(40)})、櫓付き石垣(${cost(80)})へ強くなります。`]);
-    } else if (tool?.type === 'clear') {
-      const all_ = Sim.clearCost(g, tool.cells), k = tool.cells.length; h = box('森と沼の開拓', k ? [`${k}マス、費用は全部で${all_}です。`, `地図を${hit()}すると決定します。`, all_ > n.gold && '今のお金では足りないため、たまった分から順に作業します。'] : ['色の付いたマスをなぞって選んでください。', `森は${cost(60)}、沼は${cost(120)}かかります。`]);
+    } else if (tool?.type === 'way') {
+      const p = tool.plan; h = box('道を作る', p ? [`費用は${p.cost}、日数は着工から約${p.days}日です。${p.cliffs || p.spans ? `急斜面${p.cliffs}マス${p.spans ? `、川${p.spans}マス` : ''}を通します。` : ''}`, `終点をもう一度${hit()}すると決定します。`, p.cost > n.gold ? '今のお金では足りないため、たまった分から進めます。' : 'できた道は、ほかの国も通れます。'] : [tool.from >= 0 ? '終点を選んでください。' : '始点を選んでください。', '険しい山も川も越えて道を通します。1マスずつ費用を払います。', `平地は${cost(3)}、山は${cost(15)}、急斜面は${cost(40)}、川は${cost(80)}です。`]);
     } else if (tool?.type === 'plot') {
       const l = n.plots || []; h = box('村を作る', [`場所を${hit()}すると指定し、もう一度${hit()}すると外します。`, `今の指定は${l.length}か所です。`, `1か所に${cost(Sim.RULE.villageCost)}かかります。近い村の住民が、自動の土地開発より先に向かいます。${l.length && n.gold < cost(Sim.RULE.villageCost) ? 'お金がたまるまで待っています。' : ''}`]);
     } else if (tool?.type === 'raid') { h = box(`${group(all.find(b => b.id === tool.base) || G)}の軍で攻める`, [`攻める敵の村か城を${hit()}してください。`, `所属する兵士の${Sim.tune((all.find(b => b.id === tool.base) || G).ref, 'sortie')}%が拠点に集まり、そろって出発します。残りは守りにつきます。`]);
@@ -643,9 +814,9 @@ const now = [n.gold, b.pop, men, average(0)], past = peek >= 0 && s.hist?.rows[p
     } else if (tool?.type === 'barrack') { h = box('兵舎を建てる', ['建てたい場所を選んでください。平地、丘、森の空いた区画に建てられます。', `費用は${cost(Sim.RULE.barrackCost)}です。近くの村の住民が工事に行きます。`]);
     } else if (sel?.no) {
       const men = own.filter(u => u.base === sel.id).reduce((a, u) => a + u.men, 0);
-      h = box(`${s.nations[sel.n].name}の兵舎${sel.no}`, [sel.build ? `建設中です。あと${Math.ceil(sel.build / Sim.landRate(n))}日ほどかかります。` : sel.n === 0 && `所属する兵士は${Math.round(men)}人です。動きは下の「軍勢」と、右の「軍の動き」で決めます。`, sel.move && `移動の工事中です。あと${Math.ceil(sel.move.left / Sim.landRate(n))}日ほどかかります。`, !sel.build && sel.raid && raidText(sel.raid), sel.n === 0 && !sel.build && townAt(sel.cell)], sel.n === 0 ? [['raid', 'raid', '村を攻める', !sel.build], ['unraid', 'unraid', '攻め中止', !!sel.raid], ['move', 'movebar', sel.move ? '移動中止' : '移す', !sel.build, undefined, sel.move ? `${Math.round((s.units.find(u => u.task === 'move' && u.ref === sel.id)?.fee ?? 0) / 2)}戻る` : cost(Sim.RULE.moveCost)], ['raze', 'raze', sel.build ? '建設中止' : '取り壊す', true, undefined, sel.build ? `${Math.round((s.units.find(u => u.task === 'barrack' && u.ref === sel.id)?.fee ?? 150) / 2)}戻る` : '']] : []);
+      h = box(`${s.nations[sel.n].name}の兵舎${sel.no}`, [sel.build ? `建設中です。あと${Math.ceil(sel.build / Sim.landRate(n))}日ほどかかります。` : sel.n === 0 && `所属する兵士は${Math.round(men)}人です。動きは「軍勢」の中で決めます。`, sel.move && `移動の工事中です。あと${Math.ceil(sel.move.left / Sim.landRate(n))}日ほどかかります。`, !sel.build && sel.raid && raidText(sel.raid), sel.n === 0 && !sel.build && townAt(sel.cell)], sel.n === 0 && sel.build ? [['raze', 'raze', '建設中止', true, undefined, `${Math.round((s.units.find(u => u.task === 'barrack' && u.ref === sel.id)?.fee ?? 150) / 2)}戻る`]] : []);
     } else if (sel?.kind === 'worker') {
-      const what = { bridge: '橋の工事', barrack: '兵舎の工事', move: '兵舎を移す工事', clear: '開拓' }[sel.task];
+      const what = { bridge: '橋の工事', barrack: '兵舎の工事', move: '兵舎を移す工事', clear: '開拓', way: '道の工事' }[sel.task];
       h = box(`${what}に出た住民`, [sel.done ? '村へ帰る途中です。' : sel.path.length ? '工事の場所へ向かっています。' : sel.wait ? '費用がたまるのを待っています。' : '工事をしています。', `体力は${Math.round(Sim.wind(sel) * 100)}%です。`, sel.list && !sel.done && `残りは${sel.list.length}マスです。`], sel.n === 0 ? [['quit', 'halt', '工事中止', !sel.done]] : []);
     } else if (sel?.kind === 'army') {
       const mine = sel.n === 0, t = Sim.terrain(g, sel.cell), arm = Sim.armed(sel), top = sel.arm.reduce((a, f, i) => f > .3 ? i : a, -1), job = sel.job?.type === 'fence' && sel.job, led = sel.hold && modeOf(sel) !== 'manual';
@@ -670,38 +841,43 @@ const now = [n.gold, b.pop, men, average(0)], past = peek >= 0 && s.hist?.rows[p
         w && `城壁 ${Math.round(w.build)}%、強さ ${Math.round(w.hp * w.build / 100)}`,
         mine && townAt(sel.cell),
         mine && !sel.linked && '城への道が切れ、税が届きません。',
-        mine && !(sel.happy < Sim.RULE.gloom && sel.level > 1) && (sel.build ? `${next}へ建設中です。あと${Math.ceil(sel.build / Sim.landRate(n))}日ほど、人口が増えにくくなります。` : !next ? 'いちばん上の段階です。' : !near ? '王、王族、世継ぎのいる城から遠いので、発展できません。' : grow ? `満員です。周りで村を作れる土地を探しています。${next}へも発展できます。工事は${Sim.RULE.buildDays[sel.level]}日です。` : `住民が${Math.ceil(sel.cap * Sim.RULE.ripe)}人でいっぱいになり、土地開発と${next}への発展ができます。`),
+        mine && `往来は${(k => k > .75 ? 'にぎやかで、早く育ちます' : k > .4 ? 'ふつうです' : '少なく、人口も発展も進みにくいです')(Sim.flowOf(sel))}。`,
+        mine && !(sel.happy < Sim.RULE.gloom && sel.level > 1) && (sel.build ? `${next}へ建設中です。あと${Math.ceil(sel.build / Sim.landRate(n) / Sim.bustle(sel, 'build'))}日ほど、人口が増えにくくなります。` : !next ? 'いちばん上の段階です。' : !near ? '王、王族、王子のいる城から遠いので、発展できません。' : grow ? `満員です。周りで村を作れる土地を探しています。${next}へも発展できます。工事は${Sim.RULE.buildDays[sel.level]}日です。` : `住民が${Math.ceil(sel.cap * Sim.RULE.ripe)}人でいっぱいになり、土地開発と${next}への発展ができます。`),
       ], mine ? [['grow', 'grow', '村を発展', !!grow && n.gold >= price, undefined, next && !sel.build ? near ? '費用' + price : '城の周りだけ' : '']] : []);
     }
-    else h = box('選んだもの', ['部隊や村を選ぶと、ここに状態が出ます。命令は画面の下に出ます。']);
+    else h = box('選んだもの', ['地図で部隊、村、兵舎、城を選ぶと、ここに状態が、画面の下に命令が出ます。']);
     const read = shown === (tool || sel) ? $('pick').querySelector('.say')?.scrollTop || 0 : 0; if (shown !== (tool || sel)) $('pick').scrollTop = 0; shown = tool || sel;
-    put($('pick'), h); put($('orders'), orders); hasOrders = !!orders; setTray(tray); if (read) $('pick').querySelector('.say').scrollTop = read;   // 読んでいる途中の位置を保つ
-    put($('joins'), s.royals.filter(o => o.n === 0 && o.role !== '王').map(o => `<button data-join="${o.id}" ${o.alive ? '' : 'disabled'} aria-pressed="${o.alive && o.with === G.id}">${face(o.role, n.color)}<span>${o.role}<small>${!o.alive ? 'いません' : G.seat?.includes(o.role) ? 'この城の主' : o.with === G.id ? 'この軍に同行中' : o.with !== undefined && all.some(b => b.id === o.with) ? `${group(all.find(b => b.id === o.with))}の軍に同行中` : 'この軍に加える'}</small></span></button>`).join(''));
-    $('armyw').textContent = `${group(G)}の軍`; $('unraid').disabled = !G.ref.raid; $('raid').setAttribute('aria-pressed', tool?.type === 'raid'); $('raidw').textContent = G.ref.raid ? raidText(G.ref.raid) : '敵の村か城を1つ選んで、この拠点の軍に攻めさせます。';
+    put($('pick'), h); put($('orders'), orders); hasOrders = !!orders; follow(all); arrange(); if (read) $('pick').querySelector('.say').scrollTop = read;   // 読んでいる途中の位置を保つ
+    put($('joins'), s.royals.filter(o => o.n === 0 && o.role !== '王').map(o => `<button data-join="${o.id}" ${o.alive ? '' : 'disabled'} aria-pressed="${o.alive && o.with === G.id}">${face(o.role, n.color)}<span>${o.role}<small>${!o.alive ? 'いません' : o.with === G.id ? 'この軍に同行中' : o.with !== undefined && all.some(b => b.id === o.with) ? `${group(all.find(b => b.id === o.with))}の軍に同行中` : 'この軍に加える'}</small></span></button>`).join(''));
+    $('armyw').textContent = $('gunw').textContent = `${group(G)}の軍`; $('unraid').disabled = !G.ref.raid; $('raid').setAttribute('aria-pressed', tool?.type === 'raid'); $('raidw').textContent = G.ref.raid ? raidText(G.ref.raid) : '敵の村か城を1つ選んで、この拠点の軍に攻めさせます。';
     const can = ready(), pay = payable(), busy = s.villages.filter(v => v.n === 0 && v.build).length, dig = g.segs.filter(e => e.a.n === 0 && Sim.roadOf(g, e).build).length, sum = l => l.reduce((a, v) => a + Sim.growCost(g, v), 0);
-    $('growc').textContent = can.length || ''; $('growv').disabled = !pay.length; $('growv').title = can.length ? `村を発展させる。今のお金で${can.length}村のうち${pay.length}村(費用${sum(pay)})` : '村を発展させる。王、王族、世継ぎのいる城の周りに、人口がいっぱいの村があると使えます';
+    $('growc').textContent = can.length ? `${pay.length}/${can.length}村` : ''; $('kunic').textContent = pay.length || ''; $('growv').disabled = !pay.length; $('growv').title = can.length ? `村を発展させる。今のお金で${can.length}村のうち${pay.length}村(費用${sum(pay)})` : '村を発展させる。王、王族、王子のいる城の周りに、人口がいっぱいの村があると使えます';
     $('works').textContent = `発展できる村は${can.length}で、費用は全部で${sum(can)}です。工事中は村${busy}、道路${dig}です。ものの値段は、始めの${Sim.rise(g).toFixed(2)}倍です。`;
-    for (const [id, k, t] of [['bridge', Sim.RULE.bridgeCost, ''], ['barrack', Sim.RULE.barrackCost, ''], ['fence', Sim.FENCE[1].cost, 'から'], ['clear', 60, 'から'], ['plot', Sim.RULE.villageCost, '']]) { const e = $(id).querySelector('small'), w = cost(k) + t; if (e.textContent !== w) e.textContent = w; }
+    for (const [id, k, t] of [['bridge', Sim.RULE.bridgeCost, ''], ['barrack', Sim.RULE.barrackCost, ''], ['fence', Sim.FENCE[1].cost, 'から'], ['way', 3, 'から'], ['plot', Sim.RULE.villageCost, '']]) { const e = $(id).querySelector('small'), w = cost(k) + t; if (e.textContent !== w) e.textContent = w; }
     document.querySelectorAll('[data-mode]').forEach(e => e.setAttribute('aria-pressed', e.dataset.mode === G.ref.mode)); document.querySelectorAll('[data-form]').forEach(e => { e.setAttribute('aria-pressed', e.dataset.form === G.ref.form); e.disabled = G.ref.mode === 'manual'; });
 $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), all.map(b => `<button data-grp="${b.id}" aria-pressed="${b.id === grp}">${group(b)}<small>${Math.round(own.filter(u => (u.base || 0) === b.id).reduce((a, u) => a + u.men, 0))}人</small><i class="md ${b.ref.mode}">${icon(b.ref.mode)}${{ attack: '攻め', defend: '守り', manual: '手動' }[b.ref.mode]}</i></button>`).join('')); $('same').disabled = all.length < 2;
-    { const k = [...Sim.wants(all)].find(([b]) => b.id === G.id)?.[1] ?? 1, one = all.length < 2, el = $('share'); el.disabled = one; if (document.activeElement !== el || !held) el.value = Math.round(k * 100); $('shareo').textContent = Math.round(k * 100) + '%'; $('sharew').textContent = one ? '兵舎ができると、兵士を振り分けられます。' : `${group(G)}に全体の${Math.round(k * 100)}%、およそ${Math.round(men * k)}人を置きます。`;
+    { const k = [...Sim.wants(all)].find(([b]) => b.id === G.id)?.[1] ?? 1, one = all.length < 2, el = $('share'); el.disabled = one; if (document.activeElement !== el || !held) el.value = Math.round(k * 100); $('shareo').textContent = Math.round(k * 100) + '%'; $('sharew').textContent = one ? '軍が1つなので、全員をここに置きます。' : `${group(G)}に全体の${Math.round(k * 100)}%、およそ${Math.round(men * k)}人を置きます。`;
       for (const t of document.querySelectorAll('[data-tune]')) { if (t.id === 'hunt') { const k = G.ref.mode === 'attack' ? 'roam' : 'hunt'; if (t.dataset.tune !== k) { t.dataset.tune = k; [t.min, t.max, t.step] = Sim.TUNE[k]; $('huntw').textContent = k === 'roam' ? '遠征の範囲' : '迎撃の範囲'; t.setAttribute('aria-label', k === 'roam' ? '拠点から攻めに出る距離' : '敵に気づいて迎え撃つ距離'); document.querySelectorAll('[data-nudge=hunt]').forEach(b => { b.dataset.by = Math.sign(b.dataset.by) * Sim.TUNE[k][2]; b.setAttribute('aria-label', $('huntw').textContent + (b.dataset.by < 0 ? 'を下げる' : 'を上げる')); }); } }
         const id = t.dataset.tune, v = Sim.tune(G.ref, id), off = id !== 'sortie' && (G.ref.mode === 'manual' || id === 'odds' && G.ref.mode !== 'attack' || id === 'size' && G.ref.form === 'mass'); t.disabled = off; if (document.activeElement !== t || !held) t.value = v; $(t.id + 'o').textContent = { hunt: v + 'マス', roam: v + 'マス', odds: (v / 100).toFixed(2) + '倍', size: v + '人', sortie: v + '%' }[id]; }
       document.querySelectorAll('[data-nudge]').forEach(e => { e.disabled = $(e.dataset.nudge).disabled; }); $('untune').disabled = !G.ref.set; }
-    { const on = razing.id === G.id && performance.now() < razing.till; $('razeb').disabled = $('razet').disabled = !G.ref.no; $('razeb').textContent = on ? 'もう一度押すと取り壊す' : '兵舎を取り壊す'; label('razet', on ? 'もう一度' : '取り壊す'); const mv = !!G.ref.move, w = mv ? '移動をやめる' : '兵舎を移す'; $('moveb').disabled = $('movet').disabled = !G.ref.no; $('moveb').textContent = w; label('movet', w); }
+    { const on = razing.id === G.id && performance.now() < razing.till; $('razet').hidden = !G.ref.no; label('razet', on ? 'もう一度' : '取り壊す');
+      // 移動: 兵舎は建物を、城は王、王族、王子を、部隊に同行しているときはその人を移す
+      const who = [...new Set([...sel?.kind === 'army' ? Sim.royalsAt(g, 'army', sel.id) : [], ...G.ref.no ? [] : s.royals.filter(o => o.alive && (G.id ? o.id === G.id : o.role === '王'))])].filter(o => !o.n), key = (ic, d, t, on, w) => `<button ${d} data-ic="${ic}" aria-pressed="${on}" title="${w}">${icon(ic)}<span>${t}</span></button>`;
+      put($('moves'), G.ref.no ? key('movebar', 'data-shift', G.ref.move ? '移動中止' : '兵舎を移す', tool?.move === G.id, '兵舎を別の場所へ移す') : who.map(o => key('court', `data-royal="${o.id}"`, o.role + 'を移す', tool?.type === 'royal' && tool.id === o.id, `${o.role}の新しい置き場所を選ぶ`)).join('')); }
     const sites = s.barracks.filter(b => b.n === 0).length; label('same', G.ref.form === 'mass' && G.ref.mode !== 'manual' ? 'ここに集める' : '全軍同じに');
-    $('order').textContent = G.ref.mode === 'manual' ? '部隊は命令した所へだけ動きます。' : { ring: '自国の領地の外周に並び、', spread: '受け持ちの領地に小さく散らばり、', mass: `${group(G)}に駐留し、` }[G.ref.form] + (G.ref.mode === 'defend' ? '近づいた敵を迎え撃ちます。' : G.ref.form === 'mass' ? '本隊が範囲の中の敵の村、城、櫓へ遠征します。' : '範囲の中の敵の村、城、櫓へ、勝てる人数で遠征します。') + (G.ref.mode === 'attack' ? prey(G) : '');
+    const chief = G.ref.no ? null : s.royals.find(o => !o.n && o.alive && (G.id ? o.id === G.id : o.role === '王')); $('order').textContent = (chief ? `${chief.role}: ${where(chief)}。` : '') + (G.ref.mode === 'manual' ? '部隊は命令した所へだけ動きます。' : { ring: '自国の領地の外周に並び、', spread: '受け持ちの領地に小さく散らばり、', mass: `${group(G)}に駐留し、` }[G.ref.form] + (G.ref.mode === 'defend' ? '近づいた敵を迎え撃ちます。' : G.ref.form === 'mass' ? '本隊が範囲の中の敵の村、城、櫓へ遠征します。' : '範囲の中の敵の村、城、櫓へ、勝てる人数で遠征します。') + (G.ref.mode === 'attack' ? prey(G) : ''));
     { const on = n.repair !== false, k = Object.values(s.ruins || {}).filter(r => r.n === 0).length, e = $('repair'), t = on ? 'オン' : 'オフ'; e.setAttribute('aria-pressed', on); if ($('repairn').textContent !== t) $('repairn').textContent = t; e.title = `壊された柵を兵士が自動で直す。いまは${t}${k ? `、壊れたままの柵は${k}マス` : ''}`; }
-    $('plotn').textContent = n.plots?.length ? n.plots.length + 'か所' : ''; $('unplot').disabled = !n.plots?.length; $('barrack').disabled = sites >= Sim.RULE.barracks; $('barracks').textContent = `兵舎は${sites}/${Sim.RULE.barracks}です。新しい兵は近い兵舎か城に、人数が偏らないように集まります。`;
+    $('plotn').textContent = n.plots?.length ? n.plots.length + 'か所' : ''; $('unplot').disabled = !n.plots?.length; $('barrack').disabled = sites >= Sim.RULE.barracks; $('barracks').textContent = `兵舎は${sites}/${Sim.RULE.barracks}です。新しい兵は近い軍に、人数が偏らないように入ります。`;
     if (document.activeElement !== $('lean')) $('lean').value = 100 - n.lean; $('leanv').textContent = 100 - n.lean + '%'; const stock = n.stock.reduce((a, b) => a + b, 0), cover = men ? own.reduce((a, u) => a + Sim.armed(u) * u.men, 0) / men : 0, str = men ? own.reduce((a, u) => a + Sim.strong(u) * u.men, 0) / men : 1, nx = Sim.ARMS[n.tech], from = n.tech ? Sim.ARMS[n.tech - 1].know : 0;
     $('leano').textContent = `上げると工事が、下げると武器が進みます。土地の工事 ${Sim.landRate(n).toFixed(1)}倍、武器の生産 10日で${((n.made || 0) * 10).toFixed(0)}`;
     $('arms').textContent = `${nx ? `${nx.name}を開発中です(${Math.floor((n.know - from) / (nx.know - from) * 100)}%)。` : 'すべての武器を開発しました。'}兵士の${Math.round(cover * 100)}%に武器が行き渡り、強さは${str.toFixed(2)}倍です。在庫は${Math.round(stock)}です。`;
-    const force = s.nations.map(o => o.alive ? s.villages.filter(v => v.n === o.id).reduce((a, v) => a + v.pop, 0) + s.units.filter(u => u.n === o.id).reduce((a, u) => a + u.men, 0) : 0), top = Math.max(...force, 1);
+    const force = s.nations.map(o => o.alive ? s.villages.filter(v => v.n === o.id).reduce((a, v) => a + v.pop, 0) + s.units.filter(u => u.n === o.id).reduce((a, u) => a + u.men, 0) : 0);
     const met = s.nations.map(o => !o.id || !o.alive || s.villages.some(v => v.n === o.id && known(v.cell)));
-    put($('nations'), s.nations.map((o, i) => !met[i] ? `<div><span>${o.name}</span><div class="bar"></div><span>霧の向こう</span></div>` : `<div><span>${o.name}</span><div class="bar"><i style="width:${force[i] / top * 100}%;background:${o.color}"></i></div><span>${o.alive ? `${Math.round(force[i])}人 ${s.villages.filter(v => v.n === i).length}村<small${o.gold < 0 ? ' class="debt"' : ''}>お金 ${Math.round(o.gold)}</small>` : '滅亡'}</span></div>`).join(''));
+    const seen_ = force.reduce((a, v, i) => a + (met[i] ? v : 0), 0) || 1; pie(force, met);
+    put($('nations'), s.nations.map((o, i) => o.absent ? '' : `<div><span><i style="background:${o.color}"></i>${o.name}</span>${!met[i] ? '<span></span><span>霧の向こう</span>' : !o.alive ? '<span></span><span>滅亡</span>' : `<b>${Math.round(force[i] / seen_ * 100)}%</b><span>${Math.round(force[i])}人 ${s.villages.filter(v => v.n === i).length}村<small${o.gold < 0 ? ' class="debt"' : ''}>お金 ${Math.round(o.gold)}</small></span>`}</div>`).join(''));
     put($('log'), s.log.filter(l => (l.n === 0 || l.cell === undefined || known(l.cell) || /滅び/.test(l.text)) && (l.n === 0 || /滅び|王位|捕ら|城を|城壁/.test(l.text) || l.text.includes(n.name))).slice(-6).reverse().map(l => `<li><button data-cell="${l.cell ?? ''}">${l.day}日 ${l.text}</button></li>`).join('') || '<li>まだ何も起きていません。</li>');
-    $('bridge').setAttribute('aria-pressed', tool?.type === 'bridge'); for (const t of ['barrack', 'clear', 'fence', 'plot']) $(t).setAttribute('aria-pressed', tool?.type === t && !tool.move);
-    { const p = playing ? 'pause' : 'play'; if ($('pause').dataset.ic !== p) { $('pause').dataset.ic = p; $('pause').innerHTML = icon(p); $('pause').setAttribute('aria-label', playing ? '一時停止' : '進める'); } } document.querySelectorAll('[data-speed]').forEach(e => e.setAttribute('aria-pressed', playing && +e.dataset.speed === rate));
+    $('bridge').setAttribute('aria-pressed', tool?.type === 'bridge'); { const on = !n.idle; $('clear').setAttribute('aria-pressed', on); if ($('clearn').textContent !== (on ? 'オン' : 'オフ')) $('clearn').textContent = on ? 'オン' : 'オフ'; } for (const t of ['barrack', 'way', 'fence', 'plot']) $(t).setAttribute('aria-pressed', tool?.type === t && !tool.move);
+    { const p = playing ? 'pause' : 'play'; if ($('run')._p !== p) { $('run')._p = p; $('run').innerHTML = icon(p); } } { const k = playing ? pace() : 0, w = PACE[k]; if ($('pips')._k !== k) { $('pips')._k = k; [...$('pips').children].forEach((e, i) => e.classList.toggle('on', i < k)); $('pips').setAttribute('aria-label', '速さ: ' + w); $('pips').title = '速さ: ' + w; } $('slower').disabled = !k; $('faster').disabled = k === RATES.length; }
     const undo = tool?.cells?.length ? '選び直す' : tool ? 'やめる' : sel?.kind === 'worker' && sel.n === 0 && !sel.done ? '工事をやめる' : sel?.kind === 'army' && sel.n === 0 && (sel.hold || sel.path.length || sel.job) ? '命令を取り消す' : sel ? '選択を外す' : '';
     $('undo').disabled = !undo; $('undo').title = (undo || '取り消す') + '(右クリック、Esc)'; $('ok').disabled = !(tool?.cells?.length || !tool && sel?.kind === 'army' && sel.n === 0);
     cv.classList.toggle('aim', !!tool || sel?.kind === 'army' && sel.n === 0);
@@ -710,24 +886,37 @@ $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), al
 
   /* ---------- 操作 ---------- */
   // スマホ向け: 指で触ったら言葉とボタンを切り替え、選んだものの欄を自動で出す
-  let touch = matchMedia('(pointer:coarse)').matches, backTo = null; const hit = () => touch ? 'タップ' : 'クリック', mark = () => document.body.classList.toggle('touch', touch);
+  let touch = matchMedia('(pointer:coarse)').matches; const hit = () => touch ? 'タップ' : 'クリック', mark = () => document.body.classList.toggle('touch', touch);
   mark(); addEventListener('pointerdown', e => { const t = e.pointerType !== 'mouse'; if (t !== touch) { touch = t; mark(); } }, true);
-  const side = document.querySelector('aside'), show = t => { if (side.dataset.tab !== t) { side.dataset.tab = t; side.scrollTop = 0; } document.querySelectorAll('[data-tab]').forEach(b => b !== side && b.setAttribute('aria-pressed', b.dataset.tab === t)); };
-  const fold = on => { document.body.classList.toggle('fold', on); $('fold').setAttribute('aria-pressed', on); $('fold').setAttribute('aria-label', on ? '操作欄を開く' : '操作欄をたたむ'); };
-  $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'fold') return fold(!document.body.classList.contains('fold')); fold(false); show(b.dataset.tab); };
-  show('kuni');
+  const side = document.querySelector('aside'), small = matchMedia('(max-width:680px),(max-height:520px)'), slimmed = () => document.body.classList.contains('slim');
+  // 画面の下の見出しは tab、パソコンで命令の欄が開いているかは opened。スマホでは、命令の欄を下の欄の中に置き、いつも出しておく
+  function arrange() {
+    const dock = small.matches && !slimmed(), tray = $('tray'), host = dock ? side : tray.closest('main') ? tray.parentNode : cv.parentNode, unit = sel?.kind === 'army' && !sel.n, own = Sim.bases(g, 0), at = own.find(b => b.id === grp)?.cell, alone = own.filter(b => b.cell === at).length < 2, on = t => tab === t && (dock || opened);
+    if (tray.parentNode !== host) dock ? side.insertBefore(tray, $('pick').nextSibling) : host.insertBefore(tray, $('gear'));
+    $('orders').hidden = !hasOrders; for (const e of tray.querySelectorAll('[data-tray]')) e.hidden = !on(e.dataset.tray); $('force').hidden = !picked; $('groups').hidden = $('joins').hidden = false; if (unit || dock && back && alone) $('groups').hidden = true; if (unit || !picked) $('joins').hidden = true;
+    const away = tool && !dock && cv.clientWidth < 900;   // 狭い画面では、場所を選ぶ間だけ命令の欄をしまう
+    tray.hidden = away || !hasOrders && !on('kuni') && !on('gun') && $('ready').hidden; if (side.dataset.tab !== tab) { side.dataset.tab = tab; side.scrollTop = 0; } document.body.classList.toggle('busy', !!(sel || tool));
+    document.querySelectorAll('[data-open]').forEach(b => { b.setAttribute('aria-pressed', b.dataset.open === tab); if (!small.matches && b.dataset.open !== 'info') b.setAttribute('aria-expanded', on(b.dataset.open)); else b.removeAttribute('aria-expanded'); });
+  }
+  // 自国の部隊、兵舎、城を選ぶと軍勢の命令を開き、選択を外すと前の画面に戻す
+  function follow(all) {
+    if (tool !== aimed) { aimed = tool; if (tool) side.scrollTop = 0; } if (sel === lead) return; lead = sel; side.scrollTop = 0; const b = sel && !sel.n && (sel.kind === 'army' ? all.find(b => b.id === (sel.base || 0)) || all[0] : sel.no || sel.keep || sel.castle ? all.find(b => b.id === sel.id && sel.no || b.cell === sel.cell) : null);
+    if (b) { back ||= [tab, opened, picked]; grp = b.id; tab = 'gun'; picked = true; opened = !slimmed() || sel.kind !== 'army'; } else if (back) { [tab, opened, picked] = back; back = null; }
+  }
+  small.onchange = () => { if (g) panel(); };
+  // スマホ: 画面の下のコマンドをたたむ。次に開いたときも同じ状態にする
+  const SLIM = 'regnotaxis-slim', slim = (on, keep) => { document.body.classList.toggle('slim', on); if (on) opened = false; if (g) panel(); const b = $('slim'); b.setAttribute('aria-expanded', !on); b.title = on ? 'コマンドを開く' : 'コマンドをたたんで地図を広げる'; b.innerHTML = on ? '<i>▴</i><span>コマンド</span>' : '<i>▾</i><span>たたむ</span>'; if (keep) try { localStorage.setItem(SLIM, on ? 1 : ''); } catch { } };
+  $('slim').onclick = () => slim(!document.body.classList.contains('slim'), true); try { slim(!!localStorage.getItem(SLIM)); } catch { }
   // つまみの上から指で欄を上下に動かしたときは、つまみの値を元に戻す
   for (const id of ['tax', 'draft', 'lean', 'share', 'hunt', 'odds', 'size', 'sortie']) { const el = $(id); let was = null; el.addEventListener('pointerdown', () => { was = el.value; }, true); el.addEventListener('pointerup', () => { was = null; }); el.addEventListener('pointercancel', () => { const v = was; was = null; if (v !== null) setTimeout(() => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.blur(); }, 0); }); }
-  // 画面の下: 見出しのアイコンで、コマンドを開いたり畳んだりする
-  function setTray(t) { if (t === 'sel' && !hasOrders) t = null; tray = t; $('tray').hidden = !t; document.querySelectorAll('[data-tray]').forEach(e => { e.hidden = e.dataset.tray !== t; }); document.querySelectorAll('[data-open]').forEach(b => { b.setAttribute('aria-expanded', b.dataset.open === t); if (b.dataset.open === 'sel') b.disabled = !hasOrders; }); }
   document.querySelectorAll('[data-ic]').forEach(b => b.insertAdjacentHTML('afterbegin', icon(b.dataset.ic)));
-  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => setTray(tray === b.dataset.open ? null : b.dataset.open));
+  document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { const t = b.dataset.open, same = t === tab && !back; back = null; opened = t !== 'info' && !(same && opened); if (!same) picked = false; tab = t; side.scrollTop = 0; setup(false); panel(); });
+  const setup = on => { $('set').hidden = !on; $('gear').setAttribute('aria-expanded', on); }; $('gear').onclick = () => setup($('set').hidden);
+  $('span').onclick = () => { span = !span; $('span').setAttribute('aria-pressed', span); $('spann').textContent = span ? 'オン' : 'オフ'; };
   // 町の城壁の今と、次の段階までの進み具合
   const townText = o => { const F = Sim.FENCE, now = o.lv ? F[o.lv].name : ''; return o.wall && o.wall.build < 100 ? `${now}を建設中 ${Math.round(o.wall.build)}%` : !o.next ? `${now}で完成` : `${now ? now + '、' : ''}${F[o.next].name}まで ${o.up}/${Math.ceil(o.total * Sim.TOWN.part) || 1}村`; };
   const townAt = c => Sim.townWalls(g, 0).filter(o => o.cell === c).map(o => `${o.name}の町の城壁は${townText(o)}${o.next && !(o.wall && o.wall.build < 100) ? `(段階${Sim.TOWN.level[o.next]}以上)` : ''}。`).join('');
-  function setTool(t, msg) { const make = ['bridge', 'barrack', 'clear', 'fence', 'plot', 'raid']; if (make.includes(t?.type)) { backTo ??= side.dataset.tab; show('sel'); } else if (!t && make.includes(tool?.type)) { show(backTo || 'kuni'); backTo = null; } tool = t; if (msg) toast(msg, 6000); panel();
-    if ((t?.move || t?.type === 'raid') && cv.clientWidth < 900 && tray) { backTray = tray; setTray(null); } else if (!t && backTray) { if (!tray) setTray(backTray); backTray = null; } }   // 狭い画面では、場所を選ぶ間だけ命令の欄をたたむ
-  let backTray = null;
+  function setTool(t, msg) { tool = t; if (msg) toast(msg, 6000); panel(); }
   function pickAt(px, py, filter = () => true) {
     const x = (px - cv.clientWidth / 2) / cam.z + cam.x, y = (py - cv.clientHeight / 2) / cam.z + cam.y, near = Math.max(15, (touch ? 32 : 24) / cam.z); let best = null, bd = near;
     for (const u of g.s.units) if (u.kind === 'army' && shownTo(u) && filter(u)) { const [a, b] = pos(u), d = Math.min(Math.hypot(a - x, b - y), Math.hypot(a - x, b - 14 - y)) - (u.n === 0 ? 3 : 0); if (d < bd) { bd = d; best = u; } }
@@ -748,8 +937,14 @@ $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), al
       const v = thing && !thing.kind && !thing.no && thing.n !== 0 ? thing : g.s.villages.filter(v => v.n !== 0 && known(v.cell) && Sim.dist(v.cell, cell) <= 2).sort((a, b) => Sim.dist(a.cell, cell) - Sim.dist(b.cell, cell))[0]; if (!v) return toast('敵の村か城を選んでください');
       const need = Math.round(Sim.needFor(g, v)), e = Sim.raid(g, me(), tool.base, v.id); if (e) return toast(e); toast(`${g.raided}人が${g.s.nations[v.n].name}の${v.castle || v.keep ? '城' : '村'}を攻めます。守りはおよそ${need}人です`, 5000); return setTool(null);
     }
+    if (tool?.type === 'way') {
+      if (tool.plan && Sim.dist(cell, tool.to) <= (touch ? 3 : 2)) return decide(false);
+      const c = Sim.wayEnd(g, 0, cell); if (c < 0) return toast(!known(cell) ? '霧の中は選べません' : '道の端には、急斜面と川と海、ほかの国の土地は選べません');
+      if (!(tool.from >= 0)) { tool.from = c; tool.hover = -1; toast('終点を選んでください', 5000); return panel(); }
+      const p = Sim.planWay(g, 0, tool.from, c); if (p.why) return toast(p.why); tool.to = c; tool.plan = p; tool.cells = p.list; toast(`費用は${p.cost}です。終点をもう一度${hit()}すると決定します`, 6000); return panel();
+    }
     if (tool?.type === 'plot') {
-      const c = Sim.lotOf(cell), n = me(), l = n.plots ||= []; if (l.includes(c)) { n.plots = l.filter(o => o !== c); toast('指定を外しました'); return panel(); }
+      const c = Sim.lotOf(cell, g), n = me(), l = n.plots ||= []; if (l.includes(c)) { n.plots = l.filter(o => o !== c); toast('指定を外しました'); return panel(); }
       const e = Sim.plotSite(g, 0, c); if (e) return toast(e); l.push(c); Sim.stepPlots(g, n); { const k = Sim.trek(g, 0, c); toast(k >= .95 ? '指定しました。早く着ける村の住民が優先して向かいます' : k >= .3 ? `指定しました。遠いので、住民の約${Math.round((1 - k) * 100)}%が途中で倒れます` : '指定しました。遠すぎて住民が着けないため、近くに村か道路ができてから向かいます', 5000); } return panel();
     }
     if (tool?.move) { const e = Sim.moveBarrack(g, tool.move, cell); toast(e || '住民が新しい兵舎の工事に向かいます。できあがると兵士も移ります', 4000); return e || setTool(null); }
@@ -763,34 +958,34 @@ $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), al
       if (!Sim.speed(g, to)) return toast(!known(to) ? 'その場所へは行けません。霧の中の別の場所を選んでください' : Sim.terrain(g, to) === Terrain.RIVER ? '川には入れません。橋を架けると渡れます' : Sim.terrain(g, to) === Terrain.SEA ? '海や湖は渡れません' : '急斜面は通れません');
       const e = Sim.give(g, sel, { type: 'go', cell: to }, more || chain); if (e) toast(e); else if (sel.queue.length) toast(`命令を予約しました(残り${sel.queue.length}個)`); return panel();
     }
-    sel = thing === sel ? null : thing; if (sel) { show('sel'); if (sel.no && sel.n === 0) grp = sel.id; else if (sel.keep && !sel.n) grp = Sim.bases(g, 0).find(b => b.cell === sel.cell)?.id ?? grp; } panel(); setTray(sel && hasOrders ? 'sel' : tray === 'sel' ? null : tray); }
+    sel = thing === sel ? null : thing; panel(); }
   const cellAt = (px, py) => { const u = Math.floor(((px - cv.clientWidth / 2) / cam.z + cam.x) / CELL), v = Math.floor(((py - cv.clientHeight / 2) / cam.z + cam.y) / CELL); return u >= 0 && v >= 0 && u < M && v < M ? v * M + u : -1; };
   // なぞって選ぶ: 前のマスから縦横につながる線で足していく
-  const drawing = () => tool?.type === 'fence' || tool?.type === 'clear';
+  const drawing = () => tool?.type === 'fence';
   function trace(c) {
     if (c < 0) return; let x = tool.last >= 0 ? tool.last % M : c % M, y = tool.last >= 0 ? (tool.last / M) | 0 : (c / M) | 0; const x1 = c % M, y1 = (c / M) | 0;
     for (;;) {
-      const d = y * M + x, ok = tool.type === 'fence' ? Sim.canFence(g, 0, d) : tool.map[d]; if (ok && !tool.cells.includes(d)) tool.cells.push(d);
+      const d = y * M + x, ok = Sim.canFence(g, 0, d); if (ok && !tool.cells.includes(d)) tool.cells.push(d);
       if (x === x1 && y === y1) break; if (Math.abs(x1 - x) >= Math.abs(y1 - y)) x += Math.sign(x1 - x); else y += Math.sign(y1 - y);
     }
     tool.last = c;
   }
   function traced() {
-    tool.last = -1; toast(tool.cells.length ? `${hit()}で決定します。続けてなぞると追加できます` : tool.type === 'fence' ? 'ここには作れません。空いた土地か、できている柵をなぞってください' : '自国の近くの森か沼をなぞってください', 6000); panel();
+    tool.last = -1; toast(tool.cells.length ? `${hit()}で決定します。続けてなぞると追加できます` : 'ここには作れません。空いた土地か、できている柵をなぞってください', 6000); panel();
   }
-  function decide(more) {                              // 開拓と柵作りの決定
+  function decide(more) {                              // 柵作りと道作りの決定
     if (tool.type === 'fence') {
       const l = tool.cells, own = sel?.kind === 'army' && sel.n === 0 && (more || chain), m = own ? Sim.give(g, sel, { type: 'fence', cell: l[0], list: l }, true) : Sim.fenceCrew(g, 0, l);
       toast(m || (own ? (sel.queue.length ? `${l.length}マスの工事を予約しました` : `${l.length}マスの工事に向かいます`) : g.missed ? `${g.missed}マスは手が足りないか道がないため、残りだけ作ります` : `近くの兵士が${g.teams}組、柵作りに向かいます。部隊を選ぶとやめられます`)); return m ? panel() : setTool(null);
     }
-    const m = Sim.clear(g, 0, tool.cells); toast(m || (g.missed ? `${g.missed}マスへは道がないため、残りだけ開拓します` : `住民が${g.teams}組、開拓に向かいます。住民を選ぶとやめられます`)); return m ? panel() : setTool(null);
+    const m = Sim.buildWay(g, 0, tool.from, tool.to); toast(m || '住民が道の工事に向かいます。住民を選ぶとやめられます', 5000); return m ? panel() : setTool(null);
   }
   const fingers = new Map(); let moved = 0, gap = 0, slack = 7, pinched = false, seed = 0;
   cv.addEventListener('pointerdown', e => { if (e.button) return; cv.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.offsetX, e.offsetY]); moved = fingers.size > 1 ? 99 : 0; gap = 0; slack = e.pointerType === 'mouse' ? 7 : 16;
     if (fingers.size > 1) { if (drawing() && !pinched) { tool.cells.length = seed; tool.last = -1; } pinched = true; }     // 2本指は地図の移動。なぞりかけは無かったことにする
     else if (drawing()) { seed = tool.cells.length; tool.from = cellAt(e.offsetX, e.offsetY); if (!tool.cells.length) trace(tool.from); } });
   cv.addEventListener('pointermove', e => {
-    if (tool?.type === 'barrack' || tool?.type === 'plot') tool.hover = cellAt(e.offsetX, e.offsetY);
+    if (['barrack', 'plot', 'way'].includes(tool?.type)) tool.hover = cellAt(e.offsetX, e.offsetY);
     const p = fingers.get(e.pointerId); if (!p) return; if (pinched && fingers.size === 1) { fingers.set(e.pointerId, [e.offsetX, e.offsetY]); return; } if (drawing() && fingers.size === 1) { moved += Math.abs(e.offsetX - p[0]) + Math.abs(e.offsetY - p[1]); fingers.set(e.pointerId, [e.offsetX, e.offsetY]); if (moved <= slack) return; if (tool.last < 0) trace(tool.from); return trace(cellAt(e.offsetX, e.offsetY)); } const dx = e.offsetX - p[0], dy = e.offsetY - p[1]; moved += Math.abs(dx) + Math.abs(dy); fingers.set(e.pointerId, [e.offsetX, e.offsetY]);
     if (moved > slack) { aimCam = null; cam.x -= dx / cam.z / fingers.size; cam.y -= dy / cam.z / fingers.size; }
     if (fingers.size === 2) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap) zoom(d / gap, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); gap = d; }
@@ -808,22 +1003,27 @@ $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), al
     const busy = sel.hold || sel.path.length || sel.job; sel = null; chain = false; toast(busy ? '命令を決定しました。次の部隊を選べます' : '選択を外しました。次の部隊を選べます'); panel();
   }
   function cancel() {
+    if (tool?.type === 'way' && tool.from >= 0) { if (tool.plan) Object.assign(tool, { plan: null, to: -1, cells: [] }); else tool.from = -1; tool.trial = null; tool.seen = -1; toast('選び直せます'); return panel(); }
     if (tool?.cells?.length) { tool.cells = []; tool.ready = false; toast('選び直せます'); return panel(); }
     if (tool) { toast('取り消しました'); return setTool(null); }
     if (sel?.kind === 'worker' && sel.n === 0 && !sel.done) return quit(sel);
     if (sel?.kind === 'army' && sel.n === 0 && (sel.hold || sel.path.length || sel.job)) { if (Sim.stop(g, sel, true)) { toast('最後に予約した命令を取り消しました'); return panel(); } toast(modeOf(sel) === 'manual' ? '命令を取り消しました' : '命令を取り消しました。部隊はモードの動きに戻ります'); return panel(); }
-    if (!sel) setTray(null); sel = null; panel();
+    if (!sel) { if (!$('set').hidden) return setup(false); opened = false; picked = false; } sel = null; panel();
   }
-  const start = () => { if (!g.s.over) { if (!g.s.day) { if (tool) tool = null; show('kuni'); setTray(null); } playing = true; panel(); } };
+  const start = () => { if (!g.s.over) { if (!g.s.day) { if (tool) tool = null; tab = 'kuni'; opened = false; } playing = true; panel(); } };
   $('ok').onclick = settleOrder; $('undo').onclick = cancel;
   $('begin').onclick = start; $('pause').onclick = () => { if (playing) { playing = false; panel(); } else start(); };
-  document.querySelectorAll('[data-speed]').forEach(e => e.onclick = () => { rate = +e.dataset.speed; start(); });
+  // 速さは4段階。−を押し続けると止まる
+  const RATES = [2, 6, 14, 40], PACE = ['停止', 'とても遅い', '遅い', '普通', '速い'], pace = () => RATES.reduce((a, v, i) => Math.abs(v - rate) < Math.abs(RATES[a - 1] - rate) ? i + 1 : a, 1);
+  const gear = k => { if (k < 1) { playing = false; return panel(); } rate = RATES[Math.min(k, RATES.length) - 1]; start(); };
+  $('slower').onclick = () => gear(playing ? pace() - 1 : 0); $('faster').onclick = () => gear(playing ? pace() + 1 : 1);
   $('zoomin').onclick = () => zoom(1.4); $('zoomout').onclick = () => zoom(1 / 1.4); $('lens').onclick = e => { lens = !lens; e.currentTarget.setAttribute('aria-pressed', lens); };
   $('tax').oninput = e => { me().tax = +e.target.value; panel(); }; $('draft').oninput = e => { me().draft = +e.target.value; panel(); };
-  $('royals').onclick = e => { const b = e.target.closest('[data-royal]'); if (!b) return; const id = +b.dataset.royal; tool?.id === id ? setTool(null) : setTool({ type: 'royal', id }, '置き場所の村・城・部隊を選んでください。黄色い輪の中は幸福が上がり、白い線の中で住民が土地を広げます'); };
+  $('moves').onclick = e => { if (e.target.closest('[data-shift]')) return shift(grp); const b = e.target.closest('[data-royal]'); if (!b) return; const id = +b.dataset.royal; tool?.id === id ? setTool(null) : setTool({ type: 'royal', id }, '置き場所の村・城・部隊を選んでください。黄色い輪の中は幸福が上がり、白い線の中で住民が土地を広げます'); };
   $('bridge').onclick = () => { if (tool?.type === 'bridge') return setTool(null); const r = Sim.reach(g, Sim.home(g, 0).cell, 0).cost, show = []; for (let c = 0; c < M * M; c++) if (g.s.terr[c] === Terrain.RIVER && known(c) && !g.s.bridge[c] && [1, -1, M, -M].some(d => r[c + d] < 1e9)) show.push(c); setTool({ type: 'bridge', show }, '橋を架ける川を選んでください'); };
   $('barrack').onclick = () => tool?.type === 'barrack' && !tool.move ? setTool(null) : setTool({ type: 'barrack', hover: -1 }, '兵舎を建てる場所を選んでください');
-  $('clear').onclick = () => tool?.type === 'clear' ? setTool(null) : setTool({ type: 'clear', cells: [], last: -1, map: Sim.clearable(g, 0) }, '開拓する森と沼をなぞってください');
+  $('clear').onclick = () => { const on = !!me().idle; Sim.digging(g, 0, on); toast(on ? '開拓をオンにしました。住民が、王たちの近くの森と沼から順に開きます' : '開拓をオフにしました。森と沼はそのまま残ります', 4000); panel(); };
+  $('way').onclick = () => tool?.type === 'way' ? setTool(null) : setTool({ type: 'way', from: -1, to: -1, hover: -1, seen: -1, cells: [] }, '道の始点を選んでください');
   $('plot').onclick = () => tool?.type === 'plot' ? setTool(null) : setTool({ type: 'plot', hover: -1 }, '村を作りたい場所を選んでください');
   $('fence').onclick = () => tool?.type === 'fence' ? setTool(null) : setTool({ type: 'fence', cells: [], last: -1 }, '柵を作る所をなぞってください');
   $('share').oninput = e => { Sim.setShare(g, me(), grp, +e.target.value); panel(); }; $('share').onchange = () => { Sim.allot(g, me(), true); panel(); };
@@ -833,15 +1033,14 @@ $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), al
     if (b.move) { const back = Sim.stayBarrack(g, id); toast(`兵舎の移動をやめました。${back ? `${Math.round(back)}が戻りました` : ''}`); return panel(); }
     setTool({ type: 'barrack', move: id, hover: -1 }, `兵舎${b.no}を移す場所を選んでください`);
   }
-  $('moveb').onclick = $('movet').onclick = () => shift(grp);
   // 兵舎の取り壊し: 押し間違えないように、2回押すと取り壊す
-  for (const id of ['razeb', 'razet']) $(id).onclick = () => {
+  $('razet').onclick = () => {
     const b = g.s.barracks.find(b => b.id === grp && !b.n); if (!b) return;
     if (razing.id !== grp || performance.now() > razing.till) { razing = { id: grp, till: performance.now() + 4000 }; setTimeout(panel, 4050); toast(`兵舎${b.no}を取り壊します。もう一度押すと決まります`, 4000); return panel(); }
     razing = { id: 0, till: 0 }; Sim.removeBarrack(g, b.id); if (sel === b) sel = null; grp = 0; toast(`兵舎${b.no}を取り壊しました。兵士は近い拠点の軍に入ります`); panel();
   };
   $('lean').oninput = e => { me().lean = 100 - e.target.value; panel(); };
-  $('groups').onclick = e => { const b = e.target.closest('[data-grp]'); if (!b) return; grp = +b.dataset.grp; const o = Sim.bases(g, 0).find(b => b.id === grp); if (o) lookAt(X(o.cell), Y(o.cell)); panel(); };
+  $('groups').onclick = e => { const b = e.target.closest('[data-grp]'); if (!b) return; const id = +b.dataset.grp; if (id === grp && picked) { picked = false; return panel(); } grp = id; picked = true; const o = Sim.bases(g, 0).find(b => b.id === grp); if (o) lookAt(X(o.cell), Y(o.cell)); panel(); };
   const force = () => Sim.bases(g, 0).find(b => b.id === grp)?.ref || me();
   $('joins').onclick = e => { const b = e.target.closest('[data-join]'); if (!b) return; const r = g.s.royals.find(r => r.id === +b.dataset.join), off = r.with === grp, m = Sim.join(g, r.id, off ? null : grp); toast(m || (off ? `${r.role}は軍を離れ、城へ戻ります` : `${r.role}が軍に加わります。同行する部隊は士気が上がります`)); panel(); };
   document.querySelectorAll('[data-tune]').forEach(t => { t.oninput = () => { const o = force(); (o.set ||= {})[t.dataset.tune] = +t.value; o.postTill = 0; panel(); }; t.onchange = () => { Sim.command(g, me()); panel(); }; });
@@ -858,9 +1057,7 @@ $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), al
     const to = e.target.closest('[data-base]'); if (to && sel) { Sim.rebase(g, sel, +to.dataset.base); toast('所属を移しました。新しい拠点へ向かいます'); return panel(); }
     const a = e.target.closest('[data-act]')?.dataset.act; if (!a) return;
     if (!sel) return; if (a === 'quit') return quit(sel);
-    if (a === 'raid') return pickRaid(sel.id); if (a === 'unraid') return stopRaid(sel.id);
-    if (a === 'move') return shift(sel.id);
-    if (a === 'raze') { Sim.removeBarrack(g, sel.id); sel = null; toast('兵舎をなくしました。兵士は近い拠点の軍に入ります'); return panel(); }
+        if (a === 'raze') { Sim.removeBarrack(g, sel.id); sel = null; toast('兵舎をなくしました。兵士は近い拠点の軍に入ります'); return panel(); }
     if (a === 'halt') { sel.job = null; sel.path = []; toast(sel.queue?.length ? '工事をやめました。次の命令へ進みます' : '工事をやめました'); if (!sel.queue?.length) sel.hold = false; return panel(); }
     if (a === 'chain') { chain = !chain; toast(chain ? '行き先や柵を続けて選ぶと、順番に行います' : '次の命令は、今の命令と入れ替わります'); return panel(); }
     if (a === 'clearq') { sel.queue = []; toast('予約をすべて取り消しました'); return panel(); }
@@ -883,26 +1080,39 @@ $('groups').classList.toggle('wide', all.some(b => b.seat)); put($('groups'), al
   $('map').addEventListener('pointerdown', e => { $('map').setPointerCapture(e.pointerId); look(e); }); $('map').addEventListener('pointermove', e => { if (e.buttons) look(e); });
   $('log').onclick = e => { const c = e.target.closest('[data-cell]')?.dataset.cell; if (c) lookAt(X(+c), Y(+c)); };
   addEventListener('keydown', e => {
-    if (e.target.matches('input') || document.querySelector('dialog[open]')) return;
+    if (e.target.matches('input') || document.querySelector('dialog[open]') || !$('title').hidden) return;
     if (e.key === ' ' && !e.target.matches('button')) { e.preventDefault(); $('pause').click(); } else if (e.key === 'Escape') cancel(); else if (e.key === 'Enter' && !e.target.matches('button')) settleOrder();
-    else if ('1234'.includes(e.key)) document.querySelectorAll('[data-speed]')[+e.key - 1].click();
-    else { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d && !e.target.matches('aside *, #cmd *, #tray *')) { const o = aimCam || cam; lookAt(o.x + d[0] * 90 / o.z, o.y + d[1] * 90 / o.z); } }
+    else if ('1234'.includes(e.key)) gear(+e.key); else if (e.key === '+' || e.key === ';') $('faster').click(); else if (e.key === '-') $('slower').click();
+    else { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d && !e.target.matches('aside *, #cmd *, #tray *, #set *')) { const o = aimCam || cam; lookAt(o.x + d[0] * 90 / o.z, o.y + d[1] * 90 / o.z); } }
   });
-  const fresh = () => 1 + Math.floor(Math.random() * 9999);
-  const mapName = () => `${Terrain.SHAPES[g.s.shape || 0]}・${Terrain.RELIEFS[g.s.relief || 0]}${g.s.scape ? '・' + Sim.SCAPES[g.s.scape] : ''}`;
+  const fresh = () => 1 + Math.floor(Math.random() * 9999), stage = () => g?.s.stage ? Stages.LIST[g.s.stage.id] : null;
+  const mapName = () => stage() ? `${Stages.REGIONS[stage().region].name}「${stage().name}」、難易度${stage().level}` : `${Terrain.SHAPES[g.s.shape || 0]}・${Terrain.RELIEFS[g.s.relief || 0]}${g.s.scape ? '・' + Sim.SCAPES[g.s.scape] : ''}`;
   const another = (shape, relief, scape = g?.s.scape || 0, all) => { $('end').close(); playing = false; if (g?.s.day) save(); wait(() => { begin(fresh(), shape, relief, scape); toast(`${mapName()}の地図です${all && !scape ? `。見た目は「${Look.THEMES[taste].name}」です` : ''}${['', '。領地の外では兵士が疲れやすくなります', '。道路の外では兵士の進みが遅くなります'][scape]}`, scape || all ? 6000 : undefined); }); };
   // おまかせ: 形、見た目、地勢、景観をすべて選び直す。見た目は、砂の王国と北方の森も入れた7つから、今と違うものを同じ割合で選ぶ
-  $('newmap').onclick = $('again2').onclick = () => {
+  // 惑星の地図(planet.js)とのつなぎ
+  const tint = () => { const c = document.createElement('canvas'); c.width = c.height = 80; const x = c.getContext('2d'); x.drawImage($('mini'), 0, 0, 80, 80); return c.toDataURL('image/webp', .7); };
+  let leaving = false;   // 惑星の地図を閉じて別のステージか続きを始めるところ。前の終わりの画面を開き直さない
+  const battle = id => { playing = false; leaving = true; $('end').close(); wait(() => { leaving = false; front(false); const kept = keep(); if (kept) try { localStorage.removeItem(KEY); } catch { } load(Stages.create(Sim, id)); toast(`${mapName()}。敵の都の城をすべて落とすと征服です`, 6000); }); };
+  const keep = () => { if (g?.s.day && !g.s.over) return g.s; try { const k = JSON.parse(localStorage.getItem(KEY)); return k?.ver === 6 && !k.over ? k : null; } catch { return null; } };
+  const planet = (view, id) => { playing = false; panel(); for (const d of ['intro', 'end']) $(d).close(); setup(false); Planet.open(view, id ?? stage()?.id); };
+  window.Realm = { battle, kept: keep, resume: () => { const k = keep(); if (!k || k === g.s) return; leaving = true; front(false); wait(() => { leaving = false; load(Sim.restore(k)); }); }, closed: () => { if (leaving) return; if (!$('title').hidden) front(true); else if (g.s.over) $('end').showModal(); else if (!g.s.day) { opened = true; panel(); } } };
+  $('toplanet').onclick = $('world').onclick = () => planet('stage'); $('annals').onclick = $('tannals').onclick = () => planet('rec'); $('totitle').onclick = () => { playing = false; if (g.s.day) save(); setup(false); panel(); front(true); };
+  // タイトル画面。出ている間は、うしろのゲームを操作できない
+  const front = on => { $('title').hidden = !on; document.querySelectorAll('body>:not(#title):not(dialog):not(script)').forEach(e => { e.inert = on; }); if (!on) return; const k = keep(), t = k?.stage && Stages.LIST[k.stage.id]; $('toplanet').textContent = '惑星の地図でステージを選ぶ'; for (const b of $('tbtn').children) b.disabled = false; $('tcont').hidden = !k; if (k) $('tcont').textContent = `続きから(${t ? t.name : '自由な地図'}、${k.day}日)`; };
+  $('tcont').onclick = () => { const k = keep(); front(false); if (k && k !== g.s) wait(() => load(Sim.restore(k))); }; $('thelp').onclick = () => $('help').click();
+  $('tfree').onclick = () => { if (g.s.day || stage()) wait(() => { begin(fresh(), 0, 0, 0); $('toast').textContent = ''; $('go').textContent = '王族を配置する'; $('intro').showModal(); }); else { $('go').textContent = '王族を配置する'; $('intro').showModal(); } };
+  $('newmap').onclick = $('again2').onclick = e => {
+    if (e?.currentTarget?.id === 'again2' && stage()) return planet('stage');
     const l = Object.keys(Look.THEMES).filter(id => id !== Look.id), id = l[Math.floor(Math.random() * l.length)], scape = Math.max(0, SCAPE.indexOf(id));
     if (!scape) { taste = id; try { localStorage.setItem(LOOK, taste); } catch { } }
     another(anyOther(Terrain.SHAPES, g?.s.shape), anyOther(Terrain.RELIEFS, g?.s.relief), scape, true);
   };
-  $('again').onclick = () => { $('end').close(); wait(() => begin(g.s.seed, g.s.shape, g.s.relief, g.s.scape)); };
+  $('again').onclick = () => { $('end').close(); if (stage()) battle(stage().id); else wait(() => begin(g.s.seed, g.s.shape, g.s.relief, g.s.scape)); };
   document.querySelectorAll('[data-shape]').forEach(b => b.onclick = () => another(+b.dataset.shape, g.s.relief || 0));
   document.querySelectorAll('[data-relief]').forEach(b => b.onclick = () => another(g.s.shape || 0, +b.dataset.relief));
   document.querySelectorAll('[data-scape]').forEach(b => b.onclick = () => another(g.s.shape || 0, g.s.relief || 0, +b.dataset.scape));
   $('help').onclick = () => { playing = false; $('go').textContent = '閉じる'; $('resume').hidden = true; panel(); $('intro').showModal(); };
-  $('go').onclick = () => { $('intro').close(); if (!g.s.day) { g.s.easy = $('easy').checked; $('seed').textContent = `${mapName()}、地形番号 ${g.s.seed}、敵の強さ ${g.s.easy ? 'やさしい' : '普通'}`; } };
+  $('go').onclick = () => { $('intro').close(); if ($('go').textContent !== '閉じる') front(false); if (!g.s.day && !stage()) { g.s.easy = $('easy').checked; $('seed').textContent = `${mapName()}、地形番号 ${g.s.seed}、敵の強さ ${g.s.easy ? 'やさしい' : '普通'}`; } };
 const per = (v, k) => v ? (v * k).toFixed(1).replace(/\.0$/, '') : '0';
   const terrTable = () => { const C = Sim.CLIME[g.s.scape || 0], v = k => +(k * C.pace).toFixed(2), gl = i => Sim.GLOOM[i] + C.gloom, we = i => Sim.WEAR[i] + C.wear; $('terr').innerHTML = '<tr><th>地形</th><th>速さ</th><th>守り</th><th>士気/10日</th><th>兵/10日</th></tr>' + Terrain.NAMES.map((n, i) => i === Terrain.FORD ? '' : `<tr><td>${n}</td>${Sim.SPEED[i] ? `<td>${v(Sim.SPEED[i])}</td><td>${Sim.GUARD[i]}</td><td>${gl(i) ? '-' + per(gl(i), 10) : 0}</td><td>${we(i) ? '-' + per(we(i), 1000) + '%' : 0}</td>` : `<td colspan="4">${i === Terrain.RIVER ? '橋がないと通れない' : '通れない'}</td>`}</tr>`).join('') + [1, 2, 3].map(k => `<tr><td>${Sim.PAVED[k]}</td><td>${Sim.ROAD[k]}</td><td>地形と同じ</td><td>0</td><td>0</td></tr>`).join('') + '<tr><td>橋</td><td>道路と同じ</td><td>0.7</td><td>0</td><td>0</td></tr>'; };
 
@@ -916,20 +1126,26 @@ const per = (v, k) => v ? (v * k).toFixed(1).replace(/\.0$/, '') : '0';
     try { await Look.use(id); } catch { toast('見た目の絵を読み込めませんでした。アーケードで表示します', 6000); if (Look.id !== 'arcade') await Look.use('arcade'); tell = false; }
     mistOf = null; if (g) { landKey = ''; sig = null; chunks = new Map(); } markLook(); if (tell) { toast(`見た目を「${Look.THEMES[Look.id].name}」にしました`); taste = Look.id; try { localStorage.setItem(LOOK, taste); } catch { } }
   }
-  async function dress() { const now = g, id = SCAPE[g.s.scape || 0] || taste; if (Look.id !== id) { await wear(id); if (g !== now) dress(); } }   // 地図の景観に見た目を合わせる
-  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { if (g.s.scape) toast(`${Sim.SCAPES[g.s.scape]}の地図では、見た目は変えられません`); else if (b.dataset.look !== Look.id) { toast('見た目を変えています…'); setTimeout(() => wear(b.dataset.look, true), 40); } });
-  function load(next) { g = next; Look.reset(g); peek = -1; plotted = ''; landKey = ''; landNext = 0; sig = null; dirty = new Set(); seenAt.clear(); before.clear(); ghosts = []; flying = []; aimCam = null; grp = 0; sel = null; tool = null; playing = false; debt = 0; chunks = new Map(); shade = bucket = null; far = layer(SIZE / OV); farLand = layer(SIZE / OV); paintTerrain(far, 0, 0, [0, 0, SIZE, SIZE], OV); show('kuni'); backTo = null; const c = Sim.home(g, 0)?.cell ?? M * M / 2; cam = { x: X(c), y: Y(c), z: Math.max(least(), 1.25) }; $('seed').textContent = `${mapName()}、地形番号 ${g.s.seed}、敵の強さ ${g.s.easy ? 'やさしい' : '普通'}`; document.querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shape === (g.s.shape || 0))); document.querySelectorAll('[data-relief]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.relief === (g.s.relief || 0))); document.querySelectorAll('[data-scape]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.scape === (g.s.scape || 0))); document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-disabled', !!g.s.scape)); terrTable(); dress(); panel(); setTray(g.s.day ? null : 'court'); }
-  function begin(seed, shape = 0, relief = 0, scape = 0) { load(Sim.create(seed, $('easy').checked, shape, relief, scape)); }
+  const lookOf = t => { const id = Stages.REGIONS[t.region].look; return Look.THEMES[id] ? id : SCAPE[g.s.scape || 0] || 'evening'; };
+  async function dress() { const now = g, id = stage() ? lookOf(stage()) : SCAPE[g.s.scape || 0] || taste; if (Look.id !== id) { await wear(id); if (g !== now) dress(); } }   // 地図の景観に見た目を合わせる
+  document.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { if (stage()) toast('ステージの見た目は、地方ごとに決まっています'); else if (g.s.scape) toast(`${Sim.SCAPES[g.s.scape]}の地図では、見た目は変えられません`); else if (b.dataset.look !== Look.id) { toast('見た目を変えています…'); setTimeout(() => wear(b.dataset.look, true), 40); } });
+  function load(next) { g = next; Look.reset(g); peek = -1; plotted = ''; landKey = ''; landNext = 0; sig = null; dirty = new Set(); seenAt.clear(); before.clear(); ghosts = []; flying = []; aimCam = null; grp = 0; sel = null; tool = null; playing = false; debt = 0; chunks = new Map(); shade = bucket = null; far = layer(SIZE / OV); farLand = layer(SIZE / OV); paintTerrain(far, 0, 0, [0, 0, SIZE, SIZE], OV); tab = g.s.day ? 'kuni' : 'gun'; opened = !g.s.day && !small.matches; picked = !g.s.day; span = false; back = lead = null; pied = ''; const c = Sim.home(g, 0)?.cell ?? M * M / 2; cam = { x: X(c), y: Y(c), z: Math.max(least(), 1.25) }; $('seed').textContent = `${mapName()}、地形番号 ${g.s.seed}、敵の強さ ${g.s.easy ? 'やさしい' : '普通'}`; document.querySelectorAll('[data-shape]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.shape === (g.s.shape || 0))); document.querySelectorAll('[data-relief]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.relief === (g.s.relief || 0))); document.querySelectorAll('[data-scape]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.scape === (g.s.scape || 0))); document.querySelectorAll('[data-loose]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.loose === (g.s.loose || 0))); document.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-disabled', !!(g.s.scape || g.s.stage))); terrTable(); dress(); panel(); }
+  function begin(seed, shape = 0, relief = 0, scape = 0, loose = 1) { load(Sim.create(seed, $('easy').checked, shape, relief, scape, loose)); }
   const anyOther = (list, now) => { const l = list.map((_, i) => i).filter(i => i !== (now || 0)); return l[Math.floor(Math.random() * l.length)]; };
   function save() { try { if (g.s.over) localStorage.removeItem(KEY); else if (g.s.day) localStorage.setItem(KEY, JSON.stringify(g.s)); } catch { } savedDay = g.s.day; }
   document.addEventListener('visibilitychange', () => { if (document.hidden && g) save(); });
   let last = 0, lastPanel = 0;
+  function stageEnd() {
+    playing = false; save(); panel(); const t = stage(), win = g.s.over === 'win', f = Stages.feats(g); let map = ''; try { map = tint(); } catch { } const { run, first, total, saved } = Planet.finish(g, map);
+    $('endt').textContent = win ? `${t.name}を征服` : '紅の国は滅びた'; $('endp').textContent = win ? `${run.day}日で${Stages.REGIONS[t.region].name}の「${t.name}」を征服しました。${first ? `惑星の領地は、これで100のうち${total}です。` : ''}` : `${run.day}日で国が絶えました。王族を分けて置くと、城が落ちても国が残ります。`;
+    $('endr').textContent = (win ? `${Planet.stars(run.marks)} 征服${f.kin ? '、王族を守った' : ''}${f.edge ? '、失うより多くの兵を倒した' : ''}\n` : '') + (saved ? '征服の記録に残しました。' : '記録を保存できませんでした。'); $('again').textContent = 'このステージをもう一度'; $('again2').textContent = '惑星の地図へ'; $('end').showModal();
+  }
   function frame(now) {
     const dt = Math.min(.1, (now - last) / 1000); last = now;
     if (playing) {
-      debt += dt * rate; const t = performance.now(); while (debt >= 1 && performance.now() - t < 24) { remember(); Sim.step(g); debt--; if (g.s.over) break; } if (debt > 4) debt = 4;
+      debt += dt * rate; const t = performance.now(); while (debt >= 1 && performance.now() - t < 24) { remember(); Stages.step(Sim, g); debt--; if (g.s.over) break; } if (debt > 4) debt = 4;
       if (g.s.day - savedDay >= 100 || savedDay > g.s.day) save();
-      if (g.s.over) { playing = false; save(); $('endt').textContent = g.s.over === 'win' ? '三国を取った' : '紅の国は滅びた'; $('endp').textContent = g.s.over === 'win' ? `${g.s.day}日で統一しました。` : `${g.s.day}日で国が絶えました。王族を分けて置くと、城が落ちても国が残ります。`; $('end').showModal(); }
+      if (g.s.over && stage()) stageEnd(); else if (g.s.over) { playing = false; save(); $('endr').textContent = ''; $('again2').textContent = '別の地形で始める'; $('again').textContent = '同じ地形でもう一度'; $('endt').textContent = g.s.over === 'win' ? '三国を取った' : '紅の国は滅びた'; $('endp').textContent = g.s.over === 'win' ? `${g.s.day}日で統一しました。` : `${g.s.day}日で国が絶えました。王族を分けて置くと、城が落ちても国が残ります。`; $('end').showModal(); }
     }
     if (now - lastPanel > 200) { lastPanel = now; panel(); if (now > toastTill) $('toast').textContent = ''; }
     draw(now); requestAnimationFrame(frame);
@@ -938,11 +1154,11 @@ const per = (v, k) => v ? (v * k).toFixed(1).replace(/\.0$/, '') : '0';
   const boot = data => wait(async () => { await wear(taste); start0(data); });
   function start0(data) {
     $('toast').textContent = '';
-    if (data?.s?.ver === 6) { load(Sim.restore(data.s)); cam = data.cam; rate = data.rate; }
+    if (data?.s?.ver === 6) { load(Sim.restore(data.s)); cam = data.cam; rate = data.rate; front(false); }
     else {
-      const ask = /^#(\d+)-(\d)(?:-(\d))?(?:-([0-2]))?$/.exec(location.hash), any = l => Math.floor(Math.random() * l.length); ask ? begin(+ask[1], +ask[2], +(ask[3] || 0), +(ask[4] || 0)) : begin(fresh(), any(Terrain.SHAPES), any(Terrain.RELIEFS), any(Sim.SCAPES)); let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY)); } catch { }
-      if (kept?.ver === 6) { $('resume').hidden = false; $('resume').onclick = () => { $('intro').close(); wait(() => load(Sim.restore(kept))); }; }
-      $('intro').showModal();
+      const ask = /^#(\d+)-(\d)(?:-(\d))?(?:-([0-2]))?(?:-([01]))?$/.exec(location.hash), any = l => Math.floor(Math.random() * l.length); ask ? begin(+ask[1], +ask[2], +(ask[3] || 0), +(ask[4] || 0), +(ask[5] ?? 1)) : begin(fresh(), any(Terrain.SHAPES), any(Terrain.RELIEFS), any(Sim.SCAPES)); let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY)); } catch { }
+      if (kept?.ver === 6) { $('resume').hidden = false; $('resume').onclick = () => { $('intro').close(); front(false); wait(() => load(Sim.restore(kept))); }; }
+      if (ask) { front(false); $('intro').showModal(); } else front(true);   // 番号つきで開いたときは、その地図で始める
     }
     requestAnimationFrame(frame);
   }
