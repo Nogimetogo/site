@@ -394,3 +394,20 @@ body.is-reading .rw-go { display:none !important; }
 .rk-frame .rk-tile .rothkoscope__dots { margin-top:0; gap:2px; }
 .rk-frame .rk-tile .rothkoscope__dots i { width:8px; height:5px; }
 .rk-frame .rk-help-x { position:absolute; top:6px; right:10px; font-size:18px; line-height:1; color:var(--muted); }
+
+/* REGNOTAXIS（ゲーム）の紹介 */
+.read .game-kana { margin:-10px 0 0; color:var(--muted); font-size:13px; letter-spacing:.12em; }
+.read .game-tag { margin:6px 0 0; font-family:var(--serif); font-size:clamp(20px, 2.4vw, 28px); line-height:1.5; }
+.read .game-tag span { display:block; color:var(--muted); font-size:.68em; }
+.read .game-play { justify-self:start; min-width:180px; padding:15px 28px; background:#232321; color:#fbfaf7; font-size:16px; line-height:1.2; text-align:center; text-decoration:none; transition:background 180ms ease; }
+.read .game-play:hover, .read .game-play:focus-visible { background:#50504c; }
+.read .game-note { margin:0; color:var(--muted); font-size:12px; line-height:1.8; }
+.read .game-images { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:clamp(8px, 1.4vw, 20px); }
+.read .game-images figure:first-child { grid-column:1 / -1; }
+.read .game-images figure { background:none; }
+.read .game-images figcaption { padding:8px 0 4px; color:var(--muted); font-size:12px; line-height:1.6; }
+.read .game-h { margin:0 0 14px; color:var(--ink); font-size:14px; font-weight:500; }
+.read .game-images + .game-h { margin-top:clamp(40px, 6vw, 72px); }
+@media (max-width:700px) { .read .game-images:has(figcaption) { grid-template-columns:1fr; gap:18px; } }
+.read .game-origin { margin-top:48px; gap:6px; }
+.read .game-origin h3 { margin:0; color:var(--ink); font-size:14px; font-weight:500; }

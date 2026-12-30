@@ -30,6 +30,12 @@ window.SITE_READY = (async () => {
   // Ride × Wind：サイクルデータに風を重ねて ride 記録を自動で作るツール（ride-wind）。枠には直近の ride の地図と再生、作品ページはその ride の分析ページ
   works.push({ title: 'Ride × Wind', year: 'Cycle data', ride: true, summary: 'サイクルデータを風情報と重ね合わせて、自動で ride 記録を作成するツール。' });
 
+  // REGNOTAXIS：ブラウザで遊べるゲーム。説明は閲覧ウィンドウ、本体は games/regnotaxis/
+  works.push({ name: 'REGNOTAXIS', title: 'REGNOTAXIS', year: 'Game', game: './games/regnotaxis/', img: './assets/top-grid/regnotaxis.jpg',
+    summary: '王を自由に配置し、村を育て、領土を広げる箱庭型の国取りシミュレーション。',
+    pics: ['01-pc', '03-north', '04-sand'].map((f) => `./assets/games/regnotaxis/${f}.jpg`),
+    art: [['image-1-kingdom', '王国の全景', 'image-1-kingdom-phone'], ['image-2-village', '村を育てる'], ['image-3-battle', '敵と戦う']]  });
+
   let news = [];
   try {
     const html = await (await fetch(W.TOP_GRID_NEWS_SRC || './classic.html', { cache: 'no-cache' })).text();

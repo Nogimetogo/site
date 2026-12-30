@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>REGNOTAXIS レグノタクシス | Nogime togo</title>
+<meta name="description" content="王を自由に配置し、村を育て、領土を広げる箱庭型の国取りシミュレーション。パソコンでもスマホでも、ブラウザで遊べます。"><link rel="canonical" href="https://nogimetogo.com/games/regnotaxis/">
+<meta name="theme-color" content="#14211d"><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="REGNOTAXIS"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta property="og:site_name" content="Nogime togo"><meta property="og:type" content="website"><meta property="og:locale" content="ja_JP"><meta property="og:title" content="REGNOTAXIS レグノタクシス｜王を置く。国を育てる。"><meta property="og:description" content="王を自由に配置し、村を育て、領土を広げる箱庭型の国取りシミュレーション。パソコンでもスマホでも、ブラウザで遊べます。"><meta property="og:url" content="https://nogimetogo.com/games/regnotaxis/"><meta property="og:image" content="https://nogimetogo.com/games/regnotaxis/og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+
+<style>
+@font-face{font-family:"Zen Kaku Gothic New";font-weight:500;font-display:swap;src:url(fonts/zen-500.woff2?v=50a2124444) format("woff2")}@font-face{font-family:"Zen Kaku Gothic New";font-weight:700;font-display:swap;src:url(fonts/zen-700.woff2?v=0dd967c037) format("woff2")}@font-face{font-family:"Zen Kaku Gothic New";font-weight:900;font-display:swap;src:url(fonts/zen-900.woff2?v=a3c3864230) format("woff2")}
+#rules{margin-bottom:18px}#install{margin:0 0 14px}#install[hidden],#install [hidden]{display:none}
+:root{color-scheme:dark;--bg:#14211d;--card:#1e302a;--line:#35493f;--ink:#f1f3e6;--soft:#b4c2b2;--hot:#e4573d;--gold:#edc152}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}body{height:100dvh;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.5 "Zen Kaku Gothic New","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) 340px;overflow:hidden}
+main{position:relative;overflow:hidden;background:#33473a;touch-action:none}
+canvas{display:block;width:100%;height:100%;cursor:grab}
+canvas.aim{cursor:crosshair}
+aside>*{flex:none}aside{grid-row:1/3;grid-column:2}
+aside{overflow-y:auto;scrollbar-gutter:stable;padding:14px 16px 20px;display:flex;flex-direction:column;gap:14px;border-left:1px solid #0c1512}
+h1{font-size:20px;font-weight:900;margin:0;line-height:1.2}h2{font-size:15px;font-weight:700;margin:0 0 6px}
+button{font:inherit;font-weight:700;color:var(--ink);background:#2b4138;border:0;border-radius:6px;min-height:40px;padding:6px 12px;cursor:pointer}
+button:hover{background:#365145}button[aria-pressed=true]{background:var(--ink);color:#16221d}button.main{background:var(--hot);color:#fff}button.main:hover{background:#f06a50}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:6px;flex-wrap:wrap}.row button{flex:1 1 auto}
+.stats{display:grid;grid-template-columns:1.45fr repeat(3,minmax(0,1fr));gap:6px}
+.stats div{line-height:1.2}.stats b{display:block;font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}.stats span{font-size:13px;color:var(--soft);white-space:nowrap}.stats i{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}#graph{display:block;height:118px;cursor:crosshair;touch-action:pan-y}
+label.dial.fine{grid-template-columns:5.6em 30px minmax(0,1fr) 30px 3.4em;gap:6px;min-height:36px;font-size:14px}.fine button{padding:0;height:30px;min-height:0;line-height:1}.fine output{text-align:right}
+label.dial{display:grid;grid-template-columns:4em minmax(0,1fr) 3em;align-items:center;gap:8px;min-height:40px;font-weight:700}
+label.dial output{text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{touch-action:pan-y;width:100%;height:28px;accent-color:var(--gold);margin:0}
+.note{font-size:13px;color:var(--soft);margin:0}
+/* 説明が出る場所は、文の長さが変わっても大きさを変えない。入りきらないときは中だけを動かして読む */
+.fix{--n:2;height:calc(var(--n)*1.5em);overflow-y:auto}.n1{--n:1}.n3{--n:3}.n4{--n:4}.n5{--n:5}
+.fix,.say,#pick,#log{scrollbar-width:thin;scrollbar-color:#4a6357 transparent}
+#pick{background:var(--card);border-radius:8px;padding:10px 12px;height:164px;flex:none;overflow:hidden}
+#pick h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.say{height:118px;overflow-y:auto;font-size:14px;line-height:1.4}.say p{margin:0 0 3px}
+.bar{height:8px;border-radius:4px;background:#0f1a16;overflow:hidden}.bar i{display:block;height:100%}
+.nations{display:grid;gap:5px;font-size:13px}.nations>div{height:39px;display:grid;grid-template-columns:5em minmax(0,1fr) 7.5em;gap:8px;align-items:center}
+.nations span:last-child{white-space:nowrap;text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+#log{height:168px;overflow-y:auto;list-style:none;margin:0;padding:0;font-size:13px;color:var(--soft)}#log button{all:unset;cursor:pointer;display:block;width:100%;padding:3px 0}#log button:hover{color:var(--ink)}#log button:focus-visible{outline:2px solid var(--gold)}
+/* 画面の下: コマンド。見出しのアイコンを押すと、その中のコマンドが上に開く */
+#cmd{grid-row:2;grid-column:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 12px;border-top:1px solid #0c1512}
+#cmd .menu,#cmd .end,#cmd .time{display:flex;gap:4px;align-items:center}
+#day{width:4.9em;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+button[data-ic]{position:relative;display:grid;justify-items:center;align-content:center;gap:1px;width:68px;height:56px;padding:3px 0;line-height:1.2}
+button[data-ic] svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}button[data-ic] span{font-size:12px;white-space:nowrap}button[data-ic] small{font-size:12px;line-height:1.1;font-weight:500;font-variant-numeric:tabular-nums;color:var(--soft);min-height:1.1em}
+button[data-ic][aria-pressed=true] small{color:#3c4a40}button[data-ic]:hover small{color:inherit}
+button[data-ic=play] svg{fill:currentColor}.time button[data-ic]{width:36px;height:44px}.time button[data-ic] svg{width:22px;height:22px}
+#cmd button[aria-expanded=true]{background:var(--gold);color:#1b2219}
+#growv em{position:absolute;right:4px;top:3px;min-width:20px;padding:0 5px;border-radius:10px;background:var(--gold);color:#1b2219;font-style:normal;font-size:12px;line-height:18px;font-variant-numeric:tabular-nums}#growv em:empty{display:none}
+#ok:not(:disabled){background:var(--hot);color:#fff}#ok:not(:disabled):hover{background:#f06a50}
+#tray{position:absolute;left:192px;bottom:12px;max-width:calc(100% - 204px);background:#14211df2;border-radius:8px;padding:8px;max-height:calc(100% - 24px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}#tray[hidden],#tray>[hidden]{display:none!important}
+#tray>div{display:flex;flex-wrap:wrap;gap:4px;align-items:center}#tray button[data-ic]{width:70px}#tray [data-tray=make] button,#tray [data-tray=sel] button[data-ic]{height:68px}
+#tray .sp{width:10px;height:1px}.who{width:4.4em;text-align:center;font-size:15px;line-height:1.25}
+.faces{display:flex;gap:4px;flex-wrap:wrap}.faces button{display:grid;grid-template-columns:36px 9.4em;gap:8px;align-items:center;text-align:left;padding:5px 8px 5px 5px;height:56px}.faces svg{width:36px;height:36px}.faces span{overflow:hidden;line-height:1.25}.faces small{display:block;font-size:12px;font-weight:500;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.faces button[aria-pressed=true]{background:var(--gold);color:#1b2219}.faces button[aria-pressed=true] small{color:#3c4128}.faces button:hover small{color:inherit}#begin{height:56px}
+.baseline{display:flex;gap:4px;flex-wrap:wrap;align-items:center;flex-basis:100%;font-size:13px}.baseline button{min-height:32px;padding:2px 10px}
+.lean{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;min-height:40px;font-weight:700}
+.groups.wide button{font-size:14px}#groups.wide{grid-template-columns:repeat(3,minmax(0,1fr))}.groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:6px}.groups button{padding:5px 2px;white-space:nowrap;line-height:1.2;background:var(--card)}.groups button[aria-pressed=true]{background:var(--gold);color:#1b2219}.groups small{display:block;font-size:13px;font-weight:500}.groups .md{display:flex;justify-content:center;align-items:center;gap:3px;margin:3px auto 0;width:fit-content;padding:0 7px 0 5px;border-radius:9px;font-size:12px;font-style:normal;font-weight:700;line-height:18px;color:#fff;background:#4b5a52}.groups .md.attack{background:#c23f29}.groups .md.defend{background:#2c67a8}.groups .md svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.debt{color:#ff7a5c}
+.nations small{display:block;font-size:13px}
+#map{position:absolute;left:12px;bottom:12px;width:168px;height:168px;border:2px solid #14211d;border-radius:6px;overflow:hidden;cursor:pointer;touch-action:none}#mini{image-rendering:pixelated;cursor:pointer}#mist{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}#eye{position:absolute;border:2px solid #fff;pointer-events:none}#reach{position:absolute;border:2px dashed #ff6a4d;pointer-events:none}
+#toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:#14211df0;padding:9px 16px;border-radius:6px;font-weight:700;max-width:calc(100% - 32px);pointer-events:none}
+#tabs{display:none}
+#toast:empty{display:none}
+dialog{border:0;border-radius:10px;background:var(--bg);color:var(--ink);padding:24px 26px;width:min(520px,calc(100% - 32px));max-height:calc(100% - 32px)}
+dialog::backdrop{background:#0b1310b0}dialog h1{font-size:32px;margin-bottom:10px}.name{margin-bottom:12px}.name h1{outline:0;letter-spacing:.08em;margin:0;line-height:1.15}.name small,.name p{margin:0;font-size:12px;opacity:.75;letter-spacing:.06em}.name .tag{font-size:17px;font-weight:700;opacity:1;margin-top:8px}dialog ul{padding-left:1.2em;margin:0 0 18px}dialog li{margin-bottom:6px}
+details summary{cursor:pointer;font-weight:700;min-height:32px}details table{border-collapse:collapse;font-size:13px;width:100%}td,th{padding:3px 4px;text-align:right;border-bottom:1px solid var(--line)}td:first-child,th:first-child{text-align:left}
+/* スマホ: 縦は地図の下、横は地図の右に操作欄。見出しを切り替えて1つずつ出す */
+@media(max-width:680px),(max-height:520px){
+aside{border:0;border-top:1px solid #0c1512;padding:0 12px calc(12px + env(safe-area-inset-bottom));gap:10px;overscroll-behavior:contain;scrollbar-gutter:auto}aside h1{display:none}
+#head{position:sticky;top:0;z-index:1;background:var(--bg);padding:6px 0 4px}#head .stats div{display:flex;gap:4px;align-items:baseline;white-space:nowrap}#head .stats span{font-size:12px}#head .stats b{font-size:15px}
+#tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 40px;gap:4px;margin-top:4px}#tabs button{min-height:42px;padding:0;font-size:14px;background:var(--card)}#tabs button[aria-pressed=true]{background:var(--ink)}#tabs #fold{background:none}#tabs #fold[aria-pressed=true]{background:none;color:var(--ink);transform:rotate(180deg)}
+h2.wide{display:none}#head .stats i{width:8px;margin-right:3px}#trend{order:1}aside>[data-t]{display:none}aside[data-tab=kuni]>[data-t=kuni],aside[data-tab=gun]>[data-t=gun],aside[data-tab=sel]>[data-t=sel],aside[data-tab=info]>[data-t=info]{display:block}
+.fold aside{overflow:hidden;padding-bottom:0}.fold aside>:not(#head){display:none!important}
+#cmd{gap:4px 6px;padding:5px 6px}#cmd .menu,#cmd .end{gap:3px}button[data-ic],#cmd button[data-ic]{width:44px;height:46px}button[data-ic] svg{width:22px;height:22px}#cmd button[data-ic] span{font-size:11px;letter-spacing:-.06em}.time button[data-ic],#cmd .time button[data-ic]{width:34px}
+#tray{left:6px;right:6px;bottom:6px;max-height:calc(100% - 12px);max-width:none;padding:6px}main:has(#tray:not([hidden])) #map{visibility:hidden}#tray>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#tray button[data-ic],#tray [data-tray] button[data-ic]{width:auto;height:48px}#tray [data-tray=make] button[data-ic]{height:60px}#tray [data-tray=make],#tray [data-tray=more]{grid-template-columns:repeat(6,minmax(0,1fr))}#tray button[data-ic] span{font-size:11px;letter-spacing:-.04em}#tray small:empty{display:none}#tray .sp{display:none}#tray .who,#tray .faces,#tray .baseline{grid-column:1/-1;width:auto}.who{text-align:left;font-size:13px}.who br{display:none}
+.faces{flex-wrap:nowrap}.faces button{flex:1 1 0;grid-template-columns:26px minmax(0,1fr);gap:6px;height:46px;padding:4px 5px;font-size:14px}.faces svg{width:26px;height:26px}.faces small{font-size:11px}#begin{grid-column:1/-1;height:46px}
+#map{width:92px;height:92px;left:8px;bottom:8px}#toast{top:calc(8px + env(safe-area-inset-top));width:max-content;font-size:14px;padding:7px 12px;max-width:calc(100% - 24px)}
+#pick{height:auto;padding:8px 10px}.say{height:82px;font-size:13px}
+dialog{padding:18px 16px;width:calc(100% - 20px);max-height:calc(100% - 20px)}dialog h1{font-size:25px}dialog>.row{position:sticky;bottom:-18px;background:var(--bg);box-shadow:0 0 0 2px var(--bg);padding:8px 0 18px;margin-bottom:-18px}
+}
+@media(max-width:680px){#cmd{flex-wrap:wrap}#cmd .end{order:1}#cmd .menu{order:2;flex:1 1 100%}#cmd .menu button[data-ic]{flex:1 1 0;width:auto}body{grid-template:minmax(0,1fr) auto min(300px,40dvh)/minmax(0,1fr)}body.fold{grid-template-rows:minmax(0,1fr) auto auto}aside{grid-row:3;grid-column:1}}
+@media(max-height:520px) and (min-width:681px){body{grid-template:minmax(0,1fr) auto/minmax(0,1fr) 296px}#cmd,#cmd .menu{flex-wrap:nowrap}#cmd .menu button[data-ic],#cmd .end button[data-ic]{width:41px}#cmd .time button[data-ic]{width:29px}#day{position:absolute;left:8px;top:8px;width:auto;padding:4px 10px;border-radius:6px;background:#14211de0}#tray>div,#tray [data-tray=make],#tray [data-tray=more]{grid-template-columns:repeat(9,minmax(0,1fr))}#tray [data-tray=sel]{grid-template-columns:repeat(8,minmax(0,1fr))}#toast{max-width:calc(100% - 170px)}#tray [data-tray=court]{grid-template-columns:minmax(0,1fr) 84px}#tray [data-tray=court] .faces,#tray [data-tray=court] #begin{grid-column:auto}aside{border-top:0;border-left:1px solid #0c1512}body.fold{grid-template-columns:minmax(0,1fr) 210px}.fold #head .stats{grid-template-columns:1fr 1fr}.fold #tabs{grid-template-columns:repeat(3,minmax(0,1fr))}#map{width:76px;height:76px}}
+@media(max-height:520px) and (min-width:681px) and (max-width:860px){body{grid-template-columns:minmax(0,1fr) 262px}label.dial.fine{grid-template-columns:5.4em 26px minmax(0,1fr) 26px 3em;gap:4px;font-size:13px}}
+@media(max-width:400px){#day{width:3.7em;font-size:13px}#cmd{gap:4px 4px;padding:5px 4px}#cmd .time button[data-ic]{width:32px}#cmd .end button[data-ic]{width:42px}#cmd .time,#cmd .end{gap:3px}}
+@media(min-width:681px) and (max-width:860px) and (min-height:521px){.fix{--n:3}.n1{--n:2}.n3{--n:4}.n4{--n:5}.n5{--n:6}body{grid-template-columns:minmax(0,1fr) 288px}}
+@media(max-width:1240px) and (min-width:681px) and (min-height:521px){button[data-ic]{width:54px}button[data-ic] span{font-size:11px}.time button[data-ic]{width:30px}#cmd{gap:6px;padding:8px}}
+@media(max-width:860px) and (min-width:681px) and (min-height:521px){#cmd{flex-wrap:wrap}}
+@media(min-width:861px) and (max-width:1040px) and (min-height:521px){button[data-ic]{width:46px}.time button[data-ic]{width:25px}#cmd .menu,#cmd .end,#cmd .time{gap:3px}#day{width:3.9em;font-size:13px}}
+.grp{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-right:8px}#looks{display:contents}#looks [aria-disabled=true]{opacity:.5}#looks button{min-height:46px;padding:4px 10px;font-size:13px;line-height:1.2;white-space:nowrap}@media(max-width:680px),(max-height:520px){.grp{display:contents}#tray #looks{display:grid;grid-column:1/-1;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}#tray #looks button{padding:4px 2px;font-size:clamp(11px,3.1vw,13px);width:auto}}
+</style><style>#intro header.name{position:relative}#intro .back{position:absolute;right:0;top:-10px;padding:10px 0;color:var(--soft);font-size:13px;text-decoration:none}</style></head><body>
+<main>
+  <canvas id="view" tabindex="0" aria-label="地図。部隊や村を選び、行き先を選ぶ"></canvas>
+  <div id="map" aria-hidden="true"><canvas id="mini" width="160" height="160"></canvas><canvas id="mist"></canvas><i id="reach" hidden></i><i id="eye"></i></div>
+  <div id="tray" hidden>
+    <div data-tray="make" role="group" aria-label="作る"><button id="bridge" data-ic="bridge" title="橋を架ける。川を選ぶと、近くの住民が工事に行きます"><span>橋</span><small>80</small></button><button id="barrack" data-ic="barrack" title="兵舎を建てる。兵士が集まる拠点になります"><span>兵舎</span><small>150</small></button><button id="fence" data-ic="fence" title="柵を作る。なぞって決定すると、近くの兵士が向かいます"><span>柵</span><small>20から</small></button><button id="repair" data-ic="repair" aria-pressed="true" title="壊された柵を兵士が自動で直す"><span>自動修復</span><small id="repairn">オン</small></button><button id="clear" data-ic="clear" title="森と沼を開拓する。なぞって決定すると、住民が向かいます"><span>開拓</span><small>60から</small></button><button id="plot" data-ic="plot" title="村を作る。選んだ場所へ住民が優先して向かいます"><span>村</span><small>15</small></button><button id="unplot" data-ic="unplot" title="村を作る場所の指定をすべて外す"><span>指定を外す</span><small id="plotn"></small></button></div>
+    <div data-tray="army" role="group" aria-label="軍勢"><b class="who" id="armyw"></b><i class="sp"></i><button data-mode="attack" data-ic="attack" title="攻めモード"><span>攻め</span></button><button data-mode="defend" data-ic="defend" title="守りモード"><span>守り</span></button><button data-mode="manual" data-ic="manual" title="手動。命令した所へだけ動く"><span>手動</span></button><i class="sp"></i><button data-form="ring" data-ic="ring" title="領地の周囲に並べる"><span>周囲</span></button><button data-form="spread" data-ic="spread" title="領地の中に小さく散らばらせる"><span>分散</span></button><button data-form="mass" data-ic="mass" title="拠点に駐留させる"><span>駐留</span></button><i class="sp"></i><button id="raid" data-ic="raid" title="この拠点の軍で攻める村を選ぶ"><span>村を攻める</span></button><button id="unraid" data-ic="unraid" title="攻めをやめて戻る" disabled><span>攻め中止</span></button><button id="movet" data-ic="movebar" title="選んでいる兵舎を別の場所へ移す" disabled><span>兵舎を移す</span></button><button id="razet" data-ic="raze" title="選んでいる兵舎を取り壊す" disabled><span>取り壊す</span></button><button id="same" data-ic="same" title="すべての軍を、この拠点と同じ動きにする" disabled><span>全軍同じに</span></button><i class="sp"></i><div class="faces" id="joins"></div></div>
+    <div data-tray="court" role="group" aria-label="王族"><div class="faces" id="royals"></div><button id="begin" class="main">始める</button></div>
+    <div data-tray="sel" role="group" aria-label="選んだものへの命令" id="orders"></div>
+    <div data-tray="more" role="group" aria-label="表示とその他"><div class="grp"><b class="who">新しい<br>地図</b><button id="newmap" data-ic="newmap" title="形、見た目、地勢、景観をすべてランダムに選んで、別の地図で始める"><span>おまかせ</span></button><button data-shape="0" data-ic="m0" title="端まで陸の広い大陸"><span>大陸</span></button><button data-shape="1" data-ic="m1" title="海に囲まれた大きな島"><span>島</span></button><button data-shape="2" data-ic="m2" title="細長く曲がった島"><span>三日月</span></button><button data-shape="3" data-ic="m3" title="四つの半島が中央でつながる"><span>四つの半島</span></button><button data-shape="4" data-ic="m4" title="真ん中が海の、輪の形の陸"><span>内海</span></button></div><div class="grp"><b class="who">見た目</b><div id="looks" role="group" aria-label="マップの見た目"></div></div><div class="grp"><b class="who rel">地勢</b><button data-relief="0" data-ic="r0" title="平地、森、山がほどよく混ざる"><span>標準</span></button><button data-relief="1" data-ic="r1" title="平地が広い。村が増えやすく、守りにくい"><span>平原</span></button><button data-relief="2" data-ic="r2" title="山と急斜面が多い。谷が通り道になる"><span>山岳</span></button><button data-relief="3" data-ic="r3" title="陸の半分ほどが森。兵士の進みが遅い"><span>深い森</span></button><button data-relief="4" data-ic="r4" title="あちこちに湖がある。湖は渡れない"><span>湖沼</span></button><button data-relief="5" data-ic="r5" title="川沿いが崖になる。橋を架けられる所が限られる"><span>峡谷</span></button></div><div class="grp"><b class="who rel">景観</b><button data-scape="0" data-ic="c0" title="兵士への特別な影響はない。見た目を選べる"><span>標準</span></button><button data-scape="1" data-ic="c1" title="砂漠。領地の外では兵士が疲れやすく、道路の外では士気も下がる"><span>砂の王国</span></button><button data-scape="2" data-ic="c2" title="雪原。道路の外では兵士の進みが3割遅い"><span>北方の森</span></button></div><div class="grp"><button id="zoomin" data-ic="zoomin" title="拡大"><span>拡大</span></button><button id="zoomout" data-ic="zoomout" title="縮小"><span>縮小</span></button><button id="lens" data-ic="lens" aria-pressed="false" title="村ごとの幸福を地図に出す"><span>幸福を見る</span></button><button id="help" data-ic="help" title="遊び方"><span>遊び方</span></button></div></div>
+  </div>
+  <div id="toast" role="status"></div>
+</main>
+<nav id="cmd" aria-label="コマンド">
+  <div class="time"><div id="day">0日</div><button id="pause" data-ic="pause" aria-label="一時停止" title="一時停止(スペースキー)"></button><button data-speed="2" data-ic="s1" aria-label="とても遅い" title="とても遅い(1)"></button><button data-speed="6" data-ic="s2" aria-label="遅い" title="遅い(2)"></button><button data-speed="14" data-ic="s3" aria-label="普通" title="普通(3)"></button><button data-speed="40" data-ic="s4" aria-label="速い" title="速い(4)"></button></div>
+  <div class="menu"><button id="growv" data-ic="grow" title="村を発展させる" disabled><span>村を発展</span><em id="growc"></em></button><button data-open="make" data-ic="make" aria-expanded="false"><span>作る</span></button><button data-open="army" data-ic="army" aria-expanded="false"><span>軍勢</span></button><button data-open="court" data-ic="court" aria-expanded="false"><span>王族</span></button><button data-open="sel" data-ic="sel" aria-expanded="false" disabled><span>選択中</span></button><button data-open="more" data-ic="more" aria-expanded="false"><span>その他</span></button></div>
+  <div class="end"><button id="undo" data-ic="undo" title="取り消す(右クリック、Esc)" disabled><span>取り消し</span></button><button id="ok" data-ic="ok" title="決定(Enter)" disabled><span>決定</span></button></div>
+</nav>
+<aside>
+  <h1 lang="la" style="letter-spacing:.08em">REGNOTAXIS</h1>
+  <div id="head"><div class="stats" id="stats"></div><nav id="tabs"><button data-tab="kuni">国政</button><button data-tab="gun">軍勢</button><button data-tab="sel">選択</button><button data-tab="info">情勢</button><button id="fold" aria-label="操作欄をたたむ" aria-pressed="false">▾</button></nav></div>
+  <div data-t="kuni" id="trend"><canvas id="graph" role="img"></canvas></div>
+  <div id="pick" data-t="sel"></div>
+  <div data-t="kuni"><h2 class="wide">国政</h2>
+    <label class="dial">税率<input type="range" id="tax" min="0" max="30"><output id="taxo"></output></label>
+    <label class="dial">徴兵率<input type="range" id="draft" min="0" max="30"><output id="drafto"></output></label>
+    <label class="dial">開発<input type="range" id="lean" min="0" max="100" step="5" aria-label="開発。住民が土地開発に向かう割合。残りは武器の生産に向かう"><output id="leanv"></output></label>
+    <p class="note fix n2" id="leano"></p>
+    <p class="note fix n5" id="forecast"></p><p class="note fix n3" id="works"></p><p class="note fix n3" id="arms"></p>
+  </div>
+  <div data-t="gun"><h2>軍勢の動き</h2>
+    <div class="groups" id="groups"></div>
+    <label class="dial fine">置く割合<button type="button" data-nudge="share" data-by="-1" aria-label="置く割合を下げる">−</button><input type="range" id="share" min="0" max="100" step="1" aria-label="選んだ拠点に置く兵士の割合"><button type="button" data-nudge="share" data-by="1" aria-label="置く割合を上げる">＋</button><output id="shareo"></output></label>
+    <p class="note fix n1" id="sharew"></p>
+    <p class="note fix n4" id="order"></p>
+    <label class="dial fine"><span id="huntw">迎撃の範囲</span><button type="button" data-nudge="hunt" data-by="-1" aria-label="迎撃の範囲を下げる">−</button><input type="range" id="hunt" min="4" max="60" step="1" data-tune="hunt" aria-label="敵に気づいて迎え撃つ距離"><button type="button" data-nudge="hunt" data-by="1" aria-label="迎撃の範囲を上げる">＋</button><output id="hunto"></output></label>
+    <label class="dial fine">1部隊の人数<button type="button" data-nudge="size" data-by="-5" aria-label="1部隊の人数を下げる">−</button><input type="range" id="size" min="10" max="200" step="5" data-tune="size" aria-label="配置するときの1部隊の人数"><button type="button" data-nudge="size" data-by="5" aria-label="1部隊の人数を上げる">＋</button><output id="sizeo"></output></label>
+    <label class="dial fine">攻める条件<button type="button" data-nudge="odds" data-by="-5" aria-label="攻める条件を下げる">−</button><input type="range" id="odds" min="80" max="300" step="5" data-tune="odds" aria-label="攻めモードで、相手の何倍の兵士をそろえて攻めるか"><button type="button" data-nudge="odds" data-by="5" aria-label="攻める条件を上げる">＋</button><output id="oddso"></output></label>
+    <label class="dial fine">攻めに出す<button type="button" data-nudge="sortie" data-by="-1" aria-label="攻めに出すを下げる">−</button><input type="range" id="sortie" min="10" max="100" step="1" data-tune="sortie" aria-label="攻める村を選んだときに出す兵士の割合"><button type="button" data-nudge="sortie" data-by="1" aria-label="攻めに出すを上げる">＋</button><output id="sortieo"></output></label>
+    <p class="note fix n2" id="barracks"></p>
+    <div class="row"><button id="moveb" disabled>兵舎を移す</button><button id="razeb" disabled>兵舎を取り壊す</button></div><div class="row"><button id="untune" disabled>細かい設定を標準に戻す</button></div><p class="note fix n2" id="raidw" style="margin-top:8px"></p></div>
+  <div data-t="info"><h2>4か国の力</h2><div class="nations" id="nations"></div></div>
+  <div data-t="info"><h2>できごと</h2><ul id="log"></ul></div>
+  <details data-t="info"><summary>地形の効果</summary><table id="terr"></table><p class="note">高い所から攻めると攻撃が2割増え、低い所からは2割減ります。橋や谷では一度に70人までしか戦えません。城壁の内側では、外からの攻撃による損害が約4割減ります。</p></details>
+  <p data-t="info" class="note" id="seed"></p>
+  <p data-t="info" class="note">&copy; 2026 Nogime togo. 書体は Zen Kaku Gothic New (SIL Open Font License 1.1)。</p>
+</aside>
+<dialog id="intro"><header class="name"><small lang="en">nogimetogo presents</small><a class="back" href="../../">← サイトに戻る</a><h1 tabindex="-1" autofocus lang="la">REGNOTAXIS</h1><p>レグノタクシス</p><p class="tag">王を置く。国を育てる。</p><p lang="en">Place a King. Grow a Kingdom.</p></header><label style="display:flex;gap:10px;align-items:center;min-height:44px;margin-bottom:8px"><input type="checkbox" id="easy" checked style="width:20px;height:20px;accent-color:var(--gold)">敵をやさしくする(1000日まで攻めてこない)</label><ul>
+<li>紅の国の王になり、蒼、紫、琥珀の三つの国を滅ぼすと勝ちです。王と王族がいなくなると負けです。</li>
+<li>住民は自分で村を増やし、税を納めます。「税率」と「徴兵率」のつまみで、国の育ち方が決まります。</li>
+<li>人口がいっぱいになった村は、画面の下の「村を発展」で大きくします。</li>
+<li>王、世継ぎ、王族は、村に置くと住民の幸福が上がり、部隊に付けると兵士の士気が上がります。</li>
+<li>兵士が集まったら「軍勢」で攻めと守りを決めるか、部隊を選んで行き先を選びます。</li>
+<li>スマホでは、1本指で地図を動かし、2本指で拡大と縮小ができます。</li>
+</ul>
+<details id="rules"><summary>くわしい規則</summary><ul>
+<li>コマンドは画面の下にまとまっています。「作る」「軍勢」「王族」「選択中」「その他」のアイコンを押すと、中のコマンドが上に開き、もう一度押すと畳めます。右側には、つまみと国のデータが出ます。アイコンに矢印を合わせると説明が出ます。</li>
+<li>スマホでは、1本指で地図を動かし、2本指で拡大と縮小ができます。柵や開拓をなぞる間は、2本指で地図を動かします。</li>
+<li>住民は自分で村を増やし、税を納め、村と村を行き来します。人口が満員になった村は、周りの空いた土地に新しい村を作り、土地がなければ近くの森と沼を平地に変えます。自動で広がるのは、王のいる場所から24マス、王族から16マス、世継ぎから10マス、兵舎のまわり3マスまでです。「王族」を開くと、その範囲が白い線で見えます。それより外へは、「村を作る」か「住民になる」で広げます。自動の村作りと、森と沼の開拓には、収入の30%を「開拓費」として取り分けて使います。</li>
+<li>「村を作る」で場所を選ぶと、そこを優先します。1か所ごとにお金がかかります。</li>
+<li>村、発展、橋、兵舎、柵、開拓、武器の値段は、日がたつほど上がります。1000日で始めの2倍、2000日で3倍です。早く作るほど安く済みます。敵国も同じです。</li>
+<li>住民には体力があります。平地なら60マスほどで使い切り、その先は歩くたびに人が倒れて、やがて全員いなくなります。道路では減り方が半分になり、山や沼では早く減ります。遠くへ広げるときは、途中に村や道路を作ってください。敵国も同じです。</li>
+<li>兵士の維持費が収入を上回ると、お金はマイナスになります。借金が増えるほど幸福と士気が下がり、兵士が逃げます。敵の国も同じです。</li>
+<li>人口がいっぱいになった村は、画面の下の「村を発展」で、小さな村から巨大都市まで12段階に育ちます。発展できるのは、王(24マス)、王族(16マス)、世継ぎ(10マス)のいる城の周りの村だけです。王たちが去ると、その城の周りの村は、今の段階のまま発展が止まります。敵国も同じです。次の段階へ進むには、段階に応じてお金がかかります(始めの値段で20から620)。発展が終わると、その村の幸福が15上がります。段階が1つ上がるごとに、その村の税収が1割ずつ増え、巨大都市では2.1倍です。工事中は人口が増えにくくなります。</li>
+<li>敵に攻め落とされた村や城は、取られるのではなく、住民ごと消えて空き地に戻ります。敵の国も同じです。跡地には、また村を作れます。</li>
+<li>道路は、町の発展に合わせて自動で少しずつ良くなります。はじめは細いけもの道で、両隣が村まで育つと土の道、宿場町で砂利道、町で石畳、都市で立派な石畳になります。1段階ずつ進み、良い道ほど速く歩けます。</li>
+<li>まだ開拓していない土地は霧に覆われています。村ができた所と、部隊や住民が歩いた所のまわりは霧が晴れ、その後は見えたままです。敵国も同じで、見つけていない村は攻められません。</li>
+<li>部隊を選んで行き先を選ぶと直接動かせ、右クリックか「取り消し」で命令を取り消せます。命令したあと右下の「決定」かEnterキーを押すと、その命令を残したまま次の部隊を選べます。「続けて命令する」を押すか、Shiftキーを押しながら選ぶと、命令を12個まで順番に予約できます。</li>
+<li>自国の領地にいる兵士は士気が上がり、戦いや疲れで離れた兵士の一部が部隊に戻ります。発展した村ほど早く、止まっていると移動中の2倍の早さで戻ります。</li>
+<li>王、王族、世継ぎ、兵舎のまわりの町は、育つと城壁で囲まれます。囲む範囲は、自動の土地開発の範囲と同じです。範囲の中の村の8割が段階4に届くと柵、段階8で石垣、段階12で櫓付き石垣になります。お金はかかりません。「王族」を開くと、範囲とあと何村かが地図に出ます。王、王族、世継ぎ、兵舎が移った後も残り、近くにほかの国の村ができても消えません。中心の城が落とされたり、中に自国の村がなくなると、少しずつ崩れます。</li>
+<li>幸福が高いほど人口は早く増えます。幸福60を1倍として、100なら2倍、40なら半分です。20を下回ると人口が減り、その状態が60日続くと、村は1つ前の発展段階に戻ります。</li>
+<li>すべての軍を守りモードのままにしていると、国じゅうの幸福が少しずつ上がります。400日で最大の20になります。どれかの軍を攻めモードか手動にするか、「村を攻める」を使うと、100日ほどで元に戻ります。</li>
+<li>戦いに負けると、国じゅうの幸福がすぐに下がり、しばらく戻りません。部隊が倒されるか敗走したときと、村や城を滅ぼされたときです。敵の国も同じです。</li>
+<li>自国の村の近くで敵の部隊を倒すか、敗走させるか、引き上げさせると、国じゅうの幸福がすぐに上がり、しばらく続きます。1回で1から5、合わせて最大15です。敵の国も同じです。</li>
+<li>敵の国は、はっきり勝てるときだけ攻めてきて、損害が大きいと引き上げます。村を滅ぼすと、その国は仕返しに来やすくなります。</li>
+<li>部隊を選んで「住民になる」を押すと、兵士はその場で解散します。空き地では近くに村を作り、自国の村では村の住民になります。徴兵率が高いままだと、村からまた兵士が集まります。</li>
+<li>王族と世継ぎを本城とは別の村に置くと、そこに建つ城も軍の拠点になります。「軍勢」で「世継ぎの城」などを選び、「置く割合」を上げると兵士が集まります。王族が城を移ると、軍の設定も一緒に移ります。</li>
+<li>兵舎か城の軍ごとに、攻める相手を決められます。「軍勢」の「村を攻める」を押して敵の村か城を選ぶと、所属する兵士が集まって攻めに行き、終わると戻ります。「軍勢」では、世継ぎと王族をその軍に加えることもできます。同行する部隊と、近くの味方の士気が上がります。ただし、部隊が敗れると捕らえられます。</li>
+<li>「軍勢の動き」は、城と兵舎ごとに細かく決められます。「迎撃の範囲」は、守りモードで敵を迎え撃つ距離です。攻めモードでは「遠征の範囲」に変わり、拠点からその距離までの敵の村、城、櫓へ攻めに出ます。櫓は、町の城壁の櫓と櫓付き石垣です。村や城へ向かう途中で櫓に射られると、人数が足りていれば、その櫓を先に壊します。櫓は1000人までは、人数が多いほど早く壊せます。櫓のない柵や石垣は、通り道をふさいでいるときだけ壊します。「軍勢」を開くと、範囲が赤い枠で地図に出ます。「1部隊の人数」は並べる部隊の大きさ、「攻める条件」は攻めモードで相手の何倍の兵士をそろえるか、「攻めに出す」は「村を攻める」を使ったときに出す割合です。−と＋で1目盛りずつ動きます。</li>
+<li>「その他」の「おまかせ」を押すと、地図の形、見た目、地勢、景観をすべてランダムに選んで、新しい地図で始まります。</li>
+<li>「その他」の「景観」で「砂の王国」か「北方の森」を選ぶと、砂漠か雪原の地図で始まります。砂漠では、自国の領地の外にいる兵士が2倍疲れやすく、道路の外ではさらに人数と士気が減ります。雪原では、道路の外を歩く兵士の進みが3割遅くなります。どちらも道路をつなぐと楽になります。敵国も同じです。</li>
+<li>敵の部隊を1つ倒すと、お金が30入ります。敵国も同じです。</li>
+<li>徴兵率を上げると村から兵が出て、近い兵舎か城に集まります。兵舎は10まで建てられ、できるとすぐに兵士が駐留します。右の「軍勢の動き」で城や兵舎を選び、「置く割合」で兵士を何割置くかを振り分けられます。動きも兵舎ごとに決められます。兵舎の中にいる兵士は、人数が減らず、士気が回復し、攻撃が1.5倍になり、4マス以内の敵へ矢を射ます。中の兵士が多いほど、兵舎は壊れにくくなります。敵に攻められると兵舎が傷み、壊れると守りがなくなります。</li>
+<li>「軍勢」で兵舎を選んで「兵舎を移す」を押すと、兵舎を別の場所へ移せます。費用は新しく建てるときの半分です。新しい建物ができるまでは元の兵舎を使い、できると兵士も設定もそのまま移ります。</li>
+<li>「国政」の「開発」を上げると、村や工事が早く進みます。下げると、住民が武器の開発と生産に向かい、兵士が強くなります。</li>
+<li>「柵を作る」で地図をなぞり、左クリックかタップで決定すると、近くの兵士が柵を作ります。できた柵をもう一度なぞると、石垣、櫓付き石垣へ強くなります。櫓付き石垣は、4マス以内の敵を弓矢で射ます。傷ついた兵士は、発展した村で休むほど早く戻ります。</li>
+<li>敵に壊された柵や傷んだ柵は、敵が離れると、手の空いた近くの兵士が自動で元の段階まで直します。費用と日数は、作るときの半分です。「作る」の「自動修復」で止められます。町や城を囲む城壁は、この設定に関係なく、無料で直ります。</li>
+<li>地図には、大陸、島、三日月の島、四つの半島、内海の5つの形があります。「その他」で選んで始められます。海は渡れませんが、陸はどれもひと続きです。</li>
+<li>形とは別に、標準、平原、山岳、深い森、湖沼、峡谷の6つの地勢があり、自由に組み合わせられます。平原は村を増やしやすく、山岳は谷が通り道になり、深い森は進軍が遅くなります。湖は渡れず、峡谷は橋を架けられる所が限られます。</li>
+<li>川は橋がないと渡れず、急斜面は通れません。山や沼を通ると士気と人数が減ります。森と沼は、お金を払えば開拓できます。</li>
+<li>王族は、村に置くと周りの住民の幸福が上がり、部隊に付けると兵士の士気が上がります。</li>
+<li>王、王族、世継ぎがいる場所には城が建ちます。王の城は9マスの巨大な城で、ほかの城は4マスです。別の村へ移すと、60日ほどでそこにも城ができます。元の城は、王たちがいなくなると風化していきます。150日ほどで9マスの城は4マスに縮み、300日ほどでふつうの村に戻ります。守りも少しずつ弱くなります。途中で王たちが戻ると直ります。敵に攻め落とされると消えます。王の城ができた村が、新しい都になります。</li>
+<li>王族のいる村や城は城壁で囲まれます。敵は壁を崩すまで入れず、壁の内側の兵は守りが固くなります。王族が移ると、この壁は少しずつ崩れます。</li>
+<li>敵の城壁や柵の内側に入った部隊は、簡単には外へ出られません。破った穴から出るときも、柵で10日、石垣で20日、櫓付き石垣で30日、城の城壁で25日ほど足止めされ、毎日1%ずつ兵が減ります。敗走中は、足止めは2倍ほど長く、損害も大きくなります。大きい部隊ほど早く抜けられます。自国も敵国も同じです。</li>
+<li>マップの見た目は「その他」で選べます。ゲームの途中でも変えられ、次に開いたときも同じ見た目になります。</li>
+<li>地図の印は、王が金の冠、世継ぎが緑の星、王族が桃色の冠です。王が都にいないと税は半分です。王を移したときは、新しい城ができるまで半分になります。王が捕らえられると世継ぎが継ぎ、王族が一人もいなくなると滅びます。</li></ul></details>
+<div id="install" hidden><button id="installb" type="button" hidden>スマホやパソコンにアプリとして入れる</button><p class="note" id="installh">共有ボタンの「ホーム画面に追加」で、アプリのように遊べます。</p></div>
+<div class="row"><button id="go" class="main">王族を配置する</button><button id="resume" hidden>前回の続きから</button></div></dialog>
+<dialog id="end"><h1 id="endt"></h1><p id="endp"></p><div class="row"><button id="again" class="main">同じ地形でもう一度</button><button id="again2">別の地形で始める</button></div></dialog>
+<script src="terrain.js?v=a634cc464a"></script><script src="sim.js?v=f038a14e4a"></script><script src="look.js?v=43df59d178"></script><script src="ui.js?v=f128985c3f"></script><script src="app.js?v=d9f76ce90a"></script>
+</body></html>
