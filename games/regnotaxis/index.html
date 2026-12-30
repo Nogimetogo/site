@@ -103,8 +103,6 @@ dialog{padding:18px 16px;width:calc(100% - 20px);max-height:calc(100% - 20px)}di
 #tbtn{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:min(360px,100%)}#tbtn button{min-height:48px;font-size:15px;background:#1d2c25;color:#f4f5ec}#tbtn button:hover{background:#30463b}#tbtn .wide{grid-column:1/-1}#tbtn #toplanet{min-height:58px;font-size:18px;background:var(--hot);color:#fff}#tbtn #toplanet:hover{background:#cf4a31}#tbtn button:disabled{opacity:.55}#tbtn button[hidden]{display:none}
 @media(max-aspect-ratio:1/1){#title{background-image:url(title/title-tall.webp?v=bee8a619bd);background-position:50% 50%;justify-content:space-between;align-items:center;text-align:center;padding:max(34px,6dvh) 20px max(22px,4dvh)}#title:before{background:linear-gradient(#eef0e8f0 0,#eef0e8b0 24%,#eef0e800 42%,#eef0e800 62%,#eef0e8d0 100%)}#title .tag{margin-top:12px;font-size:19px}}
 @media(max-height:460px){#title{gap:12px}#title .tag{margin-top:6px;font-size:17px}#title h1{font-size:38px}#tbtn button,#tbtn #toplanet{min-height:42px;font-size:15px}}
-/* サイト側で追加：高さの低いPC画面でも「このステージを始める」に届くように */
-@media(min-width:701px) and (max-height:860px){#planet:not(.rec) #pside{overflow-y:auto}#planet #vstage{flex:none}#planet #pgo{position:sticky;bottom:0;z-index:1}}
 </style></head><body>
 <main>
   <canvas id="view" tabindex="0" aria-label="地図。部隊や村を選び、行き先を選ぶ"></canvas>
@@ -212,5 +210,5 @@ dialog{padding:18px 16px;width:calc(100% - 20px);max-height:calc(100% - 20px)}di
 <li>地図の印は、王が金の冠、王子が緑の星、王族が桃色の冠です。王が都にいないと税は半分です。王を移したときは、新しい城ができるまで半分になります。王が捕らえられると王子が継ぎ、王族が一人もいなくなると滅びます。</li></ul></details>
 <div class="row"><button id="go" class="main">王族を配置する</button><button id="resume" hidden>前回の続きから</button></div></dialog>
 <dialog id="end"><h1 id="endt"></h1><p id="endp"></p><p id="endr" style="white-space:pre-line;color:var(--gold);font-weight:700"></p><div class="row"><button id="again" class="main">同じ地形でもう一度</button><button id="again2">別の地形で始める</button></div></dialog>
-<script src="terrain.js?v=a634cc464a"></script><script src="sim.js?v=a4ecb9f612"></script><script src="look.js?v=41bcee1f33"></script><script src="street.js?v=47d691748b"></script><script src="stages.js?v=676e28d00c"></script><script src="planet.js?v=e29ee2107f"></script><script src="ui.js?v=efefc1f09e"></script><script src="app.js?v=d35bef3260"></script>
+<script src="terrain.js?v=a634cc464a"></script><script src="sim.js?v=a4ecb9f612"></script><script src="look.js?v=41bcee1f33"></script><script src="street.js?v=47d691748b"></script><script src="stages.js?v=676e28d00c"></script><script src="planet.js?v=8176b3994a"></script><script src="ui.js?v=efefc1f09e"></script><script src="app.js?v=d35bef3260"></script>
 </body></html>

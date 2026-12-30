@@ -402,6 +402,9 @@ body.is-reading .rw-go { display:none !important; }
 .read .game-play { justify-self:start; min-width:180px; padding:15px 28px; background:#232321; color:#fbfaf7; font-size:16px; line-height:1.2; text-align:center; text-decoration:none; transition:background 180ms ease; }
 .read .game-play:hover, .read .game-play:focus-visible { background:#50504c; }
 .read .game-note { margin:0; color:var(--muted); font-size:12px; line-height:1.8; }
+.read .game-dl { margin:0; color:var(--muted); font-size:12px; line-height:1.8; }
+.read .game-dl a { display:inline-block; margin-right:12px; padding:6px 0 3px; border-bottom:1px solid currentColor; color:var(--ink); font-size:14px; line-height:1.4; text-decoration:none; }
+.read .game-dl span { display:block; margin-top:4px; }
 .read .game-images { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:clamp(8px, 1.4vw, 20px); }
 .read .game-images figure:first-child { grid-column:1 / -1; }
 .read .game-images figure { background:none; }

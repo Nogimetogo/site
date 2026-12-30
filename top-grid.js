@@ -1429,6 +1429,11 @@ const topGrid = () => {
     const t = el('p', 'game-tag', '王を置く。国を育てる。'); t.append(Object.assign(el('span', '', 'Place a King. Grow a Kingdom.'), { lang: 'en' }));
     head.querySelector('.game-kana').after(t);
     head.append(playLink(n), el('p', 'game-note', '無料。登録なしで、パソコンとスマホのブラウザで遊べます。続きはこのブラウザに保存されます。'));
+    if (n.download) {   // PC 用のダウンロード版（zip）
+      const p = el('p', 'game-dl', ''), d = Object.assign(document.createElement('a'), { href: n.download, textContent: 'PC にダウンロードして遊ぶ ↓' });
+      d.setAttribute('download', 'REGNOTAXIS-PC.zip');
+      p.append(d, el('span', '', 'zip、27MB。Windows の Edge と Chrome 向け。')); head.append(p);
+    }
   }
   function gameBody(n) {   // イメージ画像 → 実際のゲームの画面 → 名前の由来
     const d = document.createElement('div'), dir = './assets/games/regnotaxis/';
