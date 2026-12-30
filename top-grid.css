@@ -405,6 +405,7 @@ body.is-reading .rw-go { display:none !important; }
 .read .game-images { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:clamp(8px, 1.4vw, 20px); }
 .read .game-images figure:first-child { grid-column:1 / -1; }
 .read .game-images figure { background:none; }
+.read .game-images figure:last-child:nth-child(even) { grid-column:1 / -1; }
 .read .game-images figcaption { padding:8px 0 4px; color:var(--muted); font-size:12px; line-height:1.6; }
 .read .game-h { margin:0 0 14px; color:var(--ink); font-size:14px; font-weight:500; }
 .read .game-images + .game-h { margin-top:clamp(40px, 6vw, 72px); }

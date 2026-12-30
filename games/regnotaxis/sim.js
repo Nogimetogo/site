@@ -12,7 +12,7 @@ const Sim = (() => {
   const GUARD = [1, 1.2, 1.3, 1.5, 1, .8, .6, 1, 1];
   const FERTILE = [12, 6, 4, 1, 0, 2, 3, 0, 0];
   const RULE = {
-    pace: .75, wind: 60, faint: .03, goldMax: 1000000, wither: 300, domain: { 王: 24, 王族: 16, 世継ぎ: 10, 兵舎: 3 }, forge: .0008, inflate: .001, villageCost: 15, bridgeCost: 80, barrackCost: 150, moveCost: 75, peace: 20, glory: 15, near: 12, levelTax: .1, peaceUp: .05, peaceDown: .2, barrackDays: 60, barracks: 10, share: 50, court: 3, bounty: 30, fort: 1.5, tough: 1, stand: 35, income: .03, upkeep: .0065, plowShare: .3, plowMax: 720, roam: 30, roamFar: 90, group: 50, scout: 10, teams: 4, debt: 600, grief: 30, calm: .986, gloom: 20, ruin: 60, clearShare: .3,
+    pace: .75, wind: 60, faint: .03, goldMax: 1000000, wither: 300, domain: { 王: 24, 王族: 16, 王子: 10, 兵舎: 3 }, brim: .7, forge: .0008, inflate: .001, villageCost: 15, bridgeCost: 80, barrackCost: 150, moveCost: 75, peace: 20, glory: 15, near: 12, levelTax: .1, peaceUp: .05, peaceDown: .2, barrackDays: 60, barracks: 10, share: 50, court: 8, bounty: 30, fort: 1.5, tough: 1, stand: 35, income: .03, upkeep: .0065, plowShare: .3, plowMax: 720, roam: 30, roamFar: 90, group: 50, scout: 10, teams: 4, debt: 600, grief: 30, calm: .986, gloom: 20, ruin: 60, clearShare: .3,
     hit: .022, narrow: 70, front: 800, royalRange: 13, bridgeDays: 40,
     cap: [0, 70, 110, 160, 210, 270, 330, 400, 480, 560, 660, 770, 890], buildDays: [0, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160], growCost: [0, 20, 35, 60, 90, 130, 180, 240, 310, 400, 500, 620], cheer: 15, ripe: .9, wide: 3, plow: 3, slow: .2,   // 村の段階ごとの上限人口、建設日数、人口がいっぱいとみなす割合(ここから発展と土地開発ができる)、建設中の人口の増え方、4マスになる段階、1回に開拓するマス数
   };
@@ -34,23 +34,23 @@ const Sim = (() => {
   const NATIONS = [
     { name: '紅の国', color: '#c23b2e' }, { name: '蒼の国', color: '#2f62b5' },
     { name: '琥珀の国', color: '#d39a1c' }, { name: '紫の国', color: '#7d4aa3' }];
-  const ROYALS = [['王', 1.5], ['世継ぎ', 1], ['王族', 1]];
+  const ROYALS = [['王', 1.5], ['王子', 1], ['王族', 1]];
   const DIR = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
   const X = c => c % M, Y = c => (c / M) | 0;
   const dist = (a, b) => Math.max(Math.abs(X(a) - X(b)), Math.abs(Y(a) - Y(b)));
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), far = (a, b) => Math.hypot(X(a) - X(b), Y(a) - Y(b));   // far はまっすぐ測った距離
 
-  function create(seed, easy = false, shape = 0, relief = 0, scape = 0) {
-    const map = T.generate(seed, shape, relief);
+  function create(seed, easy = false, shape = 0, relief = 0, scape = 0, loose = 0, tweak = null) {
+    const map = T.generate(seed, shape, relief); tweak?.(map);   // tweak: ステージが都の場所を決める
     const s = {
-      seed, shape, relief, scape, easy, day: 0, rnd: seed * 7919 + 1, next: 1, over: null, log: [],
+      seed, shape, relief, scape, loose, easy, day: 0, rnd: seed * 7919 + 1, next: 1, over: null, log: [],
       ver: 6, lanes: 1, barracks: [], roads: {}, terr: map.T.slice(), bridge: {}, fence: {}, ruins: {}, links: [], walls: [], land: new Array(M * M).fill(0), 
       nations: NATIONS.map((n, i) => ({ id: i, ...n, gold: 260, tax: 12, draft: 8, alive: true, auto: i > 0, mode: 'defend', form: 'ring', lean: 30, tech: 0, know: 0, stock: [0, 0, 0, 0], rally: 0, till: 120, income: 0, spend: 0, lost: 0, bridgeAt: 0 })),
       villages: [], units: [], royals: [], fine: 1,
     };
     const g = { s, map, H: map.H }; pave(g); cliffs(g, map.castles);
     map.castles.forEach((c, i) => {
-      const v = addVillage(g, i, c, 170, 3); v.castle = true; s.nations[i].rally = c;
+      const v = addVillage(g, i, c, 170, 3); v.castle = true; if (loose && c === gridLot(c)) v.sq = 1; s.nations[i].rally = c;
       s.units.push(army(g, i, c, 40));
       ROYALS.forEach(([role, power]) => s.royals.push({ id: s.next++, n: i, role, power, at: 'village', ref: v.id, alive: true }));
     });
@@ -60,7 +60,7 @@ const Sim = (() => {
     }
     claim(g);
     s.nations.forEach(n => { if (n.id) placeAiRoyals(g, n); });
-    stepWalls(g); stepKeeps(g); link(g); clearFog(g); return g;
+    stepWalls(g); stepKeeps(g); link(g); clearFog(g); trio(g); return g;
   }
   // 霧: 国ごとに、見た土地を記録する。村・兵舎・歩く人のまわりが晴れ、一度晴れた所は晴れたまま
   const SIGHT = { castle: 15, village: 10, unit: 6 };
@@ -80,7 +80,7 @@ const Sim = (() => {
     const s = g.s, to = [0, 2, 4, 5]; s.lanes = 1; for (const o of Object.values(s.roads)) { o.lv = to[o.lv]; if (o.build) o.build = Math.min(o.build, PAVE.days[o.lv] || 0); }
     for (const e of g.segs) s.roads[e.key] ||= { lv: 2, build: 0 }; pave(g);
   }
-  function restore(s) { const map = T.generate(s.seed, s.shape || 0, s.relief || 0), g = { s, map, H: map.H }; g.fenced = Object.keys(s.fence).length > 0; pave(g); cliffs(g, s.villages.filter(v => v.castle).map(v => v.cell)); for (const v of s.villages) v.look ??= lookFor(s, v); if (!s.ruins) { s.ruins = {}; for (const c in s.gaps || {}) if (!s.fence[c]) s.ruins[c] = { n: s.gaps[c].n, lv: s.gaps[c].lv }; } if (!s.lanes) lanes(g); if (!s.fog) clearFog(g); if (!s.fine) { s.fine = 1; for (const o of [...s.nations, ...s.barracks]) if (o.share !== undefined) o.share *= 10; } return g; }
+  function restore(s) { const map = T.generate(s.seed, s.shape || 0, s.relief || 0), g = { s, map, H: map.H }; g.fenced = Object.keys(s.fence).length > 0; pave(g); cliffs(g, s.villages.filter(v => v.castle).map(v => v.cell)); for (const v of s.villages) v.look ??= lookFor(s, v); if (!s.ruins) { s.ruins = {}; for (const c in s.gaps || {}) if (!s.fence[c]) s.ruins[c] = { n: s.gaps[c].n, lv: s.gaps[c].lv }; } if (!s.lanes) lanes(g); if (!s.fog) clearFog(g); if (!s.fine) { s.fine = 1; for (const o of [...s.nations, ...s.barracks]) if (o.share !== undefined) o.share *= 10; } if (!s.trio) { for (const k of ['royals', 'log', 'walls']) if (s[k]) s[k] = JSON.parse(JSON.stringify(s[k]).replaceAll('世継ぎ', '王子')); trio(g); } return g; }
 
   const random = g => { const s = g.s; s.rnd = (Math.imul(s.rnd, 1664525) + 1013904223) >>> 0; return s.rnd / 4294967296; };
   const say = (g, n, text, cell) => { g.s.log.push({ day: g.s.day, n, text, cell }); if (g.s.log.length > 60) g.s.log.shift(); };
@@ -95,9 +95,11 @@ const Sim = (() => {
   const terrain = (g, c) => g.s.terr[c];
   const speed = (g, c) => g.spd[c], clime = g => CLIME[g.s.scape || 0];
   // 村は3マスごとの区画に建つ。区画は2×2で、残りの1マスが道路になる
-  const LOT = [0, 1, M, M + 1], lotOf = c => ((Y(c) / 3) | 0) * 3 * M + ((X(c) / 3) | 0) * 3;
+  const LOT = [0, 1, M, M + 1], gridLot = c => ((Y(c) / 3) | 0) * 3 * M + ((X(c) / 3) | 0) * 3, nearGrid = (g, c) => g.s.villages.some(v => v.sq > 1 && v.level >= ORDER.level[3] && dist(v.cell, c) < 6), lotOf = (c, g) => g?.s.loose && !nearGrid(g, c) ? c : gridLot(c);
+  // 街路の整い方: 村は自由な場所に生まれ、道は曲がっている。育つほど道がまっすぐになり、最後は区画ごと碁盤の目に組み直す(v.sq が2。1は、城や城壁に合わせて位置だけそろえた村)。0 曲がった道、1 ゆるい道、2 まっすぐな街路、3 碁盤の目
+  const ORDER = { level: [0, 3, 5, 7], every: 10, moves: 14 }, squared = (g, v) => !g.s.loose || v.sq > 1, orderOf = (g, v) => squared(g, v) ? 3 : v.level >= ORDER.level[2] ? 2 : v.level >= ORDER.level[1] ? 1 : 0;
   const big = v => v.level >= RULE.wide || v.keep > 0;   // 4マスの村か城
-  // 城: 王のいる所は9マス、王族と世継ぎのいる所は4マス。keep はできている城の1辺のマス数(なければ0)
+  // 城: 王のいる所は9マス、王族と王子のいる所は4マス。keep はできている城の1辺のマス数(なければ0)
   const YARD = [0, 1, 2, M, M + 1, M + 2, 2 * M, 2 * M + 1, 2 * M + 2];
   const cells = v => v.keep === 3 ? YARD.map(d => v.cell + d) : big(v) ? LOT.map(d => v.cell + d) : [v.cell];
   const bastion = v => v.castle ? 1 : v.keep ? .5 * (1 - (v.wear || 0) / 100) : 0;   // 守りの固さ: 都の城は1、王族の城は半分。風化すると弱くなる
@@ -118,21 +120,37 @@ const Sim = (() => {
     g.bar = new Map(); for (const b of s.barracks) for (const d of LOT) g.bar.set(b.cell + d, b);
     g.resv = new Set(); for (const b of s.barracks) if (b.move) for (const d of LOT) g.resv.add(b.move.cell + d);   // 兵舎の移り先
     // 道路の区間: となり合う村の間の1マス幅と、離れた集落へ続く道。段階は区間ごとに s.roads に持つ
-    const lot = new Map(s.villages.map(v => [v.cell, v])), byId = new Map(s.villages.map(v => [v.id, v])); g.segs = [];
-    const seg = (a, b, list) => {
+    const lot = new Map(s.villages.filter(v => squared(g, v)).map(v => [v.cell, v])), byId = new Map(s.villages.map(v => [v.id, v])); g.segs = [];
+    const seg = (a, b, list, tidy = 3) => {
       const key = a.id < b.id ? a.id + '-' + b.id : b.id + '-' + a.id, o = s.roads[key], use = list.filter(c => SPEED[s.terr[c]] && g.at[c] < 0);
-      if (!use.length) return; g.segs.push({ key, a, b, cells: use }); for (const c of use) road[c] = Math.max(road[c], o ? o.lv : 1);
+      if (!use.length) return; g.segs.push({ key, a, b, cells: use }); for (const c of use) { road[c] = Math.max(road[c], o ? o.lv : 1); if (tidy > g.tidy[c]) g.tidy[c] = tidy; }
     };
-    for (const v of s.villages) {
+    g.tidy = new Uint8Array(M * M); g.bend = new Float32Array(M * M * 2);   // 道のマスの整い具合と、マスの中心からのずれ(マス単位)
+    for (const v of s.villages) if (squared(g, v)) {
       const c = v.cell, x = X(c), e = lot.get(c + 3), d = lot.get(c + 3 * M), at = (a, b) => x + a < 0 || x + a >= M || Y(c) + b < 0 || Y(c) + b >= M ? -1 : c + a + b * M, ok = l => l.filter(c => c >= 0);
       if (e) seg(v, e, ok([-1, 0, 1, 2].map(k => at(2, k)))); if (d) seg(v, d, ok([-1, 0, 1, 2].map(k => at(k, 2))));
       const p = lot.get(c + 3 * M + 3), q = lot.get(c + 3 * M - 3), w = lot.get(c - 3);
       if (p && !e && !d) seg(v, p, ok([at(2, 2)])); if (q && !w && !d) seg(v, q, ok([at(-1, 2)]));
+      if (s.loose && v.level >= ORDER.level[2]) seg(v, v, ok([-1, 0, 1, 2, 2, 2, 2, 1, 0, -1, -1, -1].map((a, i) => at(a, [-1, -1, -1, -1, 0, 1, 2, 2, 2, 2, 1, 0][i]))));   // 育った町は、四方を街路で囲む
     }
-    for (const l of s.links) { const a = byId.get(l.a), b = byId.get(l.b); if (a && b) seg(a, b, l.cells); else for (const c of l.cells) if (g.at[c] < 0) road[c] = Math.max(road[c], 1); }
+    for (const l of s.links) { const a = byId.get(l.a), b = byId.get(l.b); if (a && b) { seg(a, b, l.cells, l.o || 0); smooth(g, a, b, l); } else for (const c of l.cells) if (g.at[c] < 0) road[c] = Math.max(road[c], 1); }
+    for (const w of s.ways || []) {                    // 「道を作る」で通した道。急斜面の上にも通る
+      const key = 'w' + w.id, by = c => s.villages.filter(v => dist(v.cell, c) <= 4).sort((p, q) => dist(p.cell, c) - dist(q.cell, c))[0], l = w.cells.filter(c => g.at[c] < 0); if (!l.length) continue;
+      const lv = Math.max(2, s.roads[key]?.lv || 0); for (const c of l) { road[c] = Math.max(road[c], lv); if (!g.tidy[c]) g.tidy[c] = 1; } smooth(g, { cell: w.cells[0] }, { cell: w.cells.at(-1) }, { o: 1, cells: w.cells });
+      const a = w.done && by(w.from), b = a && by(w.to); if (b && a.n === b.n) g.segs.push({ key, a, b, cells: l });
+    }
     const spd = g.spd = new Float64Array(M * M), terr = s.terr, at = g.at; for (let c = 0; c < M * M; c++) spd[c] = at[c] >= 0 ? 1.2 : road[c] ? Math.max(.6, SPEED[terr[c]]) * ROAD[road[c]] : SPEED[terr[c]];
     for (const k of Object.keys(s.bridge)) spd[k] = ROAD[Math.max(1, road[k])];
-    g.version = (g.version || 0) + 1; ring(g);
+    g.version = (g.version || 0) + 1; g.trod = null; ring(g);
+  }
+  // 道のマスの中心を、前後のマスとならして、曲線や斜めのまっすぐな道にする。整うほど長くならす
+  const blur = [1, 2, 6], sway = c => { const h = Math.sin(c * 12.9898 + 4.1) * 43758.5453; return h - Math.floor(h) - .5; };
+  function smooth(g, a, b, l) {
+    const o = l.o || 0; if (o > 2) return; const mid = v => [X(v.cell) + (big(v) ? .5 : 0), Y(v.cell) + (big(v) ? .5 : 0)], p = [mid(a), ...l.cells.filter(c => g.at[c] < 0).map(c => [X(c), Y(c), c]), mid(b)], n = p.length;
+    for (let i = 1; i < n - 1; i++) {
+      const c = p[i][2]; if (g.tidy[c] !== o || g.bend[c * 2] || g.bend[c * 2 + 1]) continue; const k = Math.min(blur[o], i, n - 1 - i); let x = 0, y = 0; for (let j = i - k; j <= i + k; j++) { x += p[j][0]; y += p[j][1]; }
+      const q = [.3, .12, 0][o], lim = v => clamp(v, -.7, .7); g.bend[c * 2] = lim(x / (2 * k + 1) - X(c) + sway(c) * q) || .001; g.bend[c * 2 + 1] = lim(y / (2 * k + 1) - Y(c) + sway(c + 7777) * q);
+    }
   }
   /* 城壁 */
   function ring(g) {                                   // 壁のあるマス(wall)と、壁の内側(yard)
@@ -171,7 +189,7 @@ const Sim = (() => {
     const s = g.s, want = new Map(); let changed = false;
     for (const r of s.royals) if (r.alive && r.at === 'village') { const v = village(g, r.ref); if (v && v.n === r.n) want.set(v.id, [v, (want.get(v.id)?.[1] || 0) + r.power]); }
     for (const [id, [v, p]] of want) {
-      let w = s.walls.find(w => w.id === id);
+      let w = s.walls.find(w => w.id === id); if (!w && s.loose) { regrid(g, v, 1); clearLine(g, v.n, v.cell, WALL.reach); }   // 王族の城は碁盤の目の区画に建て、城壁の線の上の村は内か外へ移す
       if (w && w.n !== v.n) { s.walls.splice(s.walls.indexOf(w), 1); w = null; }
       if (!w) { s.walls.push(w = { id, n: v.n, cell: v.cell, hp: 0, build: s.day ? 1 : 100, hurt: {} }); changed = true; }
       if (w.hp !== WALL.hp * p) { w.hp = WALL.hp * p; changed = true; }
@@ -195,11 +213,12 @@ const Sim = (() => {
     for (let b = -o.R; b <= e; b++) for (let a = -o.R; a <= e; a++) { if (a !== -o.R && b !== -o.R && a !== e && b !== e) continue; const u = X(o.cell) + a, v = Y(o.cell) + b, c = v * M + u; if (u >= 0 && v >= 0 && u < M && v < M && s.land[c] && own.get(s.land[c]) !== n) l.push(c); }
     return l;
   }
+  function clearLine(g, n, cell, R) { for (const v of [...g.s.villages]) if (v.n === n && !v.sq && onLine({ cell, r: 0 }, v.cell, R)) regrid(g, v, 1); }
   function stepTown(g) {
     const s = g.s; let changed = false;
     if (s.day % TOWN.every === 0) for (const n of s.nations) if (n.alive) {
       const l = townWalls(g, n.id), ids = new Set(l.map(o => o.id));
-      for (const o of l) if (o.ok) { const w = o.wall; if (w) { w.lv = o.next; w.build = 1; } else s.walls.push({ id: o.id, n: n.id, cell: o.cell, R: o.R, lv: 1, build: 1, hurt: {}, out: abroad(g, n.id, o) }); changed = true; }
+      for (const o of l) if (o.ok) { const w = o.wall; if (s.loose && !w) clearLine(g, n.id, o.cell, o.R); if (w) { w.lv = o.next; w.build = 1; } else s.walls.push({ id: o.id, n: n.id, cell: o.cell, R: o.R, lv: 1, build: 1, hurt: {}, out: abroad(g, n.id, o) }); changed = true; }
       for (const w of s.walls) if (w.lv && w.n === n.id) w.gone = !ids.has(w.id);
     }
     for (const w of [...s.walls]) if (w.lv) {
@@ -218,7 +237,7 @@ const Sim = (() => {
     if (g.rim) g.rim = rims(s.terr);
   }
   const keepFor = (g, v, king) => king ? 3 : Math.max(2, v.keep || 0);
-  // 王、王族、世継ぎのいる村に城を建てる。王の城ができると、そこが都になる。みんなが去っても城は残り、敵に攻め落とされると消える
+  // 王、王族、王子のいる村に城を建てる。王の城ができると、そこが都になる。みんなが去っても城は残り、敵に攻め落とされると消える
   // 王たちのいない城は風化する。半分で9マスの城は4マスに縮み、最後はふつうの村に戻る。都の城は、王が出かけていても風化しない
   function wither(g, v, done) {
     v.wear = (v.wear || 0) + 100 / RULE.wither; const own = g.s.nations[v.n].name;
@@ -258,21 +277,21 @@ const Sim = (() => {
     const o = POOL[turn = (turn + 1) % 16] ||= { cost: new Float64Array(M * M).fill(Infinity), prev: new Int32Array(M * M).fill(-1), done: new Uint8Array(M * M), hit: new Int32Array(M * M), n: 0 };
     for (let i = 0; i < o.n; i++) { const c = o.hit[i]; o.cost[c] = Infinity; o.prev[c] = -1; o.done[c] = 0; } o.n = 0; return o;
   }
-  function reach(g, from, n, { limit = 1e9, goal = -1, wade = false } = {}) {
-    const o = tray(), { cost, prev, done, hit } = o, spd = g.spd, terr = g.s.terr, fence = g.s.fence, br = g.s.bridge, fenced = Object.keys(fence).length > 0, wall = g.wall;
-    const gx = X(goal), gy = Y(goal), guess = goal < 0 || wade ? () => 0 : c => Math.max(Math.abs(c % M - gx), Math.abs(((c / M) | 0) - gy)) * .36;
+  function reach(g, from, n, { limit = 1e9, goal = -1, wade = false, stop = null } = {}) {   // stop: いちばん近い印のマスが決まったら、その先は調べない
+    const o = tray(), { cost, prev, done, hit } = o, spd = g.spd, terr = g.s.terr, fence = g.s.fence, br = g.s.bridge, fenced = Object.keys(fence).length > 0, wall = g.wall, rim = g.rim, road = g.road;
+    const gx = X(goal), gy = Y(goal), aim = goal >= 0 && !wade, guess = c => aim ? Math.max(Math.abs(c % M - gx), Math.abs(((c / M) | 0) - gy)) * .36 : 0;
     let size = 0;
     const push = (k, v) => { let i = size++; while (i) { const p = (i - 1) >> 1; if (hk[p] <= k) break; hk[i] = hk[p]; hv[i] = hv[p]; i = p; } hk[i] = k; hv[i] = v; };
     const pop = () => { const top = hv[0], k = hk[--size], v = hv[size]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= size) break; if (c + 1 < size && hk[c + 1] < hk[c]) c++; if (hk[c] >= k) break; hk[i] = hk[c]; hv[i] = hv[c]; i = c; } hk[i] = k; hv[i] = v; return top; };
     cost[from] = 0; hit[o.n++] = from; push(guess(from), from);
     while (size) {
-      const c = pop(); if (done[c]) continue; done[c] = 1; if (c === goal || cost[c] > limit) break;
+      const c = pop(); if (done[c]) continue; done[c] = 1; if (c === goal || cost[c] > limit) break; if (stop && stop[c] && cost[c] < limit) limit = cost[c];
       for (let q = 0; q < 8; q++) {
         const d = FLAT[c * 8 + q]; if (d < 0 || done[d]) continue; let k;
         if (wade && terr[d] === T.RIVER && !br[d]) k = 30;
         else if (!spd[d]) continue;
         else if (wade && terr[c] === T.RIVER) k = 1 / spd[d];
-        else { if (q > 3 && corner(g, c + SIDE[q][0], c + SIDE[q][1])) continue; k = (q > 3 ? 1.414 : 1) / spd[d] * (g.rim && g.rim[d] ? 1.6 : 1) * (.7 + .3 * (g.road[d] ? 1 : TIRE[terr[d]])); }
+        else { if (q > 3) { const a = c + SIDE[q][0], b = c + SIDE[q][1]; if (terr[a] === T.CLIFF || terr[b] === T.CLIFF || !spd[a] && !spd[b]) continue; } k = (q > 3 ? 1.414 : 1) / spd[d] * (rim && rim[d] ? 1.6 : 1) * (.7 + .3 * (road[d] ? 1 : TIRE[terr[d]])); }
         if (fenced && fence[d] && fence[d].n !== n) k += 14 * fence[d].lv;
         if (wall[d] && wall[d].n !== n && wallHp(wall[d], d) > 0) k += wall[d].lv ? 14 * wall[d].lv : 22;
         if (cost[c] + k < cost[d]) { if (cost[d] === Infinity) hit[o.n++] = d; cost[d] = cost[c] + k; prev[d] = c; push(cost[d] + guess(d), d); }
@@ -302,13 +321,14 @@ const Sim = (() => {
     for (let b = -3; b <= 4; b++) for (let a = -3; a <= 4; a++) { const u = x + a, w = y + b; if (u >= 0 && w >= 0 && u < M && w < M) f += FERTILE[s.terr[w * M + u]]; }
     return RULE.cap[v.level] * (.45 + .6 * f / 768) * (v.castle ? 1.25 : 1);
   }
+  const SPAN = [0, .5].flatMap(m => Array.from({ length: 100 }, (_, i) => Math.hypot(i % 10 - 4 - m, (i / 10 | 0) - 4 - m)));   // claim で使う距離の表
   function claim(g) {                                 // 領地: いちばん近い村のもの。発展するほど広い
-    const s = g.s, best = new Float64Array(M * M).fill(99); s.land.fill(0);
+    const s = g.s, best = new Float64Array(M * M).fill(99), land = s.land, terr = s.terr; land.fill(0);
     for (const v of s.villages) {
       const r = 2.43 + v.level * .175, x = X(v.cell), y = Y(v.cell), mid = big(v) ? .5 : 0;
       for (let b = -4; b <= 5; b++) for (let a = -4; a <= 5; a++) {
-        const u = x + a, w = y + b, d = Math.hypot(a - mid, b - mid); if (u < 0 || w < 0 || u >= M || w >= M || d > r) continue;
-        const c = w * M + u; if (d < best[c] && SPEED[s.terr[c]]) { best[c] = d; s.land[c] = v.id; }
+        const d = SPAN[(mid ? 100 : 0) + (b + 4) * 10 + a + 4]; if (d > r) continue; const u = x + a, w = y + b; if (u < 0 || w < 0 || u >= M || w >= M) continue;
+        const c = w * M + u; if (d < best[c] && SPEED[terr[c]]) { best[c] = d; land[c] = v.id; }
       }
       v.cap = capOf(g, v);
     }
@@ -317,32 +337,111 @@ const Sim = (() => {
   const isFull = v => v.pop >= v.cap * RULE.ripe;
   // 発展: 人口がいっぱいになった村で始められ、建設が終わるまで人口が増えにくい
   const canGrow = (g, v) => v.level < RULE.cap.length - 1 && !v.build && isFull(v) && !v.siege && courted(g, v);
-  // 発展できるのは、王、王族、世継ぎのいる城の周りだけ。王たちが去った城と、兵舎の周りは入らない
-  const courted = (g, v) => g.s.royals.some(o => { if (!o.alive || o.n !== v.n || o.at !== 'village') return false; const c = village(g, o.ref); return !!c && c.n === v.n && (c.keep > 0 || c.castle) && dist(c.cell, v.cell) <= RULE.domain[o.role]; });
+  // 発展できるのは、王、王族、王子のいる城の周りだけ。王たちが去った城と、兵舎の周りは入らない
+  const courted = (g, v) => g.s.royals.some(o => { if (!o.alive || o.n !== v.n || o.at !== 'village') return false; const c = village(g, o.ref); return !!c && c.n === v.n && (c.keep > 0 || c.castle) && far(c.cell, v.cell) <= RULE.domain[o.role] + RULE.brim; });
+  // 王たちの居住地: いちばん近い所までの、まっすぐな距離。土地開発と発展は、ここから外へ円く広がる
+  const seatsOf = (g, n) => { const l = new Map(); for (const o of g.s.royals) if (o.alive && o.n === n && o.at === 'village') { const v = village(g, o.ref); if (v && v.n === n) l.set(v.id, v); } return [...l.values()]; };
+  const seatFar = (g, v, l = seatsOf(g, v.n)) => l.reduce((d, o) => Math.min(d, far(o.cell, v.cell)), 999);
   // 発展にはお金がかかる。段階が上がるほど高い。建設が終わると、その村の幸福が上がる
   const growCost = (g, v) => price(g, RULE.growCost[v.level] || 0);
   // 物価: 日がたつほど、作るもの全部の費用が上がる。1000日で2倍、2000日で3倍
   const rise = g => 1 + g.s.day * RULE.inflate, price = (g, k) => Math.round(k * rise(g));
   function develop(g, v) { const n = g.s.nations[v.n]; if (!canGrow(g, v) || n.gold < growCost(g, v)) return false; n.gold -= growCost(g, v); v.build = RULE.buildDays[v.level]; return true; }
   // 道路の発展: 両隣が同じ国で、低いほうの村の段階まで上げられる
-  const roadOf = (g, e) => g.s.roads[e.key] || { lv: 1, build: 0 };
+  const roadOf = (g, e) => g.s.roads[e.key] || { lv: e.key[0] === 'w' ? 2 : 1, build: 0 };
   const paveMax = v => PAVE.need.filter(k => v.level >= k).length;   // 土の道は村、砂利道は宿場町、石畳は町、立派な石畳は都市から
   const canPave = (g, e) => { const o = roadOf(g, e); return e.a.n === e.b.n && !o.build && o.lv < Math.min(paveMax(e.a), paveMax(e.b)) && !e.a.siege && !e.b.siege; };
   const paved = (g, e) => { const o = roadOf(g, e); return o.build ? Math.floor(e.cells.length * clamp(1 - o.build / PAVE.days[o.lv], 0, 1)) : 0; };   // 工事中の区間で、もう舗装したマス数
-  function improve(g, e) { if (!canPave(g, e)) return false; const o = g.s.roads[e.key] ||= { lv: 1, build: 0 }; o.build = PAVE.days[o.lv]; return true; }
+  function improve(g, e) { if (!canPave(g, e)) return false; const o = g.s.roads[e.key] ||= roadOf(g, e); o.build = PAVE.days[o.lv]; return true; }
   // 道路は自動。両隣の村が育つと、つながる道を端から少しずつ舗装する。効き目は区間が終わったときに出る
   function stepRoads(g) {
     if (g.s.day % PAVE.every) return; let done = false;
     for (const e of g.segs) {
       const o = roadOf(g, e); if (e.a.n !== e.b.n) { o.build = 0; continue; }   // 片側を取られたら工事は止まる
       if (!o.build) { improve(g, e); continue; } if (e.a.siege || e.b.siege) continue;
-      if ((o.build -= PAVE.every * landRate(g.s.nations[e.a.n])) <= 0) { o.build = 0; o.lv++; done = true; }
+      if ((o.build -= PAVE.every * landRate(g.s.nations[e.a.n]) * lerp(BUSY.build, Math.min(1, runOf(g, e) / BUSY.full))) <= 0) { o.build = 0; o.lv++; done = true; }
     }
     if (done) pave(g);
   }
-  const free = (g, c) => X(c) < M - 3 && Y(c) < M - 3 && X(c) > 0 && Y(c) > 0 && LOT.every(d => g.s.terr[c + d] <= T.FOREST && !g.s.fence[c + d] && !g.bar.has(c + d) && !g.resv?.has(c + d) && !g.staked?.has(c + d));
+  /* 往来: 自国の兵士、住民、王族が歩いた街道は人の行き来が残り、60日ほどで薄れる。にぎやかな街道の村は早く育ち、だれも通らない街道の村は育ちにくい */
+  const BUSY = { full: 2.2, fresh: 1.4, fade: .85, every: 10, born: [.35, 1.25], build: [.4, 1.15], visit: 3, reach: 30, most: 6, crowd: 6 };   // にぎやかとみなす量、新しい道の始めの量、10日ごとの残り方、人口と工事の速さ(静か、にぎやか)、居住地への訪問の間隔(日)と届く距離、1つの居住地へ向かう組の上限、村どうしの行き来の上限
+  const lerp = ([a, b], k) => a + (b - a) * k, flowOf = v => v.flow ?? .7, bustle = (v, k) => lerp(BUSY[k], flowOf(v));   // 新しい村は、開いた人たちの行き来があるところから始まる
+  const runOf = (g, e) => g.s.roads[e.key]?.run ?? BUSY.fresh;
+  function tread(g, u, c) {                            // 歩いたマスの区間に、1回通るごとに約1を足す
+    if (!g.trod) { g.trod = new Map(); g.segs.forEach((e, i) => { for (const c of e.cells) { const l = g.trod.get(c); l ? l.push(i) : g.trod.set(c, [i]); } }); }
+    for (const i of g.trod.get(c) || []) { const e = g.segs[i]; if (e.a.n !== u.n && e.b.n !== u.n) continue; const o = g.s.roads[e.key] ||= roadOf(g, e); o.run = Math.min(BUSY.full * 4, (o.run ?? BUSY.fresh) + 1 / e.cells.length); }
+  }
+  function stepFlow(g) {
+    const s = g.s, top = new Map(); if (s.day % BUSY.every) return;
+    for (const e of g.segs) { const o = s.roads[e.key] ||= roadOf(g, e); o.run = Math.round((o.run ?? BUSY.fresh) * BUSY.fade * 1000) / 1000; for (const v of [e.a, e.b]) top.set(v, Math.max(top.get(v) || 0, o.run)); }
+    const side = new Map(); for (const e of g.segs) if (e.a !== e.b) { side.set(e.a, Math.max(side.get(e.a) || 0, top.get(e.b))); side.set(e.b, Math.max(side.get(e.b) || 0, top.get(e.a))); }   // にぎやかな村のとなりにも、にぎわいが少し及ぶ
+    for (const v of s.villages) v.flow = Math.round(clamp(flowOf(v) * .6 + Math.min(1, Math.max(top.get(v) || 0, (side.get(v) || 0) * .5) / BUSY.full) * .4, 0, 1) * 1000) / 1000;
+    if (s.day % 200 === 0) { const ids = new Set(s.villages.map(v => v.id)); for (const k in s.roads) if (k[0] !== 'w' && !k.split('-').some(i => ids.has(+i))) delete s.roads[k]; }
+  }
+  // 王たちの居住地へ、まわりの村の住民が順番に訪ねてくる
+  function visits(g, n) {
+    const s = g.s; for (const h of seatsOf(g, n.id)) {
+      if (h.siege || s.units.reduce((k, u) => k + (u.hub === h.id), 0) >= BUSY.most) continue;
+      const v = s.villages.filter(v => v.n === n.id && v !== h && !v.siege && v.pop >= 20 && far(v.cell, h.cell) <= BUSY.reach).sort((a, b) => (a.went || 0) - (b.went || 0) || far(b.cell, h.cell) - far(a.cell, h.cell))[0]; if (!v || s.day - (v.went || -99) < 30) continue;
+      v.went = s.day; const p = path(g, v.cell, h.cell, n.id); if (!p?.length || p.length > 50) continue;
+      v.pop -= 3; s.units.push({ id: s.next++, kind: 'traveler', n: n.id, cell: v.cell, men: 3, path: p, prog: 0, from: v.id, to: h.id, hub: h.id, move: false, rest: 0 });
+    }
+  }
+  /* 自由な配置(試験): 村は升目にそろえず、道は村と村を曲がりながら結ぶ */
+  const swirl = c => { const x = X(c) / 3.7, y = Y(c) / 3.7; return .5 + .25 * Math.sin(x * 1.9 + Math.sin(y * 1.3) * 1.7) + .25 * Math.sin(y * 2.1 + Math.sin(x * 1.1 + 2) * 1.9); };   // 道が少し曲がるように、通りにくさにむらを付ける
+  function lane(g, a, b, o = 0) {                      // a から b への道。ほかの村の敷地をよけ、すでにある道になるべく合流する。o は整い方
+    const s = g.s, pad = 9, x0 = Math.max(0, Math.min(X(a.cell), X(b.cell)) - pad), x1 = Math.min(M - 1, Math.max(X(a.cell), X(b.cell)) + pad), y0 = Math.max(0, Math.min(Y(a.cell), Y(b.cell)) - pad), y1 = Math.min(M - 1, Math.max(Y(a.cell), Y(b.cell)) + pad);
+    const shut = new Set(), mark = (v, l) => { for (const d of l) shut.add(v.cell + d); }; for (const v of s.villages) if (v !== a && v !== b && X(v.cell) >= x0 - 3 && X(v.cell) <= x1 && Y(v.cell) >= y0 - 3 && Y(v.cell) <= y1) mark(v, v.keep === 3 || v.castle ? YARD : LOT); for (const o of s.barracks) { mark(o, LOT); if (o.move) mark(o.move, LOT); }
+    const cost = new Map([[a.cell, 0]]), prev = new Map(), done = new Set(), h = new T.Heap(), len = Math.hypot(X(b.cell) - X(a.cell), Y(b.cell) - Y(a.cell)) || 1, off = c => Math.abs((X(b.cell) - X(a.cell)) * (Y(c) - Y(a.cell)) - (Y(b.cell) - Y(a.cell)) * (X(c) - X(a.cell))) / len; h.push(0, a.cell);
+    const shape = [d => .6 + 1.1 * swirl(d), d => .85 + .4 * swirl(d), d => 1 + .05 * off(d), (d, l) => (X(d) % 3 === 2 || Y(d) % 3 === 2 ? 1 : 6) * (l > 1 ? 3 : 1)][o];   // 碁盤の目では、区画の間の線だけを通る
+    while (h.size) {
+      const c = h.pop(); if (done.has(c)) continue; done.add(c); if (c === b.cell) { const p = []; for (let k = c; k !== a.cell; k = prev.get(k)) p.push(k); return p.reverse(); }
+      for (const [d, l] of neighbours(c)) { if (done.has(d) || shut.has(d) || X(d) < x0 || X(d) > x1 || Y(d) < y0 || Y(d) > y1 || !canStep(g, c, d)) continue; const k = cost.get(c) + l * (g.road[d] && g.tidy[d] >= o ? o === 3 && l > 1 ? 1.4 : .45 : (.4 + .6 / (SPEED[s.terr[d]] || .5)) * shape(d, l)); if (k < (cost.get(d) ?? 1e9)) { cost.set(d, k); prev.set(d, c); h.push(k, d); } }
+    }
+    return null;
+  }
+  // 道を、両側の村の育ち方に合わせて引き直す。舗装の段階はそのまま残る
+  function relane(g, l) {
+    const s = g.s, a = village(g, l.a), b = village(g, l.b); if (!a || !b) return; const o = Math.min(orderOf(g, a), orderOf(g, b));
+    if (o === 3 && dist(a.cell, b.cell) <= 3) { l.cells = []; l.o = 3; return; }                                  // となりの区画どうしは、間の1マスがそのまま道になる
+    const p = lane(g, a, b, o) || path(g, a.cell, b.cell, a.n); if (p) l.cells = p.filter(c => SPEED[s.terr[c]] && !s.bridge[c]); l.o = o;
+  }
+  // 町の組み直し: 村を碁盤の目の区画へ移す。ぶつかる村も一緒に移す。もとの村どうしは3マス以上離れているので、移った先は重ならない
+  function regrid(g, v, kind = 2) {
+    const s = g.s; if (!s.loose || v.sq >= kind) return true; const all = [v], to = new Map();
+    for (const w of all) {
+      const c = gridLot(w.cell); if (w.n !== v.n || all.length > ORDER.moves || w.siege || c !== w.cell && (w.keep || w.castle || s.walls.some(o => o.id === w.id || o.cell === w.cell)) || !(X(c) < M - 3 && Y(c) < M - 3)) return false;
+      if (LOT.some(d => { const k = c + d; return !(s.terr[k] <= T.MOUNTAIN || s.terr[k] === T.MARSH) || s.bridge[k] || s.fence[k] || g.bar.has(k) || g.resv.has(k) || g.wall[k] || g.staked?.has(k); }) || s.units.some(u => u.kind === 'army' && u.n !== v.n && dist(u.cell, c) < 6)) return false;
+      to.set(w, c); for (const o of s.villages) if (!to.has(o) && !all.includes(o) && dist(o.cell, c) < 3) all.push(o);
+    }
+    const lots = new Set(); for (const [w, c] of to) {
+      const old = w.cell; w.cell = c; w.sq = Math.max(w.sq || 0, kind); for (const d of LOT) { lots.add(c + d); if (s.terr[c + d] > T.FOREST) { s.terr[c + d] = T.PLAIN; (g.fresh ||= []).push(c + d); } } if (old === c) continue; const n = s.nations[w.n]; if (n.rally === old) n.rally = c; if (n.plots) n.plots = n.plots.filter(p => dist(p, c) >= 3);
+      for (const u of s.units) { if (u.cell === old && !u.path.length) u.cell = c; if (u.path.length && u.path.at(-1) === old) { u.moved = 1; if (u.goal === old) u.goal = c; } }
+    }
+    claim(g); const ids = new Set([...to.keys()].map(w => w.id)); for (const l of s.links) if (ids.has(l.a) || ids.has(l.b) || l.cells.some(c => lots.has(c))) relane(g, l);
+    pave(g); for (const u of s.units) if (u.moved) { delete u.moved; const end = to.size && [...to].find(([w]) => dist(w.cell, u.path.at(-1)) < 3)?.[1]; if (end !== undefined) u.path = path(g, u.cell, end, u.n) || []; }
+    return true;
+  }
+  // 発展に合わせて、10日ごとに少しずつ道を引き直し、育った町から碁盤の目に組み直す
+  function stepOrder(g) {
+    const s = g.s; if (!s.loose || s.day % ORDER.every) return; let left = 2, tries = 12, done = false;
+    for (const v of s.villages) if (!(v.sq > 1) && v.level >= ORDER.level[3] && s.day >= (v.again || 0) && left > 0 && tries > 0) { if (!regrid(g, v)) { tries--; v.again = s.day + 150; } else { left--; say(g, v.n, `${s.nations[v.n].name}の${STAGE[v.level]}の街路が、碁盤の目に整えられた`, v.cell); } }
+    const by = new Map(s.villages.map(v => [v.id, v])), grid = s.villages.filter(v => v.sq > 1); left = 6;
+    s.links = s.links.filter(l => { const a = by.get(l.a), b = by.get(l.b); if (a && b || !l.cells.some(c => grid.some(v => dist(v.cell, c) < 5))) return true; done = true; return false; });   // なくなった村へ続いていた跡は、整った町のまわりでは消える
+    for (const l of s.links) { if (!left) break; const a = by.get(l.a), b = by.get(l.b); if (!a || !b) continue; if (Math.min(orderOf(g, a), orderOf(g, b)) > (l.o || 0) || !l.stuck && l.cells.some(c => g.bar.has(c))) { relane(g, l); l.stuck = l.cells.some(c => g.bar.has(c)); left--; done = true; } }
+    if (done) pave(g);
+  }
+  function weave(g, from, b, trail) {                  // 新しい村を、いちばん近い村と、遠回りになる近くの村に結ぶ
+    const s = g.s, near = s.villages.filter(v => v !== b && v.n === b.n && dist(v.cell, b.cell) <= 14).sort((p, q) => Math.hypot(X(p.cell) - X(b.cell), Y(p.cell) - Y(b.cell)) - Math.hypot(X(q.cell) - X(b.cell), Y(q.cell) - Y(b.cell))), put = (a, cells) => { if (cells) { s.links.push({ a: a.id, b: b.id, o: ord(a), cells: cells.filter(c => SPEED[s.terr[c]] && !s.bridge[c]) }); pave(g); } }, ord = a => Math.min(orderOf(g, a), orderOf(g, b));
+    const a = near[0]; if (!a) return put(from, trail); if (!(ord(a) === 3 && dist(a.cell, b.cell) <= 3)) put(a, lane(g, a, b, ord(a)) || path(g, a.cell, b.cell, b.n));
+    const hops = new Map([[b.id, 0]]), l = [b.id]; for (const i of l) if (hops.get(i) < 4) for (const o of s.links) { const j = o.a === i ? o.b : o.b === i ? o.a : 0; if (j && !hops.has(j)) { hops.set(j, hops.get(i) + 1); l.push(j); } }
+    const c = near.slice(1, 7).find(v => dist(v.cell, b.cell) <= 9 && !hops.has(v.id)); if (c && !(ord(c) === 3 && dist(c.cell, b.cell) <= 3)) put(c, lane(g, c, b, ord(c)));
+  }
+  const onLine = (d, c, R = 0) => { const e = R => LOT.some(k => { const a = X(c + k) - X(d.cell), b = Y(c + k) - Y(d.cell); return Math.max(a - 1, -a, b - 1, -b) === R; }); return R ? e(R) : e(WALL.reach) || d.r > 3 && e(Math.floor(d.r / 3) * 3 + 1); };   // 城壁ができる線の上には村を作らない
+  const free = (g, c, tent = false) => X(c) < M - 3 && Y(c) < M - 3 && X(c) > 0 && Y(c) > 0 && LOT.every(d => g.s.terr[c + d] <= T.FOREST && !g.s.fence[c + d] && !g.bar.has(c + d) && !g.resv?.has(c + d) && !g.staked?.has(c + d)) && (!g.s.loose || LOT.every(d => (tent || !g.road[c + d]) && !g.wall[c + d]) && !g.s.barracks.some(b => dist(b.cell, c) < 3));
   // 隣の区画でなければ、歩いた跡が道路になる
   function connect(g, a, b, trail) {
+    if (g.s.loose) return a && weave(g, a, b, trail || []);
     if (!a || !trail || dist(a.cell, b.cell) <= 3) return;
     g.s.links.push({ a: a.id, b: b.id, cells: trail.filter(c => SPEED[g.s.terr[c]] && !g.s.bridge[c]) });
   }
@@ -350,26 +449,34 @@ const Sim = (() => {
   function courtFar(g, n, cell) { let d = 60; for (const r of g.s.royals) if (r.alive && r.n === n && (r.at === 'village' || r.at === 'army')) { const c = royalCell(g, r); if (c >= 0) d = Math.min(d, dist(c, cell)); } return d; }
   // 村のまわりを探索して、新しい村を作れる区画を選ぶ。まず近くを、なければ遠くまで探す
   const site = (g, v) => scan(g, v, RULE.roam, 7) || scan(g, v, RULE.roamFar, 22);
-  // 自動の土地開発の範囲: 王、王族、世継ぎのいる村や城と、兵舎のまわりだけ。この順に狭くなる
+  // 自動の土地開発の範囲: 王、王族、王子のいる村や城と、兵舎のまわりだけ。この順に狭くなる
   function domains(g, n) {
     const l = []; for (const o of g.s.royals) if (o.alive && o.n === n && o.at === 'village') { const v = village(g, o.ref); if (v && v.n === n) l.push({ cell: v.cell, r: RULE.domain[o.role], name: o.role }); }
     for (const b of g.s.barracks) if (b.n === n && !b.build) l.push({ cell: b.cell, r: RULE.domain.兵舎, name: '兵舎' + b.no }); return l;
   }
-  const within = (l, c, more = 0) => l.some(d => dist(c, d.cell) <= d.r + more);
+  const within = (l, c, more = 0) => l.some(d => far(c, d.cell) <= d.r + RULE.brim + more);
   function scan(g, v, roam, R) {
     const lands = domains(g, v.n); if (!within(lands, v.cell, roam)) return null;
     const s = g.s, r = reach(g, v.cell, v.n, { limit: roam }).cost, taken = new Map(s.villages.map(o => [o.cell, o.n])); let best = null;
     for (const u of s.units) if (u.kind === 'settler' && u.path.length) taken.set(u.path.at(-1), u.n);
     for (const c of s.nations[v.n].plots || []) taken.set(c, v.n);   // 指定された場所は、指定の分に取っておく
-    const wander = random(g) < .2;                    // ときどき離れた土地に新しい集落を開く
+    const vx = X(v.cell), vy = Y(v.cell), wide = 3 * R + 16, x0 = vx - wide, y0 = vy - wide, W = 2 * wide + 1;
+    const near = [], tidy = s.loose ? new Uint8Array(W * W) : null;   // 計算を軽くするため、探す範囲の近くの村だけを見る。tidy は整った町から5マス以内
+    if (s.loose) {
+      for (const [o, n] of taken) { const x = X(o), y = Y(o); if (Math.abs(x - vx) <= wide && Math.abs(y - vy) <= wide) near.push(x, y, n); }
+      for (const o of s.villages) if (o.sq > 1 && o.level >= ORDER.level[3]) { const x = X(o.cell) - x0, y = Y(o.cell) - y0; if (x < -5 || y < -5 || x > W + 4 || y > W + 4) continue; for (let b = Math.max(0, y - 5); b <= Math.min(W - 1, y + 5); b++) tidy.fill(1, b * W + Math.max(0, x - 5), b * W + Math.min(W - 1, x + 5) + 1); }
+    }
     for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
-      const x = X(v.cell) + 3 * i, y = Y(v.cell) + 3 * j; if (x < 0 || y < 0 || x >= M || y >= M) continue;
+      let x = vx + 3 * i + (s.loose ? random(g) * 3 | 0 : 0), y = vy + 3 * j + (s.loose ? random(g) * 3 | 0 : 0); if (x < 0 || y < 0 || x >= M || y >= M) continue;
+      if (s.loose && tidy[(y - y0) * W + x - x0]) { x -= x % 3; y -= y % 3; }   // 整った町のとなりには、碁盤の目に合わせて村を作る
       const c = y * M + x; if (r[c] > roam || taken.has(c) || !within(lands, c) || s.day && !known(g, v.n, c) || !free(g, c)) continue;
       let kin = 0, foe = 0, f = 0;
-      for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const o = taken.get(c + 3 * (b * M + a)); if (o === undefined) continue; if (o !== v.n) foe++; else if (Math.abs(a) + Math.abs(b) === 1) kin++; }
+      if (s.loose) { for (let q = 0; q < near.length; q += 3) { const d = Math.max(Math.abs(near[q] - x), Math.abs(near[q + 1] - y)); if (d < 3 || near[q + 2] !== v.n && d < 7) { foe = 1; break; } if (d <= 4) kin++; } if (!foe && lands.some(d => onLine(d, c))) foe = 1; }
+      else for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) { const o = taken.get(c + 3 * (b * M + a)); if (o === undefined) continue; if (o !== v.n) foe++; else if (Math.abs(a) + Math.abs(b) === 1) kin++; }
       if (foe) continue;
       for (let b = -2; b <= 3; b++) for (let a = -2; a <= 3; a++) f += FERTILE[s.terr[(y + b) * M + x + a]] || 0;
-      const score = f / 4 - courtFar(g, v.n, c) * RULE.court - r[c] * (wander ? .5 : 2) + (wander ? (kin ? -60 : 0) : Math.min(2, kin) * 22) + random(g) * 14;
+      const ring = lands.reduce((a, d) => Math.min(a, far(d.cell, c) + (d.r < 10 ? 6 : 0)), 99);   // 居住地に近い所から埋める。兵舎のまわりはその次
+      const score = f / 6 - ring * RULE.court - r[c] * .8 + Math.min(2, kin) * 8 + random(g) * 8;
       if (f > 200 && (!best || score > best.score)) best = { cell: c, score };
     }
     return best;
@@ -436,13 +543,13 @@ const Sim = (() => {
     const s = g.s, n = s.nations[v.n];
     v.happy += (wantedHappy(g, v) - v.happy) * .02;
     const room = 1 - v.pop / v.cap, f = growth(v.happy), born = v.pop * .011 * (f < 0 ? f : room < 0 ? room : Math.min(1, room * 1.5) * f);
-    v.pop = Math.max(4, v.pop + (born > 0 ? born * (v.build ? RULE.slow : 1) : born));
+    v.pop = Math.max(4, v.pop + (born > 0 ? born * (v.build ? RULE.slow : 1) * bustle(v, 'born') : born));
     // 幸福が低いままだと、住民が去り、町は1つ前の段階に戻る。持ち直すと、数えた日数は倍の早さで減る
     if (v.happy < RULE.gloom && v.level > 1) {
       v.sad = (v.sad || 0) + 1;                            // この間は工事も進まない
       if (v.sad >= RULE.ruin) { v.sad = 0; v.build = 0; v.level--; claim(g); v.pop = Math.min(v.pop, v.cap); say(g, v.n, `${n.name}の${v.castle ? '城下' : '村'}がさびれ、${STAGE[v.level]}に戻った`, v.cell); }
     } else if (v.sad) v.sad = Math.max(0, v.sad - 2);
-    if (v.build && !v.siege && v.happy >= RULE.gloom && (v.build -= landRate(n)) <= 0) { v.build = 0; v.level++; v.happy = Math.min(100, v.happy + RULE.cheer); claim(g); say(g, v.n, `${n.name}の${v.castle ? '城下' : '村'}が${STAGE[v.level]}に発展した`, v.cell); }
+    if (v.build && !v.siege && v.happy >= RULE.gloom && (v.build -= landRate(n) * bustle(v, 'build')) <= 0) { v.build = 0; v.level++; v.happy = Math.min(100, v.happy + RULE.cheer); claim(g); say(g, v.n, `${n.name}の${v.castle ? '城下' : '村'}が${STAGE[v.level]}に発展した`, v.cell); }
     travel(g, v);
     // 徴兵: 国全体の兵の割合が目標に届くまで、村から少しずつ出る。住民が少ない村からは取らない
     if (v.happy > 18 && n.short > 0 && v.pop > Math.max(25, v.cap * .45)) {
@@ -462,10 +569,11 @@ const Sim = (() => {
     if (v.id % 30 === s.day % 30 && isFull(v) && !v.siege) plow(g, n, v);   // 森と沼の開拓は、収入から取り分けたお金で進める
   }
   function plow(g, n, v) {                             // 村のまわりの森と沼を平地にする。開拓費がたまった分だけ
-    const s = g.s, budget = n.till || 0; if (budget < price(g, 60) || s.units.reduce((k, u) => k + (u.kind === 'worker' && u.n === n.id && !!u.auto && !u.done), 0) >= RULE.teams) return false;
+    const s = g.s, budget = n.till || 0; if (n.idle || budget < price(g, 60) || s.units.reduce((k, u) => k + (u.kind === 'worker' && u.n === n.id && !!u.auto && !u.done), 0) >= RULE.teams) return false;
     const lands = domains(g, n.id); if (!within(lands, v.cell, 8)) return false; const l = [], x = X(v.cell), y = Y(v.cell); let left = budget;
     for (let b = -5; b <= 6; b++) for (let a = -5; a <= 6; a++) { const c = (y + b) * M + x + a; if (x + a >= 0 && x + a < M && y + b >= 0 && y + b < M && CLEAR[s.terr[c]] && within(lands, c) && canClear(g, n.id, c)) l.push(c); }
-    l.sort((a, b) => dist(a, v.cell) - dist(b, v.cell) || CLEAR[s.terr[a]].cost - CLEAR[s.terr[b]].cost);
+    const ringOf = c => lands.reduce((k, d) => Math.min(k, far(d.cell, c)), 99) + far(c, v.cell) * .5;   // 居住地に近い所から
+    l.sort((a, b) => ringOf(a) - ringOf(b) || CLEAR[s.terr[a]].cost - CLEAR[s.terr[b]].cost);
     const pick = []; for (const c of l) { const k = price(g, CLEAR[s.terr[c]].cost); if (pick.length < RULE.plow && k <= left) { pick.push(c); left -= k; } }
     const p = pick.length && path(g, v.cell, pick[0], n.id); if (!p || p.length > 25) return false;
     const fund = budget - left; n.till -= fund; v.pop -= 10;
@@ -474,7 +582,7 @@ const Sim = (() => {
   // 住民の行き来: 近い自国の村を訪ねて帰る。混んだ村からすいた村へは、そのまま移り住む
   function travel(g, v) {
     const s = g.s; v.trip = (v.trip ?? 5 + v.id * 7 % 60) - 1; if (v.trip > 0) return; v.trip = 45 + Math.floor(random(g) * 45);
-    if (v.siege || v.pop < 14 || s.units.reduce((k, u) => k + (u.kind === 'traveler' && u.n === v.n), 0) >= 12) return;
+    if (v.siege || v.pop < 14 || s.units.reduce((k, u) => k + (u.kind === 'traveler' && u.n === v.n && !u.hub), 0) >= BUSY.crowd) return;
     const near = s.villages.filter(o => o !== v && o.n === v.n && !o.siege && dist(o.cell, v.cell) <= 20).sort((a, b) => dist(a.cell, v.cell) - dist(b.cell, v.cell)).slice(0, 5); if (!near.length) return;
     const roomy = near.reduce((a, b) => a.pop / a.cap < b.pop / b.cap ? a : b), mine = v.pop / v.cap, theirs = roomy.pop / roomy.cap, move = mine - theirs > .3 && (mine > .88 || theirs < .35), to = move ? roomy : near[Math.floor(random(g) * near.length)], p = path(g, v.cell, to.cell, v.n);
     if (!p?.length || p.length > 40) return; const men = move ? Math.min(15, v.pop * .08) : 3; v.pop -= men;
@@ -521,13 +629,18 @@ const Sim = (() => {
     if (!p) return false;
     u.path = p; u.prog = 0; u.job = job; u.work = 0; u.goal = to; u.levy = u.levy && to === baseCell(g, u); return true;
   }
-  // 兵の集まる所: 城(id 0)、できあがった兵舎、王族と世継ぎの城。ref に攻守モードと配置を持つ
-  const bases = (g, n) => { const h = home(g, n), o = h ? [{ id: 0, cell: h.cell, ref: g.s.nations[n] }] : []; for (const b of g.s.barracks) if (b.n === n && !b.build) o.push({ id: b.id, cell: b.cell, ref: b }); if (!n) seats(g, o); return o; };
-  function seats(g, o) {                               // 設定は人に付くので、城を移しても引き継ぐ。兵士は、割合を決めるまで置かない
-    for (const r of g.s.royals) if (r.n === 0 && r.alive && r.at === 'village' && r.role !== '王') {
-      const v = village(g, r.ref); if (!v || v.n || !v.keep || v.castle) continue; const twin = o.find(b => b.seat && b.cell === v.cell); if (twin) { twin.seat.push(r.role); continue; }
-      o.push({ id: r.id, cell: v.cell, ref: r.base ||= { mode: 'defend', form: 'mass', share: 0 }, seat: [r.role] });
+  // 兵の集まる所: 本城(王の軍、id 0)、王子の軍、王族の軍、できあがった兵舎。ref に攻守モードと配置を持つ
+  const bases = (g, n) => { const h = home(g, n), o = h ? [{ id: 0, cell: h.cell, ref: g.s.nations[n] }] : []; if (!n && h) seats(g, o, h); for (const b of g.s.barracks) if (b.n === n && !b.build) o.push({ id: b.id, cell: b.cell, ref: b }); return o; };
+  function seats(g, o, h) {                            // 王子と王族の軍はいつもある。拠点はその人の城で、自分の城がないときと、城ができるまでは本城。設定は人に付くので、城を移しても引き継ぐ
+    const N = g.s.nations[0], own = v => v && !v.n && v.keep;
+    for (const r of g.s.royals) if (r.n === 0 && r.alive && r.role !== '王') {
+      const b = r.base ||= { mode: N.mode, form: N.form }, v = r.at === 'village' && village(g, r.ref); if (own(v)) b.v = v.id; const w = b.v === undefined || b.v === h.id ? h : village(g, b.v);
+      o.push({ id: r.id, cell: own(w) ? w.cell : h.cell, ref: b, seat: [r.role] });
     }
+  }
+  // 本城の軍を、王、王子、王族の3つに分ける。新しい地図と、分ける前の記録の続きで1度だけ行う。兵舎へ置く割合は変えない
+  function trio(g) {
+    g.s.trio = 1; const N = g.s.nations[0], l = bases(g, 0); if (!N.alive || !l.length) return; const all = [N, ...l.filter(b => b.seat && !(b.ref.share > 0)).map(b => b.ref)], k = (N.share ?? RULE.share) / all.length; for (const o of all) o.share = k; allot(g, N, true);
   }
   const baseOf = (g, n, id) => bases(g, n).find(b => b.id === (id || 0));
   // なくなった拠点の部隊を、近い拠点の軍に入れる
@@ -604,14 +717,19 @@ const Sim = (() => {
   const wild = (g, c) => !g.road[c] && !g.s.bridge[c] && g.at[c] < 0, rough = (g, c) => wild(g, c) && WEAR[terrain(g, c)] + clime(g).wear > 0;
   const armies = (g, n) => g.s.units.filter(u => u.kind === 'army' && (n === undefined || u.n === n));
   const narrow = (g, c) => { if (g.s.bridge[c] || terrain(g, c) === T.FORD) return true; let k = 0; for (const [d] of neighbours(c)) if (canStep(g, c, d)) k++; return k <= 4; };
-  const hostile = (g, u) => armies(g).filter(o => o.n !== u.n && dist(o.cell, u.cell) <= 1 && (o.cell === u.cell || canStep(g, u.cell, o.cell) || canStep(g, o.cell, u.cell)));
+  // 敵の戦略(ステージ): 1 のんびり、2 用心深い、3 すきを突く、4 同盟、5 名将。grace: プレイヤーを攻め始める日、siege: 都を狙い始める日、rest: 次の遠征までの日数、edge: 攻めるのに要る兵力の倍率
+  const WIT = { grace: [0, 2000, 900, 600, 500, 350], siege: [0, 4000, 2600, 2000, 1600, 1100], rest: [150, 300, 150, 130, 120, 90], edge: [1.5, 2.4, 1.6, 1.45, 1.35, 1.25] };
+  const ally = (g, a, b) => a !== b && a > 0 && b > 0 && g.s.nations[a].wit >= 4 && g.s.nations[b].wit >= 4;   // 同盟: 敵国どうしは戦わない
+  // すき: プレイヤーの兵の45%以上が、どの城からも遠くへ出ている
+  function gap(g) { if (g.gapDay === g.s.day) return g.gapNow; g.gapDay = g.s.day; const seats = g.s.villages.filter(v => !v.n && (v.castle || v.keep)); let all = 0, out = 0; for (const u of armies(g, 0)) { all += u.men; if (!seats.some(v => dist(v.cell, u.cell) < 26)) out += u.men; } return g.gapNow = all > 60 && out > all * .45; }
+  const hostile = (g, u) => armies(g).filter(o => o.n !== u.n && !ally(g, o.n, u.n) && dist(o.cell, u.cell) <= 1 && (o.cell === u.cell || canStep(g, u.cell, o.cell) || canStep(g, o.cell, u.cell)));
   function fenceGuard(g, u) { let k = 1; if (g.fenced) for (const c of [u.cell, ...neighbours(u.cell).map(o => o[0])]) { const f = g.s.fence[c]; if (f && f.n === u.n) k = Math.max(k, FENCE[f.lv].guard); } return k; }
   function power(g, a, b) {                            // a が b に1日で与える損害
     const men = Math.min(a.men, narrow(g, a.cell) || narrow(g, b.cell) ? RULE.narrow : RULE.front);
     const dh = g.H[a.cell] - g.H[b.cell], high = dh > .025 ? 1.2 : dh < -.025 ? .8 : 1;
     const v = villageAt(g, b.cell), yard = g.yard[b.cell], wood = fenceGuard(g, b), in_ = yard && yard.n === b.n && !inWall(yard, a.cell) ? shield(yard) : 1;   // 城壁の外から内を攻めると不利
     const wall = (v && v.n === b.n ? (1.25 + .05 * bastion(v)) : 1) * in_ * wood;
-    return men * RULE.hit * (inside(g, a) ? RULE.fort : 1) * (.4 + a.morale / 100) * high * strong(a) / Math.sqrt(strong(b)) / (guard(g, b.cell) * wall);
+    return men * RULE.hit * (inside(g, a) ? RULE.fort : 1) * (.4 + a.morale / 100) * high * strong(a) / Math.sqrt(strong(b)) / (guard(g, b.cell) * wall) * (g.s.nations[b.n].soft || 1);   // soft: ステージの難しさ。敵国の兵がもろくなる倍率
   }
   const hurtBy = (g, u, n) => { u.hitBy = n; u.hitDay = g.s.day; };
   function killUnit(g, u, by) {
@@ -636,7 +754,7 @@ const Sim = (() => {
     const rest = g.s.royals.filter(o => o.n === r.n && o.alive);
     if (!rest.length) return fall(g, n, by);
     if (r.role === '王') {
-      const heir = rest.find(o => o.role === '世継ぎ') || rest[0]; heir.role = '王'; heir.power = 1.5;
+      const heir = rest.find(o => o.role === '王子') || rest[0]; heir.role = '王'; heir.power = 1.5;
       for (const v of g.s.villages) if (v.n === r.n) v.happy = Math.max(0, v.happy - 25);
       for (const u of armies(g, r.n)) if (!inside(g, u)) u.morale = Math.max(20, u.morale - 20);
       say(g, r.n, `${n.name}で王位が継がれた。国がしばらく揺らぐ`, cell);
@@ -664,6 +782,7 @@ const Sim = (() => {
     if (wasCastle) { const loot = Math.max(0, old.gold) * .5; old.gold -= loot; g.s.nations[u.n].gold += loot; }
     held.sort((a, b) => (a.role === '王') - (b.role === '王')).forEach(r => loseRoyal(g, r, u.n, v.cell));
     if (!old.alive) return;
+    if (wasCastle && g.s.stage && old.id) { say(g, old.id, `都が落ち、${old.name}が降伏した`, v.cell); return fall(g, old, u.n); }   // ステージ: 都の城が落ちた敵国は降伏する
     defeat(g, old.id, wasCastle ? 12 : 4, v.cell); old.grudge = u.n; old.grudgeTill = g.s.day + 300; u.raids = (u.raids || 0) + 1; u.since = g.s.day;
     if (wasCastle) {                                   // 王族が残っていれば、いちばん大きい村へ遷都
       const next = g.s.villages.filter(o => o.n === old.id).sort((a, b) => b.pop - a.pop)[0];
@@ -708,19 +827,21 @@ const Sim = (() => {
         const d = power(g, u, e) * (.8 + random(g) * .4);
         e.men -= d; e.hurt += d * CARE.share; e.morale = Math.max(0, e.morale - d / Math.max(8, e.men) * 55); e.fight = u.fight = 6; e.foe = u.cell; u.foe = e.cell; n.lost += 0; s.nations[e.n].lost += d; e.arm.forEach((f, t) => { n.stock[t] += d * f * .25; });   // 倒した敵の武器の一部を奪う
        
+        if (s.stage) for (const o of foes.slice(1, 5)) if (o.men >= 3 && u.men > o.men * 1.5 && !inside(g, o)) { const k = power(g, u, o) * .7; o.men -= k; o.hurt += k * CARE.share; o.morale = Math.max(0, o.morale - k / Math.max(8, o.men) * 40); o.fight = 6; o.foe = u.cell; s.nations[o.n].lost += k; if (o.men < 3) killUnit(g, o, u.n); }   // ステージ: 大軍は、囲んできた小さな部隊とも同時に戦う
         if (e.men < 3) { killUnit(g, e, u.n); }
         else if (e.morale < 14 && !e.rout) {
           const h = s.villages.filter(v => v.n === e.n).sort((a, b) => dist(a.cell, e.cell) - dist(b.cell, e.cell)).find(v => dist(v.cell, e.cell) > 2);
           if (h && villageAt(g, e.cell)?.n !== e.n && go(g, e, h.cell)) { e.rout = true; beaten(g, e, u.n); say(g, e.n, `${s.nations[e.n].name}の兵が敗走`, e.cell); } else e.morale = 14;
         }
       }
-      if (!u.path.length || !u.back && !u.rout && foes.some(f => dist(f.cell, u.path[0]) <= dist(f.cell, u.cell))) return;   // 離れる向きにだけ動ける
+      const mob = foes.reduce((k, f) => k + f.men, 0), into = c => { const v = c !== undefined && villageAt(g, c); return v && v.n !== u.n && !ally(g, v.n, u.n); }, press = s.stage && !u.rout && (into(u.cell) && u.men > 2 * mob || into(u.path[0]) && u.men > 3 * mob);   // ステージ: 倍を超える大軍で城や村に入れば、守備兵が残っていても攻め落とせる。3倍を超えれば、橋や門の前で足止めされずに押し入る
+      if (!press) if (!u.path.length || !u.back && !u.rout && foes.some(f => dist(f.cell, u.path[0]) <= dist(f.cell, u.cell))) return;   // 離れる向きにだけ動ける
     }
     // 無防備な住民・王族を襲う
-    for (const o of s.units) if (o.n !== u.n && o.kind !== 'army' && o.men && dist(o.cell, u.cell) <= 1) killUnit(g, o, u.n);
+    for (const o of s.units) if (o.n !== u.n && !ally(g, o.n, u.n) && o.kind !== 'army' && o.men && dist(o.cell, u.cell) <= 1) killUnit(g, o, u.n);
 
     const v = villageAt(g, u.cell);
-    if (v && v.n !== u.n && !u.rout) {
+    if (v && v.n !== u.n && !ally(g, v.n, u.n) && !u.rout) {
       const militia = v.pop * .16 + 6 + 39 * bastion(v);
       if (v.by !== u.n) { v.siege = 0; v.by = u.n; }
       v.siege += clamp(u.men / militia, .15, 3) * (2.6 - 1.4 * bastion(v)); v.seen = s.day;
@@ -730,7 +851,7 @@ const Sim = (() => {
       return;
     }
     const b = g.bar.get(u.cell);
-    if (b && b.n !== u.n && !u.rout) { batter(g, b, u); return; }
+    if (b && b.n !== u.n && !ally(g, b.n, u.n) && !u.rout) { batter(g, b, u); return; }
     if (u.job?.type === 'fence' && dist(u.cell, u.job.cell) <= 1) u.path = [];
     if (u.path.length) return walk(g, u);
     if (u.job) return doJob(g, u);
@@ -768,9 +889,9 @@ const Sim = (() => {
     const c = u.path[0];
     if (!canStep(g, u.cell, c)) { if (u.kind === 'army' && !go(g, u, u.goal ?? u.path.at(-1), u.job)) { u.path = []; u.job = null; } else if (u.kind !== 'army') { u.path = path(g, u.cell, u.path.at(-1), u.n) || []; u.prog = 0; } return; }
     const f = g.s.fence[c];
-    if (f && f.n !== u.n) { if (u.kind !== 'army') return; f.hp -= pound(g, u, c); u.fight = 3; u.foe = c; if (f.hp <= 0) { delete g.s.fence[c]; (g.s.gaps ||= {})[c] = { n: f.n, lv: f.lv, till: g.s.day + PEN.gap }; (g.s.ruins ||= {})[c] = { n: f.n, lv: f.lv }; say(g, u.n, `${g.s.nations[u.n].name}が${g.s.nations[f.n].name}の${FENCE[f.lv].name}を破った`, c); } return; }
+    if (f && f.n !== u.n && !ally(g, f.n, u.n)) { if (u.kind !== 'army') return; f.hp -= pound(g, u, c); u.fight = 3; u.foe = c; if (f.hp <= 0) { delete g.s.fence[c]; (g.s.gaps ||= {})[c] = { n: f.n, lv: f.lv, till: g.s.day + PEN.gap }; (g.s.ruins ||= {})[c] = { n: f.n, lv: f.lv }; say(g, u.n, `${g.s.nations[u.n].name}が${g.s.nations[f.n].name}の${FENCE[f.lv].name}を破った`, c); } return; }
     const w = wallAt(g, c);
-    if (w && w.n !== u.n && g.wall[u.cell] !== w) {                         // 城壁: 崩すまで入れない。その間、守る住民に討たれる
+    if (w && w.n !== u.n && !ally(g, w.n, u.n) && g.wall[u.cell] !== w) {                         // 城壁: 崩すまで入れない。その間、守る住民に討たれる
       if (u.kind !== 'army') { if (!w.lv) return; } else {
       const v = w.lv ? villageAt(g, w.cell) : village(g, w.id); w.hurt[c] = (w.hurt[c] || 0) + pound(g, u, c); u.men -= Math.min(u.men * .02, (v ? v.pop * .16 : 0) * .006 + .2); hurtBy(g, u, w.n); u.fight = 3; u.foe = c;
       if (wallHp(w, c) <= 0) say(g, u.n, `${g.s.nations[u.n].name}が${g.s.nations[w.n].name}の${w.lv ? '町を囲む' + FENCE[w.lv].name : '城壁'}を破った`, c);
@@ -780,7 +901,7 @@ const Sim = (() => {
     if (u.kind === 'army' && penned(g, u, c)) return;
     const len = X(c) !== X(u.cell) && Y(c) !== Y(u.cell) ? 1.414 : 1;
     u.prog += RULE.pace * speed(g, c) / len * (u.kind === 'royal' ? 1.5 : u.rout ? 1.25 : 1) * (u.kind === 'army' && wild(g, c) ? clime(g).pace : 1);
-    if (u.prog >= 1) { u.prog = 0; u.cell = c; u.path.shift(); if (u.pen?.out !== undefined) u.pen = null; }
+    if (u.prog >= 1) { u.prog = 0; u.cell = c; u.path.shift(); if (g.road[c]) tread(g, u, c); if (u.pen?.out !== undefined) u.pen = null; }
   }
   function doJob(g, u) {
     const s = g.s, { type, cell } = u.job, n = s.nations[u.n];
@@ -912,7 +1033,7 @@ const Sim = (() => {
     const s = g.s;
     if (u.path.length) return u.kind === 'royal' ? walk(g, u) : weary(g, u); u.toil = 0;      // 着いた所で休む
     if (u.kind === 'settler') {
-      if (!s.villages.some(v => v.cell === u.cell || v.n !== u.n && dist(v.cell, u.cell) < 6) && u.cell === lotOf(u.cell) && free(g, u.cell)) { const from = village(g, u.from), v = addVillage(g, u.n, u.cell, u.men); connect(g, from, v, u.troop ? from && path(g, from.cell, u.cell, u.n) : u.trail); claim(g); }
+      if (!s.villages.some(v => v.cell === u.cell || dist(v.cell, u.cell) < (v.n !== u.n ? 6 : s.loose ? 3 : 0)) && (s.loose || u.cell === lotOf(u.cell)) && free(g, u.cell)) { const from = village(g, u.from), v = addVillage(g, u.n, u.cell, u.men); if (s.loose && u.cell === gridLot(u.cell) && nearGrid(g, u.cell)) v.sq = 2; connect(g, from, v, u.troop ? from && path(g, from.cell, u.cell, u.n) : u.trail); claim(g); }
       else { const v = s.villages.filter(v => v.n === u.n).sort((a, b) => dist(a.cell, u.cell) - dist(b.cell, u.cell))[0]; if (v) v.pop += u.men; }
       u.men = 0;
     } else if (u.kind === 'traveler') {
@@ -930,6 +1051,15 @@ const Sim = (() => {
         u.work += landRate(n); if (u.work < CLEAR[s.terr[c]].days) return;
         u.paid = false; u.work = 0; u.list.shift(); s.terr[c] = T.PLAIN; (g.fresh ||= []).push(c); if (!s.bridge[c] && g.at[c] < 0) g.spd[c] = g.road[c] ? ROAD[g.road[c]] : SPEED[T.PLAIN]; g.version++; for (const o of s.villages) if (dist(o.cell, c) < 6) o.cap = capOf(g, o);
         { const r = reach(g, c, u.n, { limit: 150 }).cost; u.list.sort((a, b) => r[a] - r[b] || 0); } return;
+      }
+      if (u.task === 'way') {                           // 道を作る: できた所を歩いて進み、先の1マスずつを切り開く
+        const w = s.ways.find(w => w.id === u.ref), c = u.list[0]; if (!w) return back();
+        const end = () => { w.done = 1; w.to = w.cells.at(-1); pave(g); link(g); say(g, u.n, `${n.name}の道ができた`, w.to); back(); shortcut(g); }; if (c === undefined) return end();
+        if (u.cell === c) { if (w.cells.at(-1) !== c) w.cells.push(c); u.list.shift(); return; }
+        if (g.spd[c] && (g.road[c] || g.at[c] >= 0 || s.bridge[c])) { u.path = canStep(g, u.cell, c) && dist(u.cell, c) === 1 ? [c] : path(g, u.cell, c, u.n) || []; if (!u.path.length) back(); return; }
+        const t = WAY[s.terr[c]]; if (!t) return back();
+        if (!u.paid) { const all = price(g, t.cost), k = Math.max(0, all - (u.fund || 0)); u.wait = k > 0 && n.gold < k; if (u.wait) return; n.gold -= k; u.fund = Math.max(0, (u.fund || 0) - all); u.paid = true; }
+        u.work += landRate(n); if (u.work < t.days) return; u.paid = false; u.work = 0; w.cells.push(c); if (s.terr[c] === T.RIVER) s.bridge[c] = 1; pave(g); return;
       }
       u.work += landRate(n);
       if (u.task === 'barrack') {
@@ -985,22 +1115,22 @@ const Sim = (() => {
     const u = { id: s.next++, kind: 'worker', n, cell: v.cell, men: 10, path: p, prog: 0, from: v.id, work: 0, ...more }; s.units.push(u); return u;
   }
   function barrackSite(g, n, cell, move) {                   // 建てられない理由。建てられるなら null
-    const s = g.s, N = s.nations[n], c = lotOf(cell), cost = price(g, move ? RULE.moveCost : RULE.barrackCost);
+    const s = g.s, N = s.nations[n], c = gridLot(cell), cost = price(g, move ? RULE.moveCost : RULE.barrackCost);
     if (!move && s.barracks.filter(b => b.n === n).length >= RULE.barracks) return `兵舎は${RULE.barracks}か所までです`; if (!known(g, n, c)) return '霧の中には建てられません';
-    if (!free(g, c) || LOT.some(d => g.at[c + d] >= 0)) return 'ここには建てられません。平地、丘、森の空いた区画を選んでください';
+    if (!free(g, c, true) || LOT.some(d => g.at[c + d] >= 0) || s.loose && s.villages.some(v => dist(v.cell, c) < 3)) return 'ここには建てられません。平地、丘、森の空いた区画を選んでください';
     if (!s.villages.some(v => v.n === n && dist(v.cell, c) <= 12) || s.villages.some(v => v.n !== n && dist(v.cell, c) < 5)) return '自国の村から12マス以内で、敵の村から離れた所を選んでください';
     if (N.gold < cost) return `お金が足りません(${cost}必要)`;
     return null;
   }
   function buildBarrack(g, n, cell) {
-    const s = g.s, N = s.nations[n], c = lotOf(cell), no_ = barrackSite(g, n, cell); if (no_) return no_;
+    const s = g.s, N = s.nations[n], c = gridLot(cell), no_ = barrackSite(g, n, cell); if (no_) return no_;
     const id = s.next++; if (!crew(g, n, c, { task: 'barrack', ref: id, fee: price(g, RULE.barrackCost) }, undefined, 90)) return 'ここは村から歩いて遠すぎます';
     N.gold -= price(g, RULE.barrackCost); const no = Array.from({ length: RULE.barracks }, (_, i) => i + 1).find(k => !s.barracks.some(b => b.n === n && b.no === k));
     s.barracks.push({ id, no, n, cell: c, build: RULE.barrackDays, siege: 0, mode: 'defend', form: 'mass' }); pave(g); return null;
   }
   // 兵舎の移動: 住民が新しい場所に建て、できあがったら兵士も設定もそのまま移る
   function moveBarrack(g, id, cell) {
-    const s = g.s, b = s.barracks.find(b => b.id === id), c = lotOf(cell); if (!b || b.build) return 'まだ建設中の兵舎は移せません'; if (b.move) return 'もう移動の工事をしています';
+    const s = g.s, b = s.barracks.find(b => b.id === id), c = gridLot(cell); if (!b || b.build) return 'まだ建設中の兵舎は移せません'; if (b.move) return 'もう移動の工事をしています';
     const e = barrackSite(g, b.n, cell, true); if (e) return e; const fee = price(g, RULE.moveCost);
     if (!crew(g, b.n, c, { task: 'move', ref: id, fee }, undefined, 90)) return 'ここは村から歩いて遠すぎます';
     s.nations[b.n].gold -= fee; b.move = { cell: c, left: RULE.barrackDays }; pave(g); return null;
@@ -1029,9 +1159,42 @@ const Sim = (() => {
     }
     g.missed = list.length - sent; return sent ? null : '工事の住民がたどり着けません';
   }
+  // 自動の開拓を止めるか、また始める。止めると、作業中の人も帰り、残りの費用は戻る
+  function digging(g, n, on) { const N = g.s.nations[n]; N.idle = !on; if (!on) for (const u of g.s.units) if (u.n === n && u.task === 'clear' && !u.done) { const k = u.auto ? u.fund || 0 : 0; cancelWork(g, u); if (k) { N.gold -= k; N.till = (N.till || 0) + k; } } }
+  /* 道を作る: 始点と終点を、急斜面も川も越えて結ぶ */
+  // 地形ごとの1マスの費用と日数。ease は道筋を選ぶときの通しにくさ
+  const WAY = { [T.PLAIN]: { cost: 3, days: 1, ease: 1 }, [T.HILL]: { cost: 4, days: 1, ease: 1.2 }, [T.FOREST]: { cost: 6, days: 2, ease: 1.4 }, [T.MARSH]: { cost: 10, days: 3, ease: 1.8 }, [T.FORD]: { cost: 10, days: 3, ease: 1.8 }, [T.MOUNTAIN]: { cost: 15, days: 3, ease: 1.8 }, [T.CLIFF]: { cost: 40, days: 8, ease: 2.6 }, [T.RIVER]: { cost: 80, days: 20, ease: 6 } };
+  const paveable = (g, n, c) => { const s = g.s, v = villageAt(g, c), o = s.land[c] && village(g, s.land[c]); return !!WAY[s.terr[c]] && known(g, n, c) && !(v && v.n !== n) && !(o && o.n !== n) && !g.bar.has(c) && !(s.fence[c] && s.fence[c].n !== n); };
+  // 端になれるマス: 村や道のそばなら、そこへ寄せる
+  function wayEnd(g, n, c) {
+    const v = villageAt(g, c); if (v) return v.n === n ? v.cell : -1; let best = -1, k = 9;
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = X(c) + a, y = Y(c) + b, d = y * M + x; if (x < 0 || y < 0 || x >= M || y >= M || !paveable(g, n, d) || !g.spd[d]) continue; const q = Math.hypot(a, b) - (g.road[d] ? 1.1 : 0); if (q < k) { k = q; best = d; } }
+    return best;
+  }
+  function planWay(g, n, a, b) {                       // 道筋と、費用、日数。結べなければ理由
+    const s = g.s, cost = new Map([[a, 0]]), prev = new Map(), done = new Set(), h = new T.Heap(), pad = 24, x0 = Math.min(X(a), X(b)) - pad, x1 = Math.max(X(a), X(b)) + pad, y0 = Math.min(Y(a), Y(b)) - pad, y1 = Math.max(Y(a), Y(b)) + pad, hard = c => s.terr[c] === T.CLIFF || !SPEED[s.terr[c]] && !s.bridge[c];
+    if (a === b) return { why: '始点と終点を離してください' }; h.push(0, a);
+    while (h.size) {
+      const c = h.pop(); if (done.has(c)) continue; done.add(c); if (c === b) break;
+      for (const [d, l] of neighbours(c)) {
+        if (done.has(d) || X(d) < x0 || X(d) > x1 || Y(d) < y0 || Y(d) > y1 || !paveable(g, n, d)) continue; if (l > 1 && (hard(Y(c) * M + X(d)) || hard(Y(d) * M + X(c)))) continue;   // 急斜面と川の角は、ななめに抜けない
+        const k = cost.get(c) + l * (g.road[d] || g.at[d] >= 0 || s.bridge[d] ? .7 : WAY[s.terr[d]].ease); if (k < (cost.get(d) ?? 1e9)) { cost.set(d, k); prev.set(d, c); h.push(k, d); }
+      }
+    }
+    if (!prev.has(b)) return { why: '結べません。霧の中、海、ほかの国の領地は通れません' };
+    let list = [b]; while (list[0] !== a) list.unshift(prev.get(list[0])); const work = list.filter(c => !g.road[c] && g.at[c] < 0 && !s.bridge[c]);
+    const o = home(g, n), r = o && reach(g, o.cell, n).cost; if (!r || !(r[a] < 1e9) && !(r[b] < 1e9)) return { why: 'どちらの端へも、城から歩いて行けません' }; if (!(r[a] < 1e9)) list = list.reverse();
+    if (!work.length) return { list, work, why: 'もう道でつながっています' }; const sum = k => work.reduce((t, c) => t + (k === 'cost' ? price(g, WAY[s.terr[c]].cost) : WAY[s.terr[c]].days), 0);
+    return { list, work, cost: sum('cost'), days: Math.ceil(sum('days') / landRate(s.nations[n]) + work.length * 1.3), cliffs: work.filter(c => s.terr[c] === T.CLIFF).length, spans: work.filter(c => s.terr[c] === T.RIVER).length };
+  }
+  function buildWay(g, n, a, b) {
+    const s = g.s, p = planWay(g, n, a, b); if (p.why) return p.why; if (s.units.filter(u => u.n === n && u.task === 'way' && !u.done).length >= RULE.teams) return `道の工事は、同時に${RULE.teams}か所までです`;
+    const id = s.next++, list = p.list; if (!crew(g, n, list[0], { task: 'way', ref: id, list: list.slice() }, undefined, 700, 14)) return '工事の住民がたどり着けません。近くに村を作ってください';
+    (s.ways ||= []).push({ id, n, from: list[0], to: list.at(-1), cells: [] }); return null;
+  }
   function cancelWork(g, u) {                          // 開拓は1マスずつ払うので積み立てた分だけ、ほかは半額が戻る
     if (u.kind !== 'worker' || u.done) return 0; const N = g.s.nations[u.n]; let back = 0;
-    if (u.task === 'clear') back = u.fund || 0; else back = (u.fee ?? (u.task === 'barrack' ? RULE.barrackCost : RULE.bridgeCost)) / 2;
+    if (u.task === 'clear' || u.task === 'way') back = u.fund || 0; else back = (u.fee ?? (u.task === 'barrack' ? RULE.barrackCost : RULE.bridgeCost)) / 2;
     N.gold += back; if (u.task === 'barrack') razeBarrack(g, u.ref); if (u.task === 'move') unmove(g, u.ref); u.done = true; u.fund = 0; u.path = homeward(g, u); return back;
   }
   function removeBarrack(g, id) { const w = g.s.units.find(u => u.task === 'barrack' && u.ref === id && !u.done); if (w) cancelWork(g, w); else razeBarrack(g, id); }
@@ -1056,8 +1219,8 @@ const Sim = (() => {
     const here = villageAt(g, u.cell), mine = s.villages.filter(v => v.n === u.n && !v.siege), next = [...mine].sort((a, b) => dist(a.cell, u.cell) - dist(b.cell, u.cell))[0]; let men = u.men + u.hurt; const all = men;
     const join = here && here.n === u.n ? Math.min(men, Math.max(0, here.cap - here.pop)) : 0; men -= join;
     const r = reach(g, u.cell, u.n, { limit: 60 }).cost, taken = new Set(s.units.filter(o => o.kind === 'settler' && o.path.length).map(o => o.path.at(-1))), lots = [];
-    if (men >= 1) for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) { const x = ((X(u.cell) / 3) | 0) * 3 + 3 * i, y = ((Y(u.cell) / 3) | 0) * 3 + 3 * j, c = y * M + x; if (x < 0 || y < 0 || x >= M || y >= M || !(r[c] < 60) || taken.has(c) || !free(g, c) || s.villages.some(v => dist(v.cell, c) < (v.n === u.n ? 3 : 6))) continue; lots.push([r[c], c]); }
-    lots.sort((a, b) => a[0] - b[0]); const fee = price(g, RULE.villageCost), rich = Math.max(0, Math.floor(n.gold / fee)), teams = Math.min(lots.length, rich, Math.ceil(men / RULE.group)), to = lots.slice(0, teams).map(l => [l[1], path(g, u.cell, l[1], u.n)]).filter(l => l[1]), each = to.length ? Math.min(RULE.group * 1.2, men / to.length) : 0, rest = men - each * to.length;
+    if (men >= 1) for (let j = -9; j <= 9; j++) for (let i = -9; i <= 9; i++) { const o = s.loose ? [random(g) * 3 | 0, random(g) * 3 | 0] : [0, 0], x = ((X(u.cell) / 3) | 0) * 3 + 3 * i + o[0], y = ((Y(u.cell) / 3) | 0) * 3 + 3 * j + o[1], c = y * M + x; if (x < 0 || y < 0 || x >= M || y >= M || !(r[c] < 60) || taken.has(c) || !free(g, c) || s.villages.some(v => dist(v.cell, c) < (v.n === u.n ? 3 : 6))) continue; lots.push([r[c], c]); }
+    lots.sort((a, b) => a[0] - b[0]); const fee = price(g, RULE.villageCost), rich = Math.max(0, Math.floor(n.gold / fee)), teams = Math.min(lots.length, rich, Math.ceil(men / RULE.group)), to = (s.loose ? lots.reduce((l, o) => (l.every(p => dist(p[1], o[1]) >= 3) && l.push(o), l), []) : lots).slice(0, teams).map(l => [l[1], path(g, u.cell, l[1], u.n)]).filter(l => l[1]), each = to.length ? Math.min(RULE.group * 1.2, men / to.length) : 0, rest = men - each * to.length;
     if (!join && lots.length && !rich) return `村を作るお金が足りません(1つ${fee}必要)`;
     if (!join && !to.length) return '近くに村を作れる土地がありません。平地、丘、森のそばで命令してください';
     const p = rest >= 1 && next && !(here && here === next) ? path(g, u.cell, next.cell, u.n) : null;
@@ -1077,7 +1240,7 @@ const Sim = (() => {
   /* ---------- コンピュータの国 ---------- */
   function placeAiRoyals(g, n) {
     const far = g.s.villages.filter(v => v.n === n.id && !v.castle).sort((a, b) => b.pop - a.pop)[0];
-    const heir = g.s.royals.find(r => r.n === n.id && r.role === '世継ぎ' && r.alive);
+    const heir = g.s.royals.find(r => r.n === n.id && r.role === '王子' && r.alive);
     if (far && heir && heir.at === 'village' && village(g, heir.ref)?.castle) placeRoyal(g, heir.id, 'village', far.id);
   }
   function strengthNear(g, n, cell, r) { return armies(g).filter(u => u.n !== n && dist(u.cell, cell) <= r).reduce((a, u) => a + u.men, 0); }
@@ -1101,22 +1264,22 @@ const Sim = (() => {
     if (t && go(g, u, t.cell) && !u.raid) u.mission = t.id;
   }
   function pickTarget(g, n, from, men, siege = false) {
-    const edge = g.s.nations[n].grudgeTill > g.s.day ? 1.2 : g.s.easy ? 1.8 : 1.5, busy = g.s.nations.map(o => o.id !== n && o.alive && mobbed(g, n, o.id));   // はっきり勝てるときだけ攻める
+    const wit = g.s.nations[n].wit || 0, edge = g.s.nations[n].grudgeTill > g.s.day && wit !== 1 ? 1.2 : wit >= 3 && gap(g) ? 1.1 : wit ? WIT.edge[wit] : g.s.easy ? 1.8 : 1.5, busy = g.s.nations.map(o => ally(g, n, o.id) || o.id !== n && o.alive && !(wit >= 4 && !o.id) && mobbed(g, n, o.id)), grace = wit ? WIT.grace[wit] : g.s.easy ? 1000 : 500;   // はっきり勝てるときだけ攻める
     const all = enemyTowers(g, n); if (!all.length && !g.s.villages.some(v => v.n !== n && known(g, n, v.cell)) && !g.s.barracks.some(b => b.n !== n && known(g, n, b.cell))) return;   // まだどの国も見つけていない
     const r = reach(g, from, n, { limit: 450 }), s0 = id => g.s.nations[id].men || 0; let best = null;
     for (const v of g.s.villages) {
-      if (v.n === n || !known(g, n, v.cell) || r.cost[v.cell] === Infinity || busy[v.n] || v.castle && !siege && men < 900 || !v.n && g.s.day < (g.s.easy ? 1000 : 500)) continue;
+      if (v.n === n || !known(g, n, v.cell) || r.cost[v.cell] === Infinity || busy[v.n] || v.castle && !siege && men < 900 || !v.n && g.s.day < grace) continue;
       const need = needFor(g, v);
       if (men < need * edge) continue;
-      const score = r.cost[v.cell] + need * .1 + s0(v.n) * .012 - (v.castle ? (siege ? 250 : men > 300 ? 60 : 20) : 0) - (g.s.nations[n].focus === v.n ? 25 : 0) - (g.s.nations[n].grudgeTill > g.s.day && g.s.nations[n].grudge === v.n ? 60 : 0) + random(g) * 15;
+      const score = r.cost[v.cell] + need * .1 + s0(v.n) * .012 - (wit >= 5 && !v.n && v.keep && !v.castle ? 70 : 0) - (wit >= 3 && !v.n && gap(g) ? 50 : 0) - (v.castle ? (siege ? 250 : men > 300 ? 60 : 20) : 0) - (g.s.nations[n].focus === v.n ? 25 : 0) - (g.s.nations[n].grudgeTill > g.s.day && g.s.nations[n].grudge === v.n ? 60 : 0) + random(g) * 15;
       if (!best || score < best.score) best = { v, score };
     }
     for (const t of all) {                             // 櫓も狙う
-      if (r.cost[t.cell] === Infinity || busy[t.n] || !t.n && g.s.day < (g.s.easy ? 1000 : 500)) continue;
+      if (r.cost[t.cell] === Infinity || busy[t.n] || !t.n && g.s.day < grace) continue;
       const score = r.cost[t.cell] + PREY.far + 15; if (best && score >= best.score) continue; if (men > needTower(g, t, all) * edge) best = { v: t, score };
     }
     for (const b of g.s.barracks) {                    // 兵舎も狙う
-      if (b.n === n || !known(g, n, b.cell) || r.cost[b.cell] === Infinity || busy[b.n] || !b.n && g.s.day < (g.s.easy ? 1000 : 500)) continue;
+      if (b.n === n || !known(g, n, b.cell) || r.cost[b.cell] === Infinity || busy[b.n] || !b.n && g.s.day < grace) continue;
       const need = 20 + armies(g, b.n).filter(u => dist(u.cell, b.cell) <= 4).reduce((a, u) => a + u.men, 0) * 1.15, score = r.cost[b.cell] + need * .1 + 15;
       if (men > need * edge && (!best || score < best.score)) best = { v: b, score };
     }
@@ -1137,33 +1300,35 @@ const Sim = (() => {
   function commandArmies(g, n) {
     const s = g.s, h = home(g, n.id); if (!h) return;
     scouts(g, n, armies(g, n.id).filter(u => u.cell === n.rally)); const mine = armies(g, n.id).filter(u => u.men && !u.rout && !u.hold && !u.scout);
-    const threat = armies(g).filter(e => e.n !== n.id && village(g, s.land[e.cell])?.n === n.id).sort((a, b) => dist(a.cell, h.cell) - dist(b.cell, h.cell))[0];
+    const wit = n.wit || 0, threat = armies(g).filter(e => e.n !== n.id && !ally(g, e.n, n.id) && village(g, s.land[e.cell])?.n === n.id).sort((a, b) => dist(a.cell, h.cell) - dist(b.cell, h.cell))[0];
     if (threat) {
       const near = mine.filter(u => !u.levy && !u.fight && dist(u.cell, threat.cell) < 24).sort((a, b) => dist(a.cell, threat.cell) - dist(b.cell, threat.cell)); let sum = 0;
       if (near.reduce((a, u) => a + u.men, 0) > threat.men * .8 || dist(threat.cell, h.cell) < 6) for (const u of near) { if (sum > threat.men * 1.4) break; if (go(g, u, threat.cell)) { u.mission = null; sum += u.men; } }
     }
+    // すきを突く国からは、都が危なくなると遠征軍が戻って守る
+    if (wit >= 3 && threat && dist(threat.cell, h.cell) < 22 && threat.men > mine.reduce((a, u) => a + (dist(u.cell, h.cell) < 22 ? u.men : 0), 0)) for (const u of mine) if (u.mission && !u.fight && dist(u.cell, h.cell) < 90 && go(g, u, n.rally)) { u.mission = null; u.back = true; }
     if (s.day >= (n.focusTill || 0)) {                  // 当面の相手を一国にしぼる: 近くて弱い国
-      const c = reach(g, h.cell, n.id).cost, foe = s.nations.filter(o => o.alive && o.id !== n.id).sort((a, b) => Math.min(520, c[home(g, a.id).cell]) + a.men * .08 - Math.min(520, c[home(g, b.id).cell]) - b.men * .08)[0];
-      n.focus = foe?.id; n.focusTill = s.day + 500; n.siege = s.day > (s.easy ? 3000 : 2200) && !n.siege;   // 村を削る時期と、兵をためて都を攻める時期を交互に
+      const c = reach(g, h.cell, n.id).cost, foe = s.nations.filter(o => o.alive && o.id !== n.id && !ally(g, o.id, n.id)).sort((a, b) => Math.min(520, c[home(g, a.id).cell]) + a.men * .08 - Math.min(520, c[home(g, b.id).cell]) - b.men * .08)[0];
+      n.focus = foe?.id; n.focusTill = s.day + 500; n.siege = s.day > (wit ? WIT.siege[wit] : s.easy ? 3000 : 2200) && !n.siege;   // 村を削る時期と、兵をためて都を攻める時期を交互に
     }
     const enough = n.siege ? n.men * .5 : Math.min(700, Math.max(60 + Math.min(120, s.day * .06), n.men * .3));
     // 遠征は一度に1つ。帰ったら休む。負けたり、暮らしが悪かったりするときは攻めない。村を滅ぼされた国だけは、早めに取り返しに来る
     const angry = n.grudgeTill > s.day, out = mine.some(u => u.mission && u.cell !== n.rally), weary = (n.grief || 0) > 8 || n.gold < 0;
-    if (out) n.rest = s.day + (angry ? 60 : s.easy ? 240 : 150);
+    if (out) n.rest = s.day + (angry && wit !== 1 ? 60 : wit ? WIT.rest[wit] : s.easy ? 240 : 150);
     for (const u of mine) if (u.sent && !u.back && (u.men < u.sent * (s.easy ? .65 : .5) || s.day - u.since > (s.easy ? 120 : 200))) { if (u.hitBy !== undefined && s.day - u.hitDay <= 30) repel(g, u, u.hitBy); u.back = true; u.mission = null; u.sent = 0; go(g, u, n.rally); }   // 損害が大きいか、長引いたら引き上げる
     for (const u of mine) {
       if (u.back && u.cell !== n.rally) { if (!u.path.length) go(g, u, n.rally); continue; }
       if (u.path.length || u.fight || u.levy || u.job) continue;
       const atHome = u.cell === n.rally;
       if (atHome) { u.raids = u.sent = 0; u.back = false; }
-      if (atHome && (u.men < enough || out || weary || s.day < (n.rest || 0))) continue;
+      if (atHome && (u.men < enough || out || weary || s.day < (n.rest || 0) && !(wit >= 3 && gap(g)))) continue;
       if (!atHome && (!u.mission || weary || (u.raids || 0) >= 2)) { u.mission = null; go(g, u, n.rally); continue; }   // 村を2つ滅ぼしたら引き上げる
       const part = n.siege ? .85 : Math.min(.82, 900 / u.men);        // 大きすぎる遠征軍は消耗が激しいので分ける
       const t = pickTarget(g, n.id, u.cell, atHome ? u.men * part : u.men, !!n.siege);
       if (t) {
         const force = atHome ? split(g, u, part) || u : u;
         if (go(g, force, t.cell)) {
-          force.mission = t.id; if (atHome) { n.rest = s.day + 150; force.sent = force.men; force.since = s.day; }
+          force.mission = t.id; if (atHome) { n.rest = s.day + WIT.rest[wit]; if (wit >= 4 && !t.n) for (const o of s.nations) if (ally(g, o.id, n.id) && o.alive) { o.rest = Math.min(o.rest || 0, s.day); o.focus = 0; o.focusTill = s.day + 300; o.siege = n.siege; } force.sent = force.men; force.since = s.day; }
           const lead = n.auto && s.royals.find(r => r.n === n.id && r.alive && r.role === '王族' && r.at === 'village' && village(g, r.ref)?.cell === force.cell);
           if (lead) { lead.at = 'army'; lead.ref = force.id; }
         }
@@ -1172,9 +1337,9 @@ const Sim = (() => {
   }
   function seekBridge(g, n) {                          // 攻める相手がいない、または遠回りすぎるなら橋を架ける
     const h = home(g, n.id); if (!h || n.gold < price(g, RULE.bridgeCost) + 60 || g.s.day < n.bridgeAt) return;
-    const dry = reach(g, h.cell, n.id), wet = reach(g, h.cell, n.id, { wade: true }); let best = null;
+    const stop = new Uint8Array(M * M); for (const v of g.s.villages) if (v.n !== n.id) stop[v.cell] = 1; const wet = reach(g, h.cell, n.id, { wade: true, stop }); let best = null;
     for (const v of g.s.villages) if (v.n !== n.id && wet.cost[v.cell] < (best?.k ?? 1e9)) best = { k: wet.cost[v.cell], v };
-    if (!best || dry.cost[best.v.cell] < best.k + 25) { n.bridgeAt = g.s.day + 200; return; }
+    if (!best || reach(g, h.cell, n.id, { limit: best.k + 25 }).cost[best.v.cell] < best.k + 25) { n.bridgeAt = g.s.day + 200; return; }
     for (let c = best.v.cell, first = -1; ; c = wet.prev[c]) {
       if (terrain(g, c) === T.RIVER && !g.s.bridge[c]) first = c;
       if (c === h.cell || wet.prev[c] < 0) { if (first >= 0) buildBridge(g, n.id, first); break; }
@@ -1188,6 +1353,7 @@ const Sim = (() => {
     n.draft = day < 300 ? 6 : near > b.men ? 28 : 11 + Math.min(6, day / 500);
     if (b.income < b.spend && n.gold < (near > b.men * .6 ? -250 : 80)) n.draft = n.gold < 0 ? 4 : 7;   // 敵が迫っていれば、借金をしてでも兵を集める
     if (g.s.easy) n.draft *= .7; else if (!near && !(n.grudgeTill > day)) n.draft *= .85;   // 平時は兵を控えめにする
+    if (n.pow) n.draft *= n.pow;                       // ステージの難しさ: 敵国の徴兵率に掛ける
     n.lean = near ? 50 : g.s.easy ? 20 : 35;
     if (day > 300) seekBridge(g, n);
     if (n.gold > 700) {                                // 余裕があれば、村のそばの森と湿地を開拓する
@@ -1196,8 +1362,8 @@ const Sim = (() => {
       if (l.length) clear(g, n.id, l);
     }
     // 発展: 敵が近くにいない村から、同時に進める数をしぼって建設する
-    const mine = g.s.villages.filter(v => v.n === n.id); let going = mine.filter(v => v.build).length;
-    for (const v of mine.filter(v => canGrow(g, v)).sort((a, b) => b.pop - a.pop)) { if (going >= 1 + mine.length * (g.s.easy ? .05 : .25)) break; if (n.gold < growCost(g, v) + 60) continue; if (!strengthNear(g, n.id, v.cell, 6)) { develop(g, v); going++; } }
+    const mine = g.s.villages.filter(v => v.n === n.id), hub = seatsOf(g, n.id); let going = mine.filter(v => v.build).length;
+    for (const v of mine.filter(v => canGrow(g, v)).sort((a, b) => seatFar(g, a, hub) - seatFar(g, b, hub))) { if (going >= 1 + mine.length * (g.s.easy ? .05 : .25)) break; if (n.gold < growCost(g, v) + 60) continue; if (!strengthNear(g, n.id, v.cell, 6)) { develop(g, v); going++; } }
     if (day % 144 < 12) placeAiRoyals(g, n);
   }
 
@@ -1235,8 +1401,7 @@ const Sim = (() => {
     }
   }
   function join(g, id, base) {                         // base が null なら城へ戻す
-    const r = g.s.royals.find(r => r.id === id); if (!r || !r.alive) return 'この王族はもういません'; const h = home(g, r.n);
-    if (base !== null && baseOf(g, r.n, base)?.seat?.includes(r.role)) return `${r.role}はこの城の主です。ほかの軍を選ぶと同行できます`;
+    const r = g.s.royals.find(r => r.id === id); if (!r || !r.alive) return 'この王族はもういません'; const seat = r.base && village(g, r.base.v), h = seat && seat.n === r.n && seat.keep ? seat : home(g, r.n);
     if (base === null) { delete r.with; return h && r.at !== 'village' ? placeRoyal(g, id, 'village', h.id) : null; }
     r.with = base; escort(g, g.s.nations[r.n]); return null;
   }
@@ -1263,19 +1428,23 @@ const Sim = (() => {
     for (const u of on) if (!u.fight) { const t = u.path.length && nests.find(t => t.cell === u.path.at(-1) && dist(t.cell, u.cell) <= TOWER.range + 1), to = t ? t.cell : q.go ? v.cell : G.cell; if (u.cell !== to && u.path.at(-1) !== to) go(g, u, to); }
   }
   function lead(g, n, G) {                             // 1つの軍(城か兵舎)を動かす。受け持ちは、その拠点にいちばん近い村
-    const s = g.s, o = G.ref, h = G, all_ = bases(g, n.id).filter(b => b.id === G.id || armies(g, n.id).some(u => (u.base || 0) === b.id)), near_ = c => all_.reduce((a, b) => dist(b.cell, c) < dist(a.cell, c) ? b : a).id === h.id;
+    const s = g.s, o = G.ref, h = G, all_ = bases(g, n.id).filter(b => b.id === G.id || armies(g, n.id).some(u => (u.base || 0) === b.id)), kin_ = all_.filter(b => b.cell === h.cell && (b.id === h.id || b.ref.mode !== 'manual')), near_ = c => all_.reduce((a, b) => dist(b.cell, c) < dist(a.cell, c) ? b : a).cell === h.cell;
+    const ours = c => near_(c) && (kin_.length < 2 || kin_[Math.floor((Math.atan2(Y(c) - Y(h.cell), X(c) - X(h.cell)) / Math.PI / 2 + 1) % 1 * kin_.length)].id === h.id);   // 同じ城に集まる軍は、方角で受け持ちを分ける
     const all = armies(g, n.id).filter(u => u.men > 0 && !u.rout && !u.hold && !u.raid && !u.scout && !u.job && !u.fight && u.base === G.id && !(u.levy && u.path.length));
     for (const u of all) if (u.men > 0) for (const e of all) if (e !== u && e.men > 0 && e.men <= u.men && dist(e.cell, u.cell) <= 1 && (u.mission ? e.mission === u.mission : !e.mission && (e.post === u.post || o.mode === 'attack'))) merge(g, u, e);   // 同じ目的で並んだ部隊は一つになる
     const free = all.filter(u => u.men > 0), used = new Set(); if (!free.length) return;
-    const men = free.reduce((a, u) => a + u.men, 0), mine = s.villages.filter(v => v.n === n.id && near_(v.cell)), sum = l => l.reduce((a, u) => a + u.men, 0);
+    const men = free.reduce((a, u) => a + u.men, 0), mine = s.villages.filter(v => v.n === n.id && ours(v.cell)), sum = l => l.reduce((a, u) => a + u.men, 0);
     // 近い順に、必要な人数になるまで集める
     const gather = (cell, need, far, held = null) => { const l = []; let k = 0; for (const u of free.filter(u => !used.has(u) && u !== held && dist(u.cell, cell) <= far).sort((a, b) => dist(a.cell, cell) - dist(b.cell, cell))) { if (k >= need) break; l.push(u); k += u.men; } return [l, k]; };
     const push = o.mode === 'attack', host = push && o.form === 'mass' ? [...free].sort((a, b) => b.men - a.men)[0] : null;   // 攻めの本隊は小競り合いに戻らない
     // 迎撃: 領地に入った敵と、村のすぐそばの敵
-    const threats = armies(g).filter(e => e.n !== n.id && near_(e.cell) && (village(g, s.land[e.cell])?.n === n.id || mine.some(v => dist(v.cell, e.cell) <= 5))).sort((a, b) => dist(a.cell, h.cell) - dist(b.cell, h.cell));
+    const threats = armies(g).filter(e => e.n !== n.id && near_(e.cell) && (village(g, s.land[e.cell])?.n === n.id || s.villages.some(v => v.n === n.id && dist(v.cell, e.cell) <= 5))).sort((a, b) => dist(a.cell, h.cell) - dist(b.cell, h.cell));
+    // 同じ城のほかの軍が、もう向かわせた人数(sent)と、出せる人数(more)も数えて、力を合わせて迎え撃つ
+    const pals = kin_.length > 1 ? armies(g, n.id).filter(u => u.men > 0 && (u.base || 0) !== G.id && kin_.some(b => b.id === (u.base || 0)) && !u.rout && !u.hold && !u.raid && !u.scout && !u.job) : [];
     for (const e of threats.slice(0, 8)) {
-      const [l, k] = gather(e.cell, e.men * 1.35, push ? 14 : tune(o, 'hunt'), dist(e.cell, h.cell) < 7 && e.men > 150 ? null : host);
-      if (k < e.men * .7 && dist(e.cell, h.cell) > 6) continue;      // 勝ち目がなければ持ち場で守る
+      let sent = 0, more = 0; for (const u of pals) if (u.path.at(-1) === e.cell || u.cell === e.cell) sent += u.men; else if (!u.fight && !u.mission && dist(u.cell, e.cell) <= tune(o, 'hunt')) more += u.men; if (sent >= e.men * 1.35) continue;
+      const [l, k] = gather(e.cell, e.men * 1.35 - sent, push ? 14 : tune(o, 'hunt'), dist(e.cell, h.cell) < 7 && e.men > 150 ? null : host);
+      if (k + sent + more < e.men * .7 && dist(e.cell, h.cell) > 6) continue;      // 勝ち目がなければ持ち場で守る
       for (const u of l) if (send(g, u, e.cell)) { used.add(u); u.mission = null; }
     }
     if (o.mode === 'attack') {                         // 遠征: 拠点から決めた範囲の中にある、見えている敵の村、城、櫓を攻める
@@ -1324,8 +1493,9 @@ const Sim = (() => {
     g.staked = new Set(); for (const u of s.units) for (const j of [u.job, ...(u.queue || [])]) if (j?.type === 'fence') for (const c of j.list) g.staked.add(c);   // 柵を作る予定の場所には、村を作らない
     if (s.day % 10 === 1) link(g);
     if (s.day % 5 === 0) for (const n of s.nations) if (n.alive) stepPlots(g, n);
+    stepFlow(g); if (s.day % BUSY.visit === 0) for (const n of s.nations) if (n.alive) visits(g, n);
     if (s.gaps && s.day % 50 === 0) for (const c in s.gaps) if (s.gaps[c].till < s.day || s.fence[c]) delete s.gaps[c];
-    stepWalls(g); stepKeeps(g); stepRoads(g); if (s.day % 5 === 0) record(g); if (s.day % TOWER.every === 0) shoot(g);
+    stepWalls(g); stepKeeps(g); stepRoads(g); stepOrder(g); if (s.day % 5 === 0) record(g); if (s.day % TOWER.every === 0) shoot(g);
     for (const b of s.barracks) if (b.siege && s.day - b.seen > 3) b.siege = Math.max(0, b.siege - 2);
     for (const n of s.nations) if (n.alive) {
       const b = budget(g, n); n.income = b.income; n.spend = b.spend; n.pop = b.pop; n.men = b.men;
@@ -1345,6 +1515,6 @@ const Sim = (() => {
     for (const u of [...s.units]) if (u.men > 0) (u.kind === 'army' ? stepArmy : stepOther)(g, u);
     sweep(g); clearFog(g);
   }
-  return { SCAPES, CLIME, courted, isFull, price, rise, bastion, keepFor, stepKeeps, isKeep: v => v.castle || v.keep > 0, big, paveMax, plow, armies, ownLand, power, inside, courtFar, domains, within, alive, wind, trek, plotSite, debt, FENCE, TOWER, CLEAR, ARMS, CARE, care, PEN, taxOf, lookFor, repel, pen, caged, bases, baseOf, guarding, TUNE, tune, setShare, shareOf, wants, allot, nearBase, rebase, strong, armed, canFence, pickTarget, towerAt, enemyTowers, needTower, target, MEND, canMend, mendWork, fenceCost, fenceCrew, orderFence, give, stop, lastCell, buildBarrack, moveBarrack, stayBarrack, barrackSite, removeBarrack, clearable, canClear, clear, clearCost, cancelWork, landRate, lotOf, LOT, improve, canPave, roadOf, paved, PAVE, command, raid, known, callOff, needFor, develop, growCost, canGrow, cells, ROAD, STAGE, PAVED, create, restore, step, think, go, path, reach, budget, buildBridge, placeRoyal, join, escort, split, disband, homestead, stepPlots, wantedHappy, growth, moraleGoal, royalBoost, royalCell, royalsAt, home, village, unit, villageAt, terrain, speed, dist, X, Y, RULE, WALL, wallAt, wallHp, wallMax, townWalls, towered, TOWN, SPEED, TIRE, GUARD, WEAR, GLOOM, rough, narrow, T, M };
+  return { seatsOf, seatFar, far, BUSY, flowOf, bustle, WAY, wayEnd, planWay, buildWay, digging, claim, link, fall, SCAPES, CLIME, courted, isFull, price, rise, squared, orderOf, regrid, relane, stepOrder, gridLot, ORDER, bastion, keepFor, stepKeeps, isKeep: v => v.castle || v.keep > 0, big, paveMax, plow, armies, ownLand, power, inside, courtFar, domains, within, alive, wind, trek, plotSite, debt, FENCE, TOWER, CLEAR, ARMS, CARE, care, PEN, taxOf, lookFor, repel, pen, caged, bases, baseOf, guarding, TUNE, tune, setShare, shareOf, wants, allot, nearBase, rebase, strong, armed, canFence, pickTarget, towerAt, enemyTowers, needTower, target, MEND, canMend, mendWork, fenceCost, fenceCrew, orderFence, give, stop, lastCell, buildBarrack, moveBarrack, stayBarrack, barrackSite, removeBarrack, clearable, canClear, clear, clearCost, cancelWork, landRate, lotOf, LOT, improve, canPave, roadOf, paved, PAVE, command, raid, known, callOff, needFor, develop, growCost, canGrow, cells, ROAD, STAGE, PAVED, create, restore, step, think, go, path, reach, budget, buildBridge, placeRoyal, join, escort, split, disband, homestead, stepPlots, wantedHappy, growth, moraleGoal, royalBoost, royalCell, royalsAt, home, village, unit, villageAt, terrain, speed, dist, X, Y, RULE, WALL, wallAt, wallHp, wallMax, townWalls, towered, TOWN, SPEED, TIRE, GUARD, WEAR, GLOOM, rough, narrow, T, M };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
