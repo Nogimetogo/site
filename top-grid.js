@@ -134,7 +134,7 @@ const topGrid = () => {
   }
   // 最初の枠の配置（Togo 12-20 の見本どおり。マス単位 x, y, w, h）
   const HOME = { 'Conceptual Photograph': [0, 0, 2, 2], 'Architecture': [2, 0, 2, 2], 'Art Photograph': [0, 2, 4, 2], 'RO-SCOPE': [4, 2, 4, 2], 'Ride × Wind': [6, 0, 2, 2],
-    'Press': [4, 0, 2, 1], 'Art': [4, 1, 2, 1], 'NEWS': [0, 5, 2, 1], 'PROFILE': [2, 5, 2, 1], 'CONTACT': [4, 5, 2, 1] };
+    'Press': [4, 0, 2, 1], 'Art': [4, 1, 2, 1], 'NEWS': [0, 5, 2, 1], 'PROFILE': [2, 5, 2, 1], 'CONTACT': [4, 5, 2, 1], 'REGNOTAXIS': [8, 0, 2, 2] };
   OY = -3 * U;
   tree.children.forEach((c) => { const h = HOME[c.name || c.title]; if (h) { const [x, y, w, hh] = h; c.cell = { x, y, w, h: hh }; c.pinned = true; } });
   pack(null);
@@ -580,7 +580,7 @@ const topGrid = () => {
     g.font = `500 ${fs}px ${SANS}`;
     const num = String(n.idx + 1).padStart(2, '0');
     if (!n.text) g.fillText(`${num}  ${n.name}`, x, y + fs + 8, pw - 16);
-    if (big && n.jp && !(n.open && n.allKids)) { g.font = `${fs * .9}px ${SANS}`; g.fillStyle = MUTED; g.fillText(n.jp, x, y + fs * 2.6 + 8); }
+    if (big && n.jp && !(n.open && n.allKids) && !(n.game && n.ovT > 0)) { g.font = `${fs * .9}px ${SANS}`; g.fillStyle = MUTED; g.fillText(n.jp, x, y + fs * 2.6 + 8, pw - 12); }
     if (big) n.keyBtn = null;
     if (big && ((n.open && n.hiddenN > 0 && !n.search) || (n.search && apOn))) {   // 枠に入りきらない作品の数
       g.font = `${fs * .85}px ${SANS}`; g.fillStyle = MUTED; g.textAlign = 'right';
@@ -885,6 +885,12 @@ const topGrid = () => {
     g.fillStyle = PAPER; (tree.children || []).forEach((c) => { const R = c.rect; g.fillRect(sx(R.x), sy(R.y), R.w * view.s, R.h * view.s); });
     g.lineCap = 'round'; g.lineJoin = 'round';
     drawGrid(intro);
+    if (gameNode && gameNode.ovT > 0) {
+      const R = gameNode.rect, b = U / 4, X = sx(R.x), Y = sy(R.y + b);
+      g.save(); g.beginPath(); g.rect(X, Y, R.w * view.s * ease(gameNode.ovT), (R.h - b) * view.s); g.clip();
+      const m = R.w / 16;   // 枠の線から余白をとって絵を置く（Togo 12-30）
+      coverImg(getImg(gameNode.img), { x: R.x + m, y: R.y + b + m, w: R.w - 2 * m, h: R.h - b - 2 * m }, 1); g.restore();
+    }
     // 開いた（配置が始まった）まとまりだけ、枠を濃くなぞる。最初の画面はグリッド線のまま
     // コンテンツの大枠（太線）はいつも描く。中のまとまりは開いたときだけ
     (function outline(m) {
@@ -936,7 +942,7 @@ const topGrid = () => {
   const isLeaf = (n) => (!n.children && n.depth > 0) || !!n.work;   // 下から説明を出すもの
   const hasPage = (n) => isWorkView(n) || !!n.rothko || !!n.ride;   // 作品ページ（閲覧ウィンドウ）があるもの
   function fitTo(n, ms = 900, forRead = !!readFor, hold = false) {
-    const R = n.rect, topM = topMargin(), sideM = 18, botM = forRead && isWorkView(n) ? H - readTop() + 14 : n.ride && sheet.offsetHeight ? sheet.offsetHeight + 14 : isLeaf(n) || hasPage(n) ? Math.min(H * .44, 300) + 16 : 92;
+    const R = n.rect, topM = topMargin(), sideM = 18, botM = forRead && isWorkView(n) ? H - readTop() + 14 : (n.ride || n.game) && sheet.offsetHeight ? sheet.offsetHeight + 14 : isLeaf(n) || hasPage(n) ? Math.min(H * .44, 300) + 16 : 92;
     const s = Math.min((W - sideM * 2) / R.w, (H - topM - botM) / R.h);
     // クリックで選んだとき・作品ページに入るとき（hold）：すでにそれより寄って見ているなら引かない。倍率はそのまま、作品ページでは上端だけ見えるところへ（Togo 12-25）
     const cur = anim ? anim.to : view;
@@ -1043,6 +1049,7 @@ const topGrid = () => {
   }
   // Ride × Wind：枠の中に直近の ride の風マップ（地図と再生）、作品ページにその ride の分析ページ。日付は ride-wind の一覧の先頭
   const RW = 'https://nogimetogo.github.io/ride-wind/', RW_W = 900, RW_MIN = 900;   // 余白の比率の基準と、風マップの最小の組み幅
+  const gameNode = tree.children.find((c) => c.game);   // REGNOTAXIS：寄ると帯の下にゲームの地図が「折り目」で現れる
   const rwNode = tree.children.find((c) => c.ride), rwFrame = document.getElementById('rwFrame');
   let rwDate = '2026-12-19', rwReady = false; let rwW0 = 0;
   fetch(RW, { cache: 'no-cache' }).then((r) => r.text()).then((t) => { const m = t.match(/href="(\d{4}-\d{2}-\d{2})\/"/); if (m) rwDate = m[1]; }).catch(() => {}).finally(() => { rwReady = true; });
@@ -1312,7 +1319,7 @@ const topGrid = () => {
         wline(x, y0, x, R.y + R.h, .85, 1.1);
       }
     }
-    [rkNode, rwNode].forEach((n) => {
+    [rkNode, rwNode, gameNode].forEach((n) => {
       if (!n || !(n.ovT > 0 && n.ovT < 1)) return;
       const R = n.rect, x = R.x + R.w * ease(n.ovT);
       wline(x, R.y + U / 4, x, R.y + R.h, .85, 1.1);
@@ -1409,6 +1416,39 @@ const topGrid = () => {
   }
   const profileTpl = document.querySelector('#site-embeds #profile');
   const outLink = (text, href, className) => Object.assign(document.createElement('a'), { textContent: text, href, className, target: '_blank', rel: 'noopener' });
+  // REGNOTAXIS：紹介と「遊ぶ」ボタン。本体は games/regnotaxis/ の独立したページ（サイトの上に重ねず、画面いっぱいで遊ぶ）
+  const playLink = (n) => {
+    const a = Object.assign(document.createElement('a'), { className: 'game-play', href: n.game, textContent: '遊ぶ →' });
+    a.addEventListener('click', (e) => { e.stopPropagation(); if (window.TOP_GRID_PREVIEW) { e.preventDefault(); window.openGamePreview(n.game); } });
+    return a;
+  };
+  function gameHead(n, meta, h, head) {
+    const el = (tag, className, textContent) => Object.assign(document.createElement(tag), { className, textContent });
+    meta.firstChild.textContent = 'nogimetogo presents';
+    h.after(el('p', 'game-kana', 'レグノタクシス'));
+    const t = el('p', 'game-tag', '王を置く。国を育てる。'); t.append(Object.assign(el('span', '', 'Place a King. Grow a Kingdom.'), { lang: 'en' }));
+    head.querySelector('.game-kana').after(t);
+    head.append(playLink(n), el('p', 'game-note', '無料。登録なしで、パソコンとスマホのブラウザで遊べます。続きはこのブラウザに保存されます。'));
+  }
+  function gameBody(n) {   // イメージ画像 → 実際のゲームの画面 → 名前の由来
+    const d = document.createElement('div'), dir = './assets/games/regnotaxis/';
+    const block = (title) => {
+      const h = Object.assign(document.createElement('h3'), { className: 'game-h', textContent: title }), box = document.createElement('div');
+      box.className = 'project-images game-images'; d.append(h, box); return box;
+    };
+    const fig = (box, im, cap, phone) => {
+      const f = document.createElement('figure'), p = document.createElement('picture');
+      if (phone) p.append(Object.assign(document.createElement('source'), { media: '(max-width: 700px)', srcset: phone }));
+      p.append(im); f.append(p); if (cap) f.append(Object.assign(document.createElement('figcaption'), { textContent: cap })); box.append(f);
+    };
+    const art = block('イメージ画像');
+    n.art.forEach(([f, cap, phone]) => fig(art, Object.assign(new Image(), { alt: `REGNOTAXIS のイメージ画像：${cap}`, src: `${dir}${f}.jpg` }), cap, phone && `${dir}${phone}.jpg`));
+    const shots = block('ゲームの画面');
+    n.pics.forEach((src, i) => fig(shots, Object.assign(new Image(), { loading: 'lazy', alt: `REGNOTAXIS のゲームの画面 ${i + 1}`, src })));
+    const w = document.createElement('div'); w.className = 'game-origin project-summary';
+    w.innerHTML = '<h3>名前の由来</h3><p>Regnum（王国）＋ Taxis（配置・秩序）。</p>';
+    d.append(w); return d;
+  }
   function rkLinks() {   // RO-SCOPE の作品ページ：リポジトリ（公開後）と寄付ページへのリンク
     const p = Object.assign(document.createElement('p'), { className: 'out-links' }), l = window.SITE_LINKS;
     if (l.roScope) p.append(outLink('RO-SCOPE on GitHub →', l.roScope, ''));
@@ -1445,6 +1485,7 @@ const topGrid = () => {
     if (isContact) meta.firstChild.textContent = '';
     const body = n.body || n.summary;
     if (body && !n.rothko && !n.search && !n.book && !isContact && !n.ride) { const d = document.createElement('div'); d.className = 'project-summary'; body.split(/\n+/).filter(Boolean).forEach((t) => d.append(Object.assign(document.createElement('p'), { textContent: t }))); head.append(d); }
+    if (n.game) gameHead(n, meta, h, head);
     rArt.append(head);
     const em = n.rothko ? embeds.rothko : null;
     if (n.rothko) ensureRothko();
@@ -1468,6 +1509,8 @@ const topGrid = () => {
       });
     } else if (n.book) {   // 写真集：今のサイトの projects/photograph.html の本をそのまま置く
       rArt.append(buildBook(n, onSite ? n.images : [n.img, ...(n.pics || [])]));
+    } else if (n.game) {
+      rArt.append(gameBody(n));
     } else if (!n.leafEntrance) {
       const box = document.createElement('div'); box.className = 'project-images'; rArt.append(box);
       buildFigs(box, n, pics);
@@ -1609,7 +1652,7 @@ const topGrid = () => {
     // 開いている道筋以外は閉じる
     // 一度分かれたものは閉じない（Togo 12-20）
     if (n.children && n.depth > 0 && !n.open) { layout(n); n.open = true; n.t = 0; n.tStart = performance.now() + 200; }
-    if (!n.ride) fitTo(n, 900, false, hold);
+    if (!n.ride && !n.game) fitTo(n, 900, false, hold);
     crumbs();
     // 選んだら、下から説明が出るだけ。作品ページへは説明の「見る →」（説明を押す・もう一度押すでも）から入る（Togo 12-22）
     if (isLeaf(n) || hasPage(n)) {
@@ -1619,9 +1662,9 @@ const topGrid = () => {
       document.getElementById('sTitle').textContent = list ? (w.jp || w.name) : n.title || n.name;
       document.getElementById('sText').textContent = list ? (w.name === 'NEWS' ? w.children.slice(0, 3).map((k) => [k.year, k.title].filter(Boolean).join('  ')).join('\n') : w.children[0].summary || '') : n.summary || '';
       const L = document.getElementById('sLink'); L.removeAttribute('href'); L.setAttribute('role', 'button'); L.style.display = hasPage(w) ? '' : 'none';
-      L.textContent = n.ride ? 'Ride report →' : n.search || n.rothko ? 'ギャラリーで見る →' : n.name === 'CONTACT' ? 'フォームを開く →' : list ? '読む →' : '見る →';
+      L.textContent = n.ride ? 'Ride report →' : n.search || n.rothko ? 'ギャラリーで見る →' : n.name === 'CONTACT' ? 'フォームを開く →' : n.game ? 'ゲームを見る →' : list ? '読む →' : '見る →';
       sheet.classList.add('on');
-      if (n.ride) fitTo(n, 900, false, hold);   // Ride × Wind は正方形の枠なので、説明カードのすぐ上まで大きく寄る（カードの文が入ってから高さを測る。Togo 12-25）
+      if (n.ride || n.game) fitTo(n, 900, false, hold);   // Ride × Wind は正方形の枠なので、説明カードのすぐ上まで大きく寄る（カードの文が入ってから高さを測る。Togo 12-25）
     } else sheet.classList.remove('on');
   }
   const isAncestor = (a, n) => { for (let m = n; m; m = m.parent) if (m === a) return true; return false; };
@@ -1870,7 +1913,7 @@ const topGrid = () => {
       const R = center.rect;
       if (R.w * view.s > W * .45 || visOf(center) > W * H * .28) openIt(center);
     })(tree);
-    [apNode, rkNode, rwNode].forEach((n) => {
+    [apNode, rkNode, rwNode, gameNode].forEach((n) => {
       if (!n) return;
       const want = n.ovT0 ? true : !anim && frameWanted(n, homeS);   // 一度現れたらそのまま
       if (want && !n.ovT0) n.ovT0 = now;
