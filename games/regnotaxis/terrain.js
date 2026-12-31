@@ -98,10 +98,25 @@ const Terrain = (() => {
   const quantile = (a, q) => { const s = Float64Array.from(a).sort(); return s[Math.floor(q * (s.length - 1))]; };
 
   // 陸の形。0 は端まで陸。1〜4 は海に囲まれる。5 と 6 は大陸の一部で、陸が地図の端まで続く。どれも陸は必ずひと続きで、船がなくても全部の国へ歩いて行ける
-  const SHAPES = ['大陸', '島', '三日月の島', '四つの半島', '内海', '海沿いの大陸', '内海のある大陸'], CONTINENTS = [0, 5, 6];   // CONTINENTS: 大陸の形
+  const SHAPES = ['大陸', '島', '三日月の島', '四つの半島', '内海', '海沿いの大陸', '内海のある大陸', '砂州でつながる島々', '入り江の海岸', '砂時計の島', '星の島', '渦巻きの島', '二重の輪の島'], CONTINENTS = [0, 5, 6], OPEN = [5, 6, 8];   // CONTINENTS: 大陸の形
   // 地勢。陸の形とは別に選ぶ。地形の割合を決める: hill・mt・cl は傾きの順位で、ここから上が丘・山・急斜面。f1 と f2 は森になりにくさ、riv は川の少なさ
-  const RELIEFS = ['標準', '平原', '山岳', '深い森', '湖沼', '峡谷'];
-  const MIX = [{}, { hill: .68, mt: .92, cl: .97, f2: 1.3 }, { hill: .25, mt: .5, cl: .76, f1: .4 }, { f1: -1, f2: -.15 }, { hill: .55, mt: .82, cl: .92, lake: 1.15 }, { hill: .5, mt: .78, cl: .9, riv: .98, gorge: .45 }];
+  const RELIEFS = ['標準', '平原', '山岳', '深い森', '湖沼', '峡谷', '大平原', '大きな谷', '輪の山', '森の迷路', '水玉の湖'];
+  const MIX = [{}, { hill: .68, mt: .92, cl: .97, f2: 1.3 }, { hill: .25, mt: .5, cl: .76, f1: .4 }, { f1: -1, f2: -.15 }, { hill: .55, mt: .82, cl: .92, lake: 1.15 }, { hill: .5, mt: .78, cl: .9, riv: .98, gorge: .45 },
+    { hill: .84, mt: .978, cl: .993, f1: .5, f2: 1.05 }, { hill: .62, mt: .84, cl: .92, art: 'vale' }, { hill: .68, mt: .87, cl: .925, art: 'crown' }, { hill: .8, mt: .97, cl: .99, f1: 3, f2: 3, art: 'maze' }, { hill: .76, mt: .965, cl: .988, f2: 1.2, art: 'dots' }];
+  const ISLES = [[-.6, .55, .3], [-.55, -.58, .32], [.6, -.52, .31], [.55, .6, .3], [0, .02, .27], [.02, -.78, .13], [-.8, -.02, .13], [.8, .06, .14], [-.02, .8, .14]], SPITS = [[0, 4], [1, 4], [2, 4], [3, 4], [1, 5], [5, 2], [1, 6], [6, 0], [2, 7], [7, 3], [0, 8], [8, 3]];   // 島と、島をつなぐ砂州
+  // 絵のように決めた地勢。hard は起伏の倍率、wood は森 (1 森、-1 森なし)、pond は湖。座標は端から端までを -1〜1
+  function sketch(kind, seed) {
+    const R = rng(seed * 17 + 5), turn = R() * Math.PI * 2, cs = Math.cos(turn), sn = Math.sin(turn), n1 = noise(R, 4, false, 2), n2 = noise(R, 13, false, 2), none = { hard: 1, wood: 0, pond: false }, off = R() * 6.28;
+    const rooms = [0, 1, 2, 3, 4].map(k => [R() * 6.28, R() * 6.28, k]);
+    return (x, y) => {
+      const i = y * M + x, u = (x + .5) / M * 2 - 1, v = (y + .5) / M * 2 - 1, a = u * cs + v * sn, b = v * cs - u * sn, w = n1[i], q = n2[i], d = Math.hypot(u, v) + .035 * w + .012 * q;
+      if (kind === 'vale') { const c = Math.abs(b + .16 * Math.sin(a * 3.2 + off) + .03 * w); return { ...none, hard: c < .3 ? .22 : c < .42 ? 2.1 : .75 }; }      // まっすぐ抜ける広い谷。両側に山の壁
+      if (kind === 'crown') { const t = Math.atan2(v, u) + off, gate = Math.abs(((t / (Math.PI * 2) * 5 % 1) + 1) % 1 - .5) > .39; return { ...none, hard: Math.abs(d - .56) < .07 ? .2 : d < .5 ? .3 : .6, wall: gate ? 0 : Math.abs(d - .56) < .032 + .012 * q ? 2 : Math.abs(d - .56) < .055 + .02 * q ? 1 : 0 }; }   // 山の輪。5か所に門
+      if (kind === 'maze') { const l = Math.max(0, d * 6.5), k = Math.floor(l), [p, s] = rooms[k % 5], t = Math.atan2(v, u), open = [p, s].some(o => Math.abs(Math.atan2(Math.sin(t - o), Math.cos(t - o))) * d < .055); return { ...none, wood: l - k < .24 && k > 0 && k < 8 && !open ? 1 : -1 }; }   // 森の生け垣が輪になり、ところどころ切れている
+      if (kind === 'dots') { const g = .4, row = Math.floor(v / g + 50), p = ((u / g + (row % 2 ? .5 : 0) + 50) % 1 - .5) * g, s = ((v / g + 50) % 1 - .5) * g, r = Math.hypot(p, s) + .006 * q; return { ...none, pond: r < .092 && Math.max(Math.abs(u), Math.abs(v)) < .95, wood: r > .092 && r < .122 ? 1 : 0 }; }   // まるい湖が並ぶ
+      return none;
+    };
+  }
   function coast(seed, shape) {                        // 正が陸、負が海。端から端までを -1〜1 として形を決め、海岸線を揺らす
     const R = rng(seed * 31 + shape), big = noise(R, 5, false, 2, C), small = noise(R, 16, false, 3, C), turn = R() * Math.PI * 2, cs = Math.cos(turn), sn = Math.sin(turn), F = new Float64Array(C * C);
     const band = (u, v, a, b) => { const k = Math.max(0, Math.min(1, (u * a + v * b) / (a * a + b * b))); return Math.hypot(u - a * k, v - b * k); };
@@ -112,16 +127,23 @@ const Terrain = (() => {
       else if (shape === 3) { f = .27 - d; for (const [p, q] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) f = Math.max(f, .4 - Math.hypot(u - p, v - q), .13 - band(u, v, p, q)); }
       else if (shape === 5) f = .5 - a + .16 * Math.sin(b * 4 + turn * 3) + .13 * big[i];   // 片側だけが海
       else if (shape === 6) f = Math.hypot(a * .72, b) - .27 + .06 * big[i];
+      else if (shape === 7) { f = -1; for (const [p, q, r] of ISLES) f = Math.max(f, r - Math.hypot(u - p, v - q)); for (const [i, j] of SPITS) f = Math.max(f, .042 - band(u - ISLES[i][0], v - ISLES[i][1], ISLES[j][0] - ISLES[i][0], ISLES[j][1] - ISLES[i][1])); }
+      else if (shape === 8) { const bay = Math.max(0, Math.sin(b * 8.5 + turn * 2)) ** 1.6; f = .74 - a - 1.05 * bay * Math.max(0, Math.min(1, (a + .55) / .7)) + .05 * big[i]; }   // 細長い入り江がいくつも切れこむ
+      else if (shape === 9) f = Math.min(.9 - Math.abs(a), .13 + .72 * Math.abs(a) ** 1.25 - Math.abs(b) * .98, .98 - d);
+      else if (shape === 10) { const t = ((Math.atan2(v, u) - turn) / (Math.PI * 2) * 5 % 1 + 1) % 1, k = Math.abs(t - .5) * 2; f = .44 + .5 * k ** 1.5 - d; }
+      else if (shape === 11) { const t = ((Math.atan2(v, u) - turn) / (Math.PI * 2) % 1 + 1) % 1, r = [0, 1].map(k => .06 + (t + k) * .42).filter(r => r < .78); f = Math.max(.13 - d, ...r.map(r => .14 - Math.abs(d - r))); }
+      else if (shape === 12) { const t = Math.atan2(v, u) - turn, spoke = [0, 1, 2, 3].some(k => Math.abs(Math.atan2(Math.sin(t - k * Math.PI / 2), Math.cos(t - k * Math.PI / 2))) * d < .055); f = Math.max(.31 - d, .185 - Math.abs(d - .73), spoke && d < .8 ? .06 : -1); }
       else f = Math.min(.92 - d, d - .3);
-      const e = Math.min(x, y, C - 1 - x, C - 1 - y) / C * 2; F[i] = shape > 4 ? f + .03 * small[i] : Math.min(f + .05 * big[i] + .022 * small[i], e - .07 + .025 * small[i], e - .02);   // 端は必ず海
+      const e = Math.min(x, y, C - 1 - x, C - 1 - y) / C * 2; F[i] = OPEN.includes(shape) ? f + .03 * small[i] : Math.min(f + (shape > 10 ? .018 : .05) * big[i] + .022 * small[i], e - .07 + .025 * small[i], e - .02);   // 端は必ず海
       if (shape === 3 && (d < .16 || [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]].some(([p, q]) => band(u, v, p, q) < .07))) F[i] = Math.max(F[i], .05);   // 半島の付け根は必ずつなぐ
     }
+    if (shape === 7) for (let y = 0; y < C; y++) for (let x = 0; x < C; x++) { const u = (x + .5) / C * 2 - 1, v = (y + .5) / C * 2 - 1; if (SPITS.some(([i, j]) => band(u - ISLES[i][0], v - ISLES[i][1], ISLES[j][0] - ISLES[i][0], ISLES[j][1] - ISLES[i][1]) < .034)) F[y * C + x] = Math.max(F[y * C + x], .045); }   // 砂州は必ずつなぐ
     // いちばん大きい陸だけを残す。離れ小島は海にする
     const seen = new Uint8Array(C * C); let best = [];
     for (let i = 0; i < C * C; i++) { if (seen[i] || F[i] <= 0) continue; const l = [i]; seen[i] = 1; for (let k = 0; k < l.length; k++) { const c = l[k], x = c % C; for (const d of [x ? c - 1 : -1, x < C - 1 ? c + 1 : -1, c - C, c + C]) if (d >= 0 && d < C * C && !seen[d] && F[d] > 0) { seen[d] = 1; l.push(d); } } if (l.length > best.length) best = l; }
     const main = new Uint8Array(C * C); for (const c of best) main[c] = 1; for (let i = 0; i < C * C; i++) if (F[i] > 0 && !main[i]) F[i] = -.02;
     const at = n => { if (n === C) return F; const k = C / n; return Float64Array.from({ length: n * n }, (_, i) => { const x = Math.max(0, Math.min(C - 1.001, (i % n + .5) * k - .5)), y = Math.max(0, Math.min(C - 1.001, (((i / n) | 0) + .5) * k - .5)), u = x | 0, v = y | 0, a = x - u, b = y - v, p = v * C + u; return (F[p] * (1 - a) + F[p + 1] * a) * (1 - b) + (F[p + C] * (1 - a) + F[p + C + 1] * a) * b; }); };
-    const spots = shape === 1 ? [[-.38, .38], [-.38, -.38], [.38, -.38], [.38, .38]] : shape === 3 ? [[-.5, .5], [-.5, -.5], [.5, -.5], [.5, .5]] : shape === 4 ? [[-.44, .44], [-.44, -.44], [.44, -.44], [.44, .44]] : shape === 6 ? [[-.56, .56], [-.56, -.56], [.56, -.56], [.56, .56]] : shape === 5 ? [[.05, .5], [.05, -.5], [-.55, -.42], [-.55, .42]].map(([a, b]) => [a * cs - b * sn, a * sn + b * cs]) : [75, 150, 210, 285].map(q => { const t = turn + q * Math.PI / 180; return [Math.cos(t) * .56, Math.sin(t) * .56]; });
+    const turned = l => l.map(([a, b]) => [a * cs - b * sn, a * sn + b * cs]), spots = shape === 1 ? [[-.38, .38], [-.38, -.38], [.38, -.38], [.38, .38]] : shape === 3 ? [[-.5, .5], [-.5, -.5], [.5, -.5], [.5, .5]] : shape === 4 ? [[-.44, .44], [-.44, -.44], [.44, -.44], [.44, .44]] : shape === 6 ? [[-.56, .56], [-.56, -.56], [.56, -.56], [.56, .56]] : shape === 7 ? [[-.6, .55], [-.55, -.58], [.6, -.52], [.55, .6]] : shape === 8 ? turned([[-.1, .62], [-.1, -.62], [-.68, -.3], [-.68, .35]]) : shape === 9 ? turned([[-.62, .3], [-.62, -.3], [.62, -.3], [.62, .3]]) : shape === 10 ? [0, 1, 2, 3].map(k => { const t = turn + k * Math.PI * .4; return [Math.cos(t) * .6, Math.sin(t) * .6]; }) : shape === 11 ? [0, .75, 1.2, 1.62].map(k => { const t = turn + k * Math.PI * 2, r = .06 + k * .42; return [Math.cos(t) * r, Math.sin(t) * r]; }) : shape === 12 ? [[0, 0], [45, .72], [165, .72], [285, .72]].map(([q, r]) => { const t = turn + q * Math.PI / 180; return [Math.cos(t) * r, Math.sin(t) * r]; }) : shape === 5 ? [[.05, .5], [.05, -.5], [-.55, -.42], [-.55, .42]].map(([a, b]) => [a * cs - b * sn, a * sn + b * cs]) : [75, 150, 210, 285].map(q => { const t = turn + q * Math.PI / 180; return [Math.cos(t) * .56, Math.sin(t) * .56]; });
     return { at, spots };
   }
 
@@ -167,12 +189,14 @@ const Terrain = (() => {
       const g = (u, v) => { const i = Math.max(0, Math.min(M - 1, v)) * M + Math.max(0, Math.min(M - 1, u)); return Hs[shore && seas[M][i] ? y * M + x : i]; };
       slope[y * M + x] = Math.hypot(g(x + 1, y) - g(x - 1, y), g(x, y + 1) - g(x, y - 1));
     }
+    const art = mix.art && sketch(mix.art, seed), ink = art && Array.from({ length: M * M }, (_, i) => art(i % M, i / M | 0)); if (ink) for (let i = 0; i < M * M; i++) slope[i] *= ink[i].hard;
     const dry = a => shore ? a.filter((_, i) => !seas[M][i]) : a, hill = dry(slope), s1 = quantile(hill, mix.hill), s2 = quantile(hill, mix.mt), s3 = quantile(hill, mix.cl), mid = quantile(dry(Af), mix.riv);
     const T = new Array(M * M).fill(PLAIN);
     for (let i = 0; i < M * M; i++) {
       const w = wet[i];
       if (slope[i] >= s3) T[i] = CLIFF; else if (slope[i] >= s2) T[i] = MOUNTAIN;
       else if (slope[i] >= s1) T[i] = w > mix.f1 ? FOREST : HILL; else T[i] = w > mix.f2 ? FOREST : PLAIN;
+      if (ink?.[i].wall) T[i] = ink[i].wall > 1 ? CLIFF : MOUNTAIN; if (ink && T[i] < MOUNTAIN) { if (ink[i].wood > 0) T[i] = FOREST; else if (ink[i].wood < 0 && T[i] === FOREST) T[i] = PLAIN; }
       if (shore && seas[M][i]) T[i] = SEA; else if (Af[i] >= mid) T[i] = RIVER;                   // 川はどこも橋がないと渡れない
     }
     for (let y = 1; y < M - 1; y++) for (let x = 1; x < M - 1; x++) {
@@ -186,6 +210,7 @@ const Terrain = (() => {
       for (let i = 0; i < M * M; i++) { if (seen[i] || T[i] === SEA) continue; const l = [i]; seen[i] = 1; for (let k = 0; k < l.length; k++) { const c = l[k], x = c % M; for (const d of [x ? c - 1 : -1, x < M - 1 ? c + 1 : -1, c - M, c + M]) if (d >= 0 && d < M * M && !seen[d] && T[d] !== SEA) { seen[d] = 1; l.push(d); } } if (l.length > best.length) best = l; }
       const main = new Uint8Array(M * M); for (const c of best) main[c] = 1; for (let i = 0; i < M * M; i++) if (!main[i]) T[i] = SEA;
     }
+    const rim = ink && shore && shore.at(M); if (ink) for (let i = 0; i < M * M; i++) if (ink[i].pond && T[i] !== SEA && !(shore && rim[i] < .07)) T[i] = SEA;
     if (mix.gorge) {                                   // 峡谷: 川の両岸を崖にする。ところどころ切れていて、そこなら橋を架けられる
       const L = noise(R, 14, false, 2), was = T.slice();
       for (let y = 3; y < M - 3; y++) for (let x = 3; x < M - 3; x++) {
@@ -195,7 +220,7 @@ const Terrain = (() => {
     }
     // 大きい川は、マスの角どうしで途切れないように線としてつなぐ
     const rivers = [];
-    for (let i = 0; i < N * N; i++) if (f.A[i] >= mid && f.par[i] >= 0 && !(shore && seas[N][i]) && !(mix.lake && T[((i / N) >> 1) * M + (i % N >> 1)] === SEA)) rivers.push([i % N, (i / N) | 0, f.par[i] % N, (f.par[i] / N) | 0, f.A[i] / mid]);
+    for (let i = 0; i < N * N; i++) if (f.A[i] >= mid && f.par[i] >= 0 && !(shore && seas[N][i]) && !((mix.lake || mix.art === 'dots') && T[((i / N) >> 1) * M + (i % N >> 1)] === SEA)) rivers.push([i % N, (i / N) | 0, f.par[i] % N, (f.par[i] / N) | 0, f.A[i] / mid]);
     // 城: 四方それぞれで、まわりの平地がいちばん広い区画
     const castles = [];
     if (shore) for (const [u, v] of shore.spots) for (const gap of [75, 45, 0]) {     // 海のある地図: 形ごとに決めた4か所の近くで、平地の広い区画

@@ -239,7 +239,8 @@ var Look = (() => {
     const c = o.cv.getContext('2d'); c.setTransform(s, 0, 0, s, -x * s, -y * s); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(o.base, x - o.q, y - o.q, P + 2 * o.q, P + 2 * o.q); compose(c, t, s); o.stale = false; o.made = performance.now(); return o;
   }
   function makeFar(t) { const P = E.TPX, x = t % E.TN * P, y = ((t / E.TN) | 0) * P, c = far.getContext('2d'); c.save(); c.setTransform(.25, 0, 0, .25, 0, 0); c.beginPath(); c.rect(x, y, P, P); c.clip(); c.drawImage(farBase, x / 4, y / 4, P / 4, P / 4, x, y, P, P); compose(c, t, .25); c.restore(); }
-  let slack = 1; const ease = k => { slack = k; };   // 動きが重い端末では、育った町の描き直しの間をあける
+  let slack = 1, live = false; const ease = k => { slack = k; }, run = v => { live = v; };   // live: 時間が進んでいる間。描き直しの間を広げる
+    // 動きが重い端末では、育った町の描き直しの間をあける
   let redraw = 0, farNext = 0, drawn = new Set();
   function ground(ctx, cv, cam, k) {
     const { TPX: P, TN, SIZE } = E, W = cv.width, H = cv.height, s = k >= 2.2 ? 4 : k >= 1.05 ? 2 : k >= .52 ? 1 : k >= .27 ? .5 : .25, sx = v => Math.round((v - cam.x) * k + W / 2), Z = tilt(), sy = v => Math.round((v * Z - cam.y) * k + H / 2), t0 = performance.now(); tick++; spent = 0; watch();
@@ -279,20 +280,20 @@ var Look = (() => {
   }
   let marks = null, seen = 0; const squares = new Map();
   function watch() {                                    // 街路の並びが変わった区画だけを描き直す
-    if (!lane || !T.orders && typeof Street === 'undefined' || !g.road) return; const now = performance.now(); if (now < seen) return; seen = now + 300;
+    if (!lane || !T.orders && typeof Street === 'undefined' || !g.road) return; const now = performance.now(); if (now < seen) return; const pace = live ? 3 : 1; seen = now + 300 * pace;
     const { M, TILE, TN } = E, near = i => { const x = i % M, y = (i / M) | 0; for (const a of [-1, 2]) for (const b of [-1, 2]) { const u = Math.floor((x + a) / TILE), w = Math.floor((y + b) / TILE); if (u >= 0 && w >= 0 && u < TN && w < TN) touch(w * TN + u); } };
-    if (T.orders) spread(); const next = T.orders ? Order.mark(g) : Street.mark(g); if (next !== marks) { if (marks) for (let i = 0; i < next.length; i++) if (next[i] !== marks[i]) near(i); marks = next; }
+    if (T.orders) spread(pace); const next = T.orders ? Order.mark(g) : Street.mark(g); if (next !== marks) { if (marks) for (let i = 0; i < next.length; i++) if (next[i] !== marks[i]) near(i); marks = next; }
     for (const v of g.s.villages) { const k = plain(v) ? v.level > 6 ? 2 : 1 : 0; if ((squares.get(v.id) || 0) !== k) { squares.set(v.id, k); near(v.cell); } }
   }
   /* ---------- 白い大地が染まる ---------- */
   // 村ごとに染まった半径を持ち、少しずつ広げる。大地は三角の小片に分かれていて、1枚ずつ秩序の色に変わる
   const stains = new Map(); let stained = null;
-  function spread() {
+  function spread(pace) {
     const first = stained !== g, live = new Set(); if (first) { stains.clear(); stained = g; }
     for (const v of g.s.villages) {
       live.add(v.id); const want = Order.stainOf(v), o = stains.get(v.id), turn = Math.round((v.turn || 0) / 4), [x, y] = Order.mid(g, v).map(q => q * E.CELL);
       if (!o) { stains.set(v.id, { r: first ? want : 6, d: first ? want : 6, x, y, turn, v }); wash(x, y, want); continue; }
-      o.v = v; if (o.x !== x || o.y !== y) { wash(o.x, o.y, o.d); o.x = x; o.y = y; o.d = -9; } o.r += Math.max(-1.2, Math.min(1.2, want - o.r)); if (Math.abs(o.r - o.d) >= 3 || o.r === want && o.d !== want || o.turn !== turn) { o.d = o.r; o.turn = turn; wash(x, y, o.r + 4); }
+      o.v = v; if (o.x !== x || o.y !== y) { wash(o.x, o.y, o.d); o.x = x; o.y = y; o.d = -9; } o.r += Math.max(-1.2 * pace, Math.min(1.2 * pace, want - o.r)); if (Math.abs(o.r - o.d) >= 3 || o.r === want && o.d !== want || o.turn !== turn) { o.d = o.r; o.turn = turn; wash(x, y, o.r + 4); }
     }
     for (const [k, o] of stains) if (!live.has(k)) { stains.delete(k); wash(o.x, o.y, o.d); }
   }
@@ -552,6 +553,6 @@ var Look = (() => {
   const crown = v => !T || !v ? undefined : v.keep === 3 ? 56 : v.keep ? 46 : 31;   // 王冠を出す高さ
 
   return { monument, MARKS, 
-    part: put, ease, get SEA() { return SEA && (T?.sea || SEA); }, THEMES, bends, trace, along, crown, use, reset, touch, fresh, ground, village, barrack, man, turn, bind(e) { E = e; }, get on() { return !!T; }, get id() { return id; }, get theme() { return T; }, get tilt() { return tilt(); }, get busy() { return todo.size; }, get towns() { return !!town; }, get stat() { return { chunks: chunks.size, mb: Math.round(bytes / 1e6), cache: cache.size }; },
+    part: put, ease, run, get SEA() { return SEA && (T?.sea || SEA); }, THEMES, bends, trace, along, crown, use, reset, touch, fresh, ground, village, barrack, man, turn, bind(e) { E = e; }, get on() { return !!T; }, get id() { return id; }, get theme() { return T; }, get tilt() { return tilt(); }, get busy() { return todo.size; }, get towns() { return !!town; }, get stat() { return { chunks: chunks.size, mb: Math.round(bytes / 1e6), cache: cache.size }; },
   };
 })();
