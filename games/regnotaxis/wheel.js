@@ -36,9 +36,13 @@ const Wheel = (() => {
      stir = o => { o.postTill = 0; E.Sim.command(E.g, me()); };
   const ready = b => E.Sim.spare(E.g, 0, b.id).reduce((a, u) => a + u.men, 0);   // 攻めに出せる兵士
   const raid = (b, v) => act(() => `${armyName(b)}の${E.g.raided}人が攻めに向かいます。残り${Math.round(ready(b))}人`, () => E.Sim.raid(E.g, me(), b.id, v.id) || undefined, () => { const o = E.Sim.baseOf(E.g, 0, b.id); if (o) E.Sim.callOff(E.g, me(), o, v.id); });
+  // 攻める先: 敵の村か城、敵の兵士、敵の兵舎、そのほかの好きな場所
+  const strike = (b, e) => { if (e.k === 'foe') return raid(b, e.o); if (e.k === 'unit') return meet(b, e.o); const c = cellOf(e); if (E.Sim.dist(c, b.cell) <= 3) return tell('もう少し離れた場所を選んでください'); const id = -c - 1; act(() => `${armyName(b)}の${E.g.raided}人が向かいます。着いたら、まわり${E.Sim.SWEEP.r}マスの敵を攻めます`, () => E.Sim.raid(E.g, me(), b.id, id) || undefined, () => { const o = E.Sim.baseOf(E.g, 0, b.id); if (o) E.Sim.callOff(E.g, me(), o, id); }); };
   const meet = (b, u) => act(() => `${armyName(b)}の${E.g.met.men}人が迎え撃ちます`, () => E.Sim.meet(E.g, b.id, u.id) || undefined);
-  const FORM = { ring: ['周囲', '領地の外周に並べる'], spread: ['分散', '領地の中に小さく散らす'], mass: ['駐留', '城に集めておく'] }, MODE = { defend: '守り', attack: '攻め' };
+  const FORM = { ring: ['周囲', '領地の外周に並べる'], spread: ['分散', '領地の中に小さく散らす'], mass: ['駐留', '城か兵舎に集めておく'] }, MODE = { defend: '守り', attack: '攻め' };
   const turn = (b, key, list, name, ic, t, d) => { const v = b.ref[key], n = list[(list.indexOf(v) + 1) % list.length]; return { ic, t, c: name(v), stay: 1, d: `押すと「${name(n)}」に変わる。${d}`, go: () => act(`${armyName(b)}を「${name(n)}」にしました`, () => { b.ref[key] = n; stir(b.ref); }, () => { b.ref[key] = v; stir(b.ref); }) }; };
+
+  const drill = b => [turn(b, 'form', ['ring', 'spread', 'mass'], v => FORM[v][0], b.ref.form, '配置', FORM[b.ref.form][1]), turn(b, 'mode', ['defend', 'attack'], v => MODE[v], b.ref.mode, '動き', b.ref.mode === 'attack' ? '今は範囲の中の敵へ攻めに出る' : '今は近づいた敵を迎え撃つ')];   // 配置と動き。王たちの軍と兵舎で同じ
 
   /* ---------- 作るもの ---------- */
   const line = (kind, a, b) => {
@@ -48,8 +52,12 @@ const Wheel = (() => {
   const road = t => ({ ic: 'way', t: '道を作る', c: E.cost(E.Sim.WAY[Terrain.PLAIN].cost) + 'から', d: '行き先まで結ぶ。山も越え、川には橋が架かる', off: E.Sim.wayEnd(E.g, 0, cellOf(t)) < 0 && 'ここは道の端にできない', kind: 'way', pull: b => line('way', cellOf(t), cellOf(b)) });
   const mult = k => Order.power(E.g, 0, k);   // 秩序ごとの費用の倍率
   const fence = t => ({ ic: 'fence', t: '柵を作る', c: E.cost(E.Sim.FENCE[1].cost * mult('fence')) + 'から', d: '終点まで柵を並べる。できた柵は石垣、櫓へ強くなる', kind: 'fence', pull: b => line('fence', cellOf(t), cellOf(b)) });
-  const call = t => ({ ic: 'army', t: '部隊を作成', c: E.cost((E.Sim.ownCamp(E.g, cellOf(t)) ? E.Sim.RULE.joinCost : E.Sim.RULE.troopCost) * mult('troop')), d: '1つの部隊がここへ来て、兵舎を1つ建てる', go: () => act(() => E.g.called.old ? `${E.g.called.men}人の部隊が、兵舎${E.g.called.old.no}に加わります` : `${E.g.called.men}人の部隊が向かいます。着くと兵舎が建ちます`, () => E.Sim.callTroops(E.g, cellOf(t)) || undefined) });
-  const makes = t => [call(t), null, road(t), null, null, null, fence(t), null];
+  // 費用のかかる命令。お金だけが足りなければ、予約になる
+  const pay = (label, o) => act(() => E.g.booked ? `お金が足りないので予約しました。お金があと${Math.ceil(E.g.booked - me().gold)}たまると始まります` : label(), () => E.Sim.order(E.g, o) || undefined);
+  const booked = f => (S().orders || []).find(f), unbook = o => o ? { ic: 'halt', t: '予約をやめる', c: E.Sim.orderFee(E.g, o), d: `「${E.Sim.orderName(E.g, o)}」は、${o.late !== undefined ? '始められるのを待っている' : `お金があと${Math.max(0, Math.ceil(E.Sim.orderFee(E.g, o) - me().gold))}で始まる`}`, go: () => act(`「${E.Sim.orderName(E.g, o)}」の予約をやめました`, () => E.Sim.unorder(E.g, o)) } : null;
+  const bookedAt = c => booked(o => o.k === 'seat' ? E.Sim.orderGoal(E.g, o) === c : E.Sim.dist(o.cell, c) <= 2);
+  const call = t => ({ ic: 'army', t: '部隊を作成', c: E.cost((E.Sim.ownCamp(E.g, cellOf(t)) ? E.Sim.RULE.joinCost : E.Sim.RULE.troopCost) * mult('troop')), d: '1つの部隊がここへ来て、兵舎を1つ建てる', go: () => pay(() => E.g.called.old ? `${E.g.called.men}人の部隊が、兵舎${E.g.called.old.no}に加わります` : `${E.g.called.men}人の部隊が向かいます。着くと兵舎が建ちます`, { k: 'troop', cell: cellOf(t) }) });
+  const makes = t => [call(t), unbook(bookedAt(cellOf(t))), road(t), null, null, null, fence(t), null];
   const SEALED = true;   // 封印: 「村を作る」「発展」「一帯発展」「城下を発展」。false にすると輪に戻る
   // 発展: l の村を、お金の続くかぎり育てる
   const ripe = ok => { const hub = E.Sim.seatsOf(E.g, 0), l = S().villages.filter(v => !v.n && ok(v) && E.Sim.canGrow(E.g, v)).sort((a, b) => E.Sim.seatFar(E.g, a, hub) - E.Sim.seatFar(E.g, b, hub)); return { all: l, l, cost: 0 }; };
@@ -78,11 +86,16 @@ const Wheel = (() => {
     village: t => SEALED ? makes(t) : [grow(t.o), road(t), fence(t), call(t), null, null, null, bloom('一帯発展', '近くの', v => E.Sim.dist(v.cell, t.o.cell) <= 12)],
     piece: t => {
       const b = baseFor(t.o); if (!b) return []; const q = E.Sim.raids(b), on = E.Sim.domains(E.g, 0).find(d => d.name === t.o.role), c = on?.cell ?? b.cell, r = on?.r ?? 0, rest = Math.round(ready(b));
-      return [{ ic: 'raid', t: '攻める', c: `残り${rest}人`, off: rest < 16 && (q.length ? '手の空いた兵士がもういない' : '攻めに出せる兵士が足りない'), d: q.length ? `いま${q.length}か所を攻めている。続けて別の敵も選べる` : '攻める敵の村、城、兵士を選ぶ', pull: e => e.k === 'foe' ? raid(b, e.o) : e.k === 'unit' ? meet(b, e.o) : tell('敵の村か城、兵士を選んでください') },
-        SEALED ? null : bloom('城下を発展', 'この城のまわりの', v => Math.hypot(col(v.cell) - col(c), row(v.cell) - row(c)) <= r + E.Sim.RULE.brim), null, q.length ? { ic: 'unraid', t: '攻め中止', c: `${q.length}か所`, d: 'この軍の攻めを全部やめて戻る', go: () => act(`${armyName(b)}が戻ります`, () => { E.Sim.callOff(E.g, me(), b); }) } : null, range(b), E.Sim.bases(E.g, 0).length > 1 ? share(b) : null,
-        turn(b, 'form', ['ring', 'spread', 'mass'], v => FORM[v][0], b.ref.form, '配置', FORM[b.ref.form][1]), turn(b, 'mode', ['defend', 'attack'], v => MODE[v], b.ref.mode, '動き', b.ref.mode === 'attack' ? '今は範囲の中の敵へ攻めに出る' : '今は近づいた敵を迎え撃つ')];
+      return [{ ic: 'raid', t: '攻める', c: `残り${rest}人`, off: rest < 16 && (q.length ? '手の空いた兵士がもういない' : '攻めに出せる兵士が足りない'), d: q.length ? `いま${q.length}か所を攻めている。続けて別の場所も選べる` : '攻める場所を選ぶ。敵でも、空き地でもよい', pull: e => strike(b, e) },
+        SEALED ? null : bloom('城下を発展', 'この城のまわりの', v => Math.hypot(col(v.cell) - col(c), row(v.cell) - row(c)) <= r + E.Sim.RULE.brim), unbook(booked(o => o.k === 'seat' && o.id === t.o.id)), q.length ? { ic: 'unraid', t: '攻め中止', c: `${q.length}か所`, d: 'この軍の攻めを全部やめて戻る', go: () => act(`${armyName(b)}が戻ります`, () => { E.Sim.callOff(E.g, me(), b); }) } : null, range(b), E.Sim.bases(E.g, 0).length > 1 ? share(b) : null,
+        ...drill(b)];
     },
-    camp: t => { const b = t.o, no = b.build ? `建設中。あと${Math.ceil(b.build / E.Sim.landRate(me()))}日ほど` : '', k = b.ate?.length, G = E.Sim.baseOf(E.g, 0, b.id), at = !b.build && G?.id === b.id ? G : null, q = at ? E.Sim.raids(at) : [], rest = at ? Math.round(ready(at)) : 0; return [{ ic: 'movebar', t: '移動', c: E.cost(E.Sim.RULE.shiftCost), off: no, d: k ? '行き先を選ぶ。取り込んだ村は元に戻る' : '行き先を選ぶ', kind: 'camp', pull: e => shift(b, e) }, null, { ic: 'raid', t: '攻める', c: `残り${rest}人`, off: no || rest < 16 && (q.length ? '手の空いた兵士がもういない' : '攻めに出せる兵士が足りない'), d: q.length ? `いま${q.length}か所を攻めている。続けて別の敵も選べる` : '攻める敵の村、城、兵士を選ぶ', pull: e => e.k === 'foe' ? raid(at, e.o) : e.k === 'unit' ? meet(at, e.o) : tell('敵の村か城、兵士を選んでください') }, null, { ic: 'settle', t: '住民になる', off: no, d: '駐屯地が村に戻り、兵士が住み着く', go: () => act(() => `兵士${E.g.settled.men}人が、${E.g.settled.villages}か所の村の住民になりました`, () => E.Sim.settleCamp(E.g, b.id) || undefined) }, { ic: 'raze', t: '解体する', off: no, d: `兵舎をなくす。${k ? '取り込んだ村は元に戻り、' : ''}兵士は王の軍へ戻る`, go: () => act(() => `兵舎を解体しました。兵士${E.g.razed.men}人が王の軍へ戻ります`, () => E.Sim.razeCamp(E.g, b.id) || undefined) }, q.length ? { ic: 'unraid', t: '攻め中止', c: `${q.length}か所`, d: 'この兵舎の攻めを全部やめて戻る', go: () => act(`${armyName(at)}が戻ります`, () => { E.Sim.callOff(E.g, me(), at); }) } : null]; },
+    camp: t => { const b = t.o, no = b.build ? `建設中。あと${Math.ceil(b.build / E.Sim.landRate(me()))}日ほど` : '', k = b.ate?.length, G = E.Sim.baseOf(E.g, 0, b.id), at = !b.build && G?.id === b.id ? G : null, q = at ? E.Sim.raids(at) : [], rest = at ? Math.round(ready(at)) : 0; const on = at && !no; return [
+        { ic: 'raid', t: '攻める', c: `残り${rest}人`, off: no || rest < 16 && (q.length ? '手の空いた兵士がもういない' : '攻めに出せる兵士が足りない'), d: q.length ? `いま${q.length}か所を攻めている。続けて別の場所も選べる` : '攻める場所を選ぶ。敵でも、空き地でもよい', pull: e => strike(at, e) },
+        unbook(booked(o => o.k === 'camp' && o.id === b.id)) || { ic: 'movebar', t: '移動', c: E.cost(E.Sim.RULE.shiftCost), off: no, d: k ? '行き先を選ぶ。取り込んだ村は元に戻る' : '行き先を選ぶ', kind: 'camp', pull: e => shift(b, e) },
+        { ic: 'raze', t: '解体する', off: no, d: `兵舎をなくす。${k ? '取り込んだ村は元に戻り、' : ''}兵士は王の軍へ戻る`, go: () => act(() => `兵舎を解体しました。兵士${E.g.razed.men}人が王の軍へ戻ります`, () => E.Sim.razeCamp(E.g, b.id) || undefined) },
+        q.length ? { ic: 'unraid', t: '攻め中止', c: `${q.length}か所`, d: 'この兵舎の攻めを全部やめて戻る', go: () => act(`${armyName(at)}が戻ります`, () => { E.Sim.callOff(E.g, me(), at); }) } : { ic: 'settle', t: '住民になる', off: no, d: '駐屯地が村に戻り、兵士が住み着く', go: () => act(() => `兵士${E.g.settled.men}人が、${E.g.settled.villages}か所の村の住民になりました`, () => E.Sim.settleCamp(E.g, b.id) || undefined) },
+        on ? range(at) : null, on ? share(at) : null, ...on ? drill(at) : []]; },
     foe: t => byNear(t.o.cell, 8).map(b => E.Sim.raids(b).some(q => q.v === t.o.id) ? { ic: 'unraid', t: '攻め中止', c: who(b), d: armyName(b) + 'が攻めをやめて戻る', go: () => act(`${armyName(b)}が戻ります`, () => { E.Sim.callOff(E.g, me(), b, t.o.id); }) } : { ic: RI[who(b)] || 'army', t: b.ref.no ? who(b) : who(b) + 'の軍', c: Math.round(ready(b)) + '人', off: ready(b) < 16 && '攻めに出せる兵士が足りない', d: 'ここへ攻めに向かう。残った兵士で、続けて別の敵も攻められる', go: () => raid(b, t.o) }),
     unit: t => { const l = byNear(t.o.cell, 7), b = l.find(b => E.Sim.meeters(E.g, b.id).length) || l[0]; return [b && { ic: 'defend', t: '迎え撃つ', c: '近い軍', d: `${armyName(b)}が出て、この敵を倒す`, go: () => meet(b, t.o) }, ...l.map(b => ({ ic: RI[who(b)] || 'army', t: b.ref.no ? who(b) : who(b) + 'の軍', c: Math.round(menOf(b.id)) + '人', off: !E.Sim.meeters(E.g, b.id).length && '出せる兵士がいない', d: 'この敵を迎え撃つ', go: () => meet(b, t.o) }))]; },
     worker: t => [{ ic: 'halt', t: '工事中止', d: '工事をやめて村へ帰る', go: () => act('工事をやめました', () => { E.Sim.cancelWork(E.g, t.o); }) }],
@@ -97,7 +110,7 @@ const Wheel = (() => {
     time: () => { const p = E.playing, k = E.pace(); return [{ ic: p ? 'pause' : 'play', t: p ? '止める' : S().day ? '進める' : '始める', d: '日数を止める、進める', go: () => { p ? E.halt() : E.start(); } }, { ic: 's3', t: '速く', c: E.paces[k], stay: 1, off: k >= E.paces.length - 1 && 'これがいちばん速い', d: '1段階速くする', go: () => E.gear(k + 1) }, null, auto()[0], { ic: 'gear', t: '設定', d: '見た目、新しい地図、ステージ、遊び方', go: () => E.setup(true) }, auto()[2], null, { ic: 's1', t: '遅く', c: E.paces[k], stay: 1, off: k < 2 && 'これがいちばん遅い', d: '1段階遅くする', go: () => E.gear(k - 1) }]; },
   };
   const auto = () => { const n = me(); return [flip('自動開拓', 'clear', !n.idle, on => E.Sim.digging(E.g, 0, on), '王たちの近くの森と沼を平地に変える'), null, flip('自動修復', 'repair', n.repair !== false, on => { n.repair = on ? undefined : false; if (!on) for (const u of E.Sim.armies(E.g, 0)) if (u.job?.mend) { u.job = null; u.work = 0; u.path = []; } }, '壊された柵を兵士が直す')]; };
-  const shift = (b, e) => e.k === 'foe' || e.k === 'unit' ? tell('敵を攻めるときは、敵に触れて軍を選んでください') : act(() => { const m = E.g.moved; return `兵士${m.men}人が移動します${m.days ? `。約${m.days}日で着きます` : ''}`; }, () => { const c = cellOf(e), d = trip(b.cell, c), r = E.Sim.moveCamp(E.g, b.id, c); if (r) return r; E.g.moved.days = d; });
+  const shift = (b, e) => e.k === 'foe' || e.k === 'unit' ? tell('敵を攻めるときは、敵に触れて軍を選んでください') : pay(() => { const m = E.g.moved; m.days = trip(b.cell, cellOf(e)); return `兵士${m.men}人が移動します${m.days ? `。約${m.days}日で着きます` : ''}`; }, { k: 'camp', id: b.id, cell: cellOf(e) });
   const trip = (a, b) => { const k = E.Sim.reach(E.g, a, 0, { goal: b }).cost[b]; return k < 1e9 ? Math.max(1, Math.round(k * 1.2 / E.Sim.RULE.pace)) : 0; };
   // 輪の上の札に出す、触れたもののようす
   const plight = v => { const top = E.Sim.topOf(v, E.g), next = v.level < top && E.Sim.STAGE[v.level + 1]; return v.siege ? '攻められて小さくなっている' : v.build ? `「${next}」へ発展中。あと${Math.ceil(v.build / E.Sim.landRate(me()) / E.Sim.bustle(v, 'build') / E.Sim.tempo(E.g))}日ほど` : !next ? v.level < E.Sim.topOf(v) ? '川、ふもと、太い道から遠くて、ここまで' : `${Order.LIST[v.order ?? 0].name} のいちばん上の段階` : !E.Sim.courted(E.g, v) ? '王たちの城から遠くて育たない' : !E.Sim.isFull(v) ? `住民が${Math.ceil(v.cap * E.Sim.RULE.ripe)}人になると育つ` : !E.Sim.walked(v) ? `人の往来が${Math.round(E.Sim.walkOf(v) * 100)}になると育つ` : 'まもなく育つ'; };   // 自動の発展のようす
@@ -124,7 +137,7 @@ const Wheel = (() => {
   function carry(p) { const w = toW(p.x, p.y); lift.x = w.x; lift.y = w.y; lift.on = true; }
   function drop() { lift = null; $('over').innerHTML = ''; hint(); }
   function put() { const v = under(), r = lift.r, on = lift.on; drop(); if (v && !(r.at === 'village' && r.ref === v.id)) settle(r, v); else if (on && !v) tell('自国の村の上に置いてください'); }
-  const settle = (r, v) => act(() => S().day ? `${r.role}が${v.keep ? '城' : `「${E.Sim.STAGE[v.level]}」`}へ出発しました。費用は${E.g.seated?.fee || 0}。広い石畳の道を敷きながら進みます` : `${r.role}の城を置きました`, () => { const e = E.Sim.moveSeat(E.g, r.id, v.id); if (e) return e; delete r.with; });
+  const settle = (r, v) => pay(() => S().day ? `${r.role}が${v.keep ? '城' : `「${E.Sim.STAGE[v.level]}」`}へ出発しました。費用は${E.g.seated?.fee || 0}。広い石畳の道を敷きながら進みます` : `${r.role}の城を置きました`, { k: 'seat', id: r.id, v: v.id }) && !E.g.booked && delete r.with;
   // 描く順に並べるための、城の駒。王の城が動いていないときは、村の絵がそのまま城になる
   function pieces() {
     const l = [], dt = Math.min(.05, (now_() - was) / 1000); was = now_();
@@ -179,7 +192,7 @@ const Wheel = (() => {
     $('ring').innerHTML = `<g class="w${W.fresh ? '' : ' still'}" transform="translate(${W.x} ${W.y}) scale(${K})">${b}</g>`; W.fresh = false;
   }
   function open(t, items) {
-    if (t.k === 'army') { const u = t.o; return tell(`自国の兵士${Math.round(u.men)}人、士気${Math.round(u.morale)}${u.rout ? '(敗走中)' : u.job ? '。柵の工事中です' : u.meet ? '。敵を迎え撃ちに向かっています' : u.raid ? '。攻めに向かっています' : u.call !== undefined ? '。兵舎を建てる所へ向かっています' : ''}`); } if (t.k === 'foecamp') return tell(`${S().nations[t.o.n].name}の兵舎です。敵の村か城を攻めると、軍が片づけます`);
+    if (t.k === 'army') { const u = t.o; return tell(`自国の兵士${Math.round(u.men)}人、士気${Math.round(u.morale)}${u.rout ? '(敗走中)' : u.job ? '。柵の工事中です' : u.meet ? '。敵を迎え撃ちに向かっています' : u.raid ? '。攻めに向かっています' : u.call !== undefined ? '。兵舎を建てる所へ向かっています' : ''}`); } if (t.k === 'foecamp') return tell(`${S().nations[t.o.n].name}の兵舎です。城か自国の兵舎の「攻める」で、ここを選ぶと攻められます`);
     if (t.k === 'ground' && t.cell < 0) return; const l = items || menu(t); if (!l.some(Boolean)) return tell(nm(t)); E.setup(false); E.info(false);
     const w = E.cv.clientWidth, h = E.cv.clientHeight; low = h < 560; document.body.classList.toggle('low', low); K = Math.min(1, (w - 20) / (2 * R + 34), low ? (h - 12) / (2 * R + 34) : (h - 150) / (2 * R + 80)); const rr = (R + 16) * K, p = spotOf(t), s = p ? toS(p) : { x: w / 2, y: h / 2 + 30 }, aside = low && w > 660 ? 312 * K : 0, left = s.x > w / 2, x = Math.max(rr + 2 + (left ? aside : 0), Math.min(w - rr - 2 - (left ? 0 : aside), s.x)), y = low ? h / 2 : Math.max(rr + 74 * K + 54, Math.min(h - rr - 70, s.y));
     if (p) E.lookAt(E.cam.x + (s.x - x) / E.cam.z, E.cam.y + (s.y - y) / E.cam.z, E.cam.z); W = { t, x, y, items: l, hot: -1, fix: !!items, fresh: true, left }; document.body.classList.add('open'); paint(); hint();
@@ -279,7 +292,7 @@ const Wheel = (() => {
   }
   function tick(dt) {
     if (aim?.drag && G?.pull || lift && G?.car) { const m = 34, w = E.cv.clientWidth, h = E.cv.clientHeight, dx = last.x < m ? 1 : last.x > w - m ? -1 : 0, dy = last.y < m + 30 ? 1 : last.y > h - m ? -1 : 0; if (dx || dy) { E.pan(dx * 420 * dt, dy * 420 * dt); if (lift) carry(last); else E.hover(last.x, last.y); } }
-    flags(); if (aim) aiming(); if (lift) lifting(); if (now_() - bump > 250) { bump = now_(); hint(); }
+    flags(); if (aim) aiming(); if (lift) lifting(); if (now_() - bump > 250) { bump = now_(); if (E.g?.begun && !say) { const t = E.g.begun; E.g.begun = ''; tell(t); } hint(); }
   }
 
   /* ---------- 駐屯地の絵。兵舎と家並みが、通りでつながる ---------- */
@@ -302,5 +315,5 @@ const Wheel = (() => {
   }
   function hud(k) { if (aim) unaim(); if (lift) drop(); if (W) back(); if (k === 'day') return open({ k: 'time' }); open({ k: 'nation' }); if (k !== 'joy') choose({ gold: 0, men: 1, pop: 2 }[k]); }
   function reset() { if (W) shut(); if (aim) unaim(); if (lift) drop(); PO.clear(); plans.clear(); say = null; hint(); }
-  return { bind, tell, hint, hud, reset, cancel, pieces, moving, crownAt, mark, tick, camp, campGround, get busy() { return !!(W || aim || lift); }, get lift() { return !!lift; }, get army() { return W?.t.k === 'piece' ? baseFor(W.t.o) : null; }, get at() { return W; }, get aim() { return aim; }, toS, hit, corners, seatOf, kings };
+  return { bind, tell, hint, hud, reset, cancel, pieces, moving, crownAt, mark, tick, camp, campGround, get busy() { return !!(W || aim || lift); }, get lift() { return !!lift; }, get army() { return W?.t.k === 'piece' ? baseFor(W.t.o) : W?.t.k === 'camp' && !W.t.o.build ? E.Sim.baseOf(E.g, 0, W.t.o.id) : null; }, get at() { return W; }, get aim() { return aim; }, toS, hit, corners, seatOf, kings };
 })();

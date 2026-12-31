@@ -31,7 +31,7 @@ window.SITE_READY = (async () => {
   works.push({ title: 'Ride × Wind', year: 'Cycle data', ride: true, summary: 'サイクルデータを風情報と重ね合わせて、自動で ride 記録を作成するツール。' });
 
   // REGNOTAXIS：ブラウザで遊べるゲーム。説明は閲覧ウィンドウ、本体は games/regnotaxis/
-  works.push({ name: 'REGNOTAXIS', title: 'REGNOTAXIS', year: 'Game', game: './games/regnotaxis/', download: './games/regnotaxis-download/REGNOTAXIS-PC.zip?v=20261231-1443', img: './assets/top-grid/regnotaxis.jpg',
+  works.push({ name: 'REGNOTAXIS', title: 'REGNOTAXIS', year: 'Game', game: './games/regnotaxis/', download: './games/regnotaxis-download/REGNOTAXIS-PC.zip?v=20261231-1836', img: './assets/top-grid/regnotaxis.jpg',
     summary: '真っ白な大地に王を置くと、町が生まれて育つ、箱庭型の国取りシミュレーション。7つの秩序から1つを選び、20のステージの征服をめざします。',
     pics: [['07-planet', '惑星アルテラと20のステージ'], ['08-orbis', 'ORBIS の町'], ['09-lumen', 'LUMEN の町']],
     orders: [['CENTRUM', 'ケントルム', '中央から放射状に大きくなる'], ['ORBIS', 'オルビス', '円を重ねて広がる'], ['LINEA', 'リネア', '川と道と山のふもとに沿って伸びる'], ['GRID', 'グリッド', '同じ間隔で規則正しく広がる'], ['LUMEN', 'ルーメン', '色の点のように散らばって広がる'], ['RHIZOMA', 'リゾーマ', '中心を持たず、つながって広がる'], ['VOID', 'ヴォイド', '空白を囲んで形をつくる']],
