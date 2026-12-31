@@ -670,7 +670,7 @@ const Sim = (() => {
     let pop = 0, tax = 0, men = 0;
     for (const v of g.s.villages) if (v.n === n.id) { pop += v.pop + v.levy; if (v.linked) tax += v.pop * (.4 + .6 * clamp(v.happy / 60, 0, 1)) * taxOf(v.level); }
     for (const u of g.s.units) if (u.n === n.id) { if (u.kind === 'army') men += u.men; else pop += u.men; }
-    const income = tax * n.tax / 100 * RULE.income * seat * Od.power(g, n.id, 'tax'), office = n.id ? 0 : income * Math.min(RULE.officeMax, pop / RULE.office);
+    const income = tax * n.tax / 100 * RULE.income * seat * Od.power(g, n.id, 'tax'), hard = g.s.nations.some(o => o.art), rest = income * (1 - RULE.plowShare) - men * RULE.upkeep, office = n.id ? 0 : Math.max(0, Math.min(income * Math.min(RULE.officeMax, pop / RULE.office) * (hard ? 1 : .5), rest * (hard ? .8 : .5)));   // 役所の費用: 難易度1は半分。開拓と兵士の費用を引いた残りの、8割まで (難易度1は半分まで)
     return { pop, men, income, office, spend: men * RULE.upkeep + office, seat };
   }
 
