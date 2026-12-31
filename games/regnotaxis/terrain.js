@@ -97,8 +97,8 @@ const Terrain = (() => {
   }
   const quantile = (a, q) => { const s = Float64Array.from(a).sort(); return s[Math.floor(q * (s.length - 1))]; };
 
-  // 陸の形。0 は端まで陸。1 からは海に囲まれるが、陸は必ずひと続きで、船がなくても全部の国へ歩いて行ける
-  const SHAPES = ['大陸', '島', '三日月の島', '四つの半島', '内海'];
+  // 陸の形。0 は端まで陸。1〜4 は海に囲まれる。5 と 6 は大陸の一部で、陸が地図の端まで続く。どれも陸は必ずひと続きで、船がなくても全部の国へ歩いて行ける
+  const SHAPES = ['大陸', '島', '三日月の島', '四つの半島', '内海', '海沿いの大陸', '内海のある大陸'], CONTINENTS = [0, 5, 6];   // CONTINENTS: 大陸の形
   // 地勢。陸の形とは別に選ぶ。地形の割合を決める: hill・mt・cl は傾きの順位で、ここから上が丘・山・急斜面。f1 と f2 は森になりにくさ、riv は川の少なさ
   const RELIEFS = ['標準', '平原', '山岳', '深い森', '湖沼', '峡谷'];
   const MIX = [{}, { hill: .68, mt: .92, cl: .97, f2: 1.3 }, { hill: .25, mt: .5, cl: .76, f1: .4 }, { f1: -1, f2: -.15 }, { hill: .55, mt: .82, cl: .92, lake: 1.15 }, { hill: .5, mt: .78, cl: .9, riv: .98, gorge: .45 }];
@@ -110,8 +110,10 @@ const Terrain = (() => {
       if (shape === 1) f = .84 - (Math.abs(u) ** 2.6 + Math.abs(v) ** 2.6) ** (1 / 2.6);
       else if (shape === 2) f = Math.min(.9 - d, Math.hypot(a - .5, b) - .5);
       else if (shape === 3) { f = .27 - d; for (const [p, q] of [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]]) f = Math.max(f, .4 - Math.hypot(u - p, v - q), .13 - band(u, v, p, q)); }
+      else if (shape === 5) f = .5 - a + .16 * Math.sin(b * 4 + turn * 3) + .13 * big[i];   // 片側だけが海
+      else if (shape === 6) f = Math.hypot(a * .72, b) - .27 + .06 * big[i];
       else f = Math.min(.92 - d, d - .3);
-      const e = Math.min(x, y, C - 1 - x, C - 1 - y) / C * 2; F[i] = Math.min(f + .05 * big[i] + .022 * small[i], e - .07 + .025 * small[i], e - .02);   // 端は必ず海
+      const e = Math.min(x, y, C - 1 - x, C - 1 - y) / C * 2; F[i] = shape > 4 ? f + .03 * small[i] : Math.min(f + .05 * big[i] + .022 * small[i], e - .07 + .025 * small[i], e - .02);   // 端は必ず海
       if (shape === 3 && (d < .16 || [[.5, .5], [-.5, .5], [.5, -.5], [-.5, -.5]].some(([p, q]) => band(u, v, p, q) < .07))) F[i] = Math.max(F[i], .05);   // 半島の付け根は必ずつなぐ
     }
     // いちばん大きい陸だけを残す。離れ小島は海にする
@@ -119,7 +121,7 @@ const Terrain = (() => {
     for (let i = 0; i < C * C; i++) { if (seen[i] || F[i] <= 0) continue; const l = [i]; seen[i] = 1; for (let k = 0; k < l.length; k++) { const c = l[k], x = c % C; for (const d of [x ? c - 1 : -1, x < C - 1 ? c + 1 : -1, c - C, c + C]) if (d >= 0 && d < C * C && !seen[d] && F[d] > 0) { seen[d] = 1; l.push(d); } } if (l.length > best.length) best = l; }
     const main = new Uint8Array(C * C); for (const c of best) main[c] = 1; for (let i = 0; i < C * C; i++) if (F[i] > 0 && !main[i]) F[i] = -.02;
     const at = n => { if (n === C) return F; const k = C / n; return Float64Array.from({ length: n * n }, (_, i) => { const x = Math.max(0, Math.min(C - 1.001, (i % n + .5) * k - .5)), y = Math.max(0, Math.min(C - 1.001, (((i / n) | 0) + .5) * k - .5)), u = x | 0, v = y | 0, a = x - u, b = y - v, p = v * C + u; return (F[p] * (1 - a) + F[p + 1] * a) * (1 - b) + (F[p + C] * (1 - a) + F[p + C + 1] * a) * b; }); };
-    const spots = shape === 1 ? [[-.38, .38], [-.38, -.38], [.38, -.38], [.38, .38]] : shape === 3 ? [[-.5, .5], [-.5, -.5], [.5, -.5], [.5, .5]] : shape === 4 ? [[-.44, .44], [-.44, -.44], [.44, -.44], [.44, .44]] : [75, 150, 210, 285].map(q => { const t = turn + q * Math.PI / 180; return [Math.cos(t) * .56, Math.sin(t) * .56]; });
+    const spots = shape === 1 ? [[-.38, .38], [-.38, -.38], [.38, -.38], [.38, .38]] : shape === 3 ? [[-.5, .5], [-.5, -.5], [.5, -.5], [.5, .5]] : shape === 4 ? [[-.44, .44], [-.44, -.44], [.44, -.44], [.44, .44]] : shape === 6 ? [[-.56, .56], [-.56, -.56], [.56, -.56], [.56, .56]] : shape === 5 ? [[.05, .5], [.05, -.5], [-.55, -.42], [-.55, .42]].map(([a, b]) => [a * cs - b * sn, a * sn + b * cs]) : [75, 150, 210, 285].map(q => { const t = turn + q * Math.PI / 180; return [Math.cos(t) * .56, Math.sin(t) * .56]; });
     return { at, spots };
   }
 
@@ -229,6 +231,6 @@ const Terrain = (() => {
     if (!shore && relief) passes();
     return { seed, shape, relief, M, N, Z, H: Array.from(H), T, rivers, castles };
   }
-  return { generate, rng, Heap, NAMES, SHAPES, RELIEFS, M, N, PLAIN, HILL, FOREST, MOUNTAIN, CLIFF, MARSH, FORD, RIVER, SEA };
+  return { generate, rng, Heap, NAMES, SHAPES, CONTINENTS, RELIEFS, M, N, PLAIN, HILL, FOREST, MOUNTAIN, CLIFF, MARSH, FORD, RIVER, SEA };
 })();
 if (typeof module !== 'undefined') module.exports = Terrain;
