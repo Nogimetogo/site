@@ -78,19 +78,20 @@
     c.fillStyle = v < .5 ? '#639152' : '#74a05c'; c.beginPath(); c.arc(x - r * .28, y - r * .32, r * .55, 0, 7); c.fill();
   }
   // 領地の色、国境、畑、道路、橋、柵、城壁。16×16マスの区画に分け、変わった区画だけを1フレームに少しずつ描き直す
-  let sig = null, bent = null, dirty = new Set(), who = null, digs = new Set(), paveLook = null, paveOld = null;
+  let miniDue = false, miniNext = 0, sig = null, bent = null, dirty = new Set(), who = null, digs = new Set(), paveLook = null, paveOld = null;
   function paintLand() {
     const s = g.s, now = performance.now();
     if (!sig || now >= landNext) {
-      landNext = now + 260; const own = new Map(s.villages.map(v => [v.id, v.n])), next = new Int32Array(M * M), first = !sig;
+      landNext = now + (going() ? 700 : 260); const own = new Map(s.villages.map(v => [v.id, v.n])), next = new Int32Array(M * M), first = !sig;
       who = new Int8Array(M * M).fill(-1); for (let i = 0; i < M * M; i++) if (s.land[i]) who[i] = own.get(s.land[i]) ?? -1; digs = new Set(); paveLook = g.road.slice();
       for (const e of g.segs) { const o = Sim.roadOf(g, e), k = Sim.paved(g, e); if (o.build && e.a.n === e.b.n) e.cells.forEach((c, i) => { if (i < k) paveLook[c] = Math.max(paveLook[c], o.lv + 1); else if (i === k) digs.add(c); }); }   // 舗装は端から1マスずつ進んで見える
       paveOld = paveLook.map(k => [0, 1, 1, 1, 2, 2][k]);   // 5段階をまだ描かない look.js のための値
       for (let i = 0; i < M * M; i++) { const w = g.wall[i], f = s.fence[i]; next[i] = who[i] + 1 | (g.at[i] >= 0) << 3 | (paveLook[i] & 3) << 4 | paveLook[i] >> 2 << 24 | digs.has(i) << 6 | !!s.bridge[i] << 7 | (f ? f.lv | f.n << 2 : 0) << 8 | s.terr[i] << 12 | (w ? 1 + (w.build / 20 | 0) + (Sim.wallHp(w, i) > 0 ? 8 : 0) + w.n * 16 + (w.lv || 0) * 64 : 0) << 16; }
       const bend = new Int16Array(M * M); for (let i = 0; i < M * M; i++) if (g.road[i]) bend[i] = g.tidy[i] + 4 * (32 + Math.round(g.bend[i * 2] * 32)) + 256 * (32 + Math.round(g.bend[i * 2 + 1] * 32));   // 道が引き直されたところ
       let any = first; for (let i = 0; i < M * M; i++) if (first || next[i] !== sig[i] || bend[i] !== bent[i]) { any = true; const x = i % M, y = (i / M) | 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = Math.floor((x + a) / TILE), v = Math.floor((y + b) / TILE); if (u >= 0 && v >= 0 && u < TN && v < TN) { dirty.add(v * TN + u); Look.touch(v * TN + u); } } }
-      sig = next; bent = bend; if (any) paintMini(who);
+      sig = next; bent = bend; if (any) miniDue = true;
     }
+    if (miniDue && who && (!going() || now >= miniNext)) { miniDue = false; miniNext = now + 2000; paintMini(who); }   // 小さい地図は、進行中は2秒に1回まで
     if (Look.on) { landKey = 'ok'; return; }
     let k = 0; const all = landKey === ''; landKey = 'ok'; for (const t of dirty) { paintTile(farLand, 0, 0, t, OV); for (const q of [1, 2]) { const o = chunks.get(t * 4 + q); if (o) o.land = landOf(t, q, o.land); } dirty.delete(t); if (!all && ++k >= 5) break; }
   }
@@ -611,9 +612,10 @@
     ctx.fillStyle = '#16211c'; ctx.fillRect(x - w / 2, y + 5, w, 3); ctx.fillStyle = fcol; ctx.fillRect(x - w / 2, y + 5, w * frac, 3);
   }
   // 絵の細かさ。スマホでは1.5倍から始め、それでも重ければ1.25倍、1倍まで下げる。軽い間は変えない
-  let sharp = matchMedia('(pointer:coarse)').matches ? 1.5 : 2, slowed = 0, calmed = 0; const res = () => Math.min(sharp, devicePixelRatio || 1);
+  let sharp = matchMedia('(pointer:coarse)').matches ? 1.5 : 2, slowed = 0, calmed = 0, ease = 1; const small = sharp < 2, going = () => playing && !Wheel.busy, res = () => Math.min(small && playing ? 1 : sharp, devicePixelRatio || 1);   // スマホで時間が進んでいる間は1倍。止めると元の細かさに戻る
   function pace_(ms) {                                 // 1コマの間隔を見張る。重いコマが続いたら軽くする
-    if (ms > 400) return; calmed = calmed * .97 + ms * .03; if (calmed > 42 && ++slowed > 90 && sharp > 1) { slowed = 0; calmed = 0; sharp = sharp > 1.5 ? 1.5 : sharp > 1.25 ? 1.25 : 1; Look.ease?.(sharp > 1.25 ? 1.5 : 2.5); } else if (calmed <= 42) slowed = 0;
+    if (ms > 400) return; calmed = calmed * .97 + ms * .03; if (small && playing) { if (calmed > 42 && ++slowed > 90 && ease < 2.5) { slowed = 0; calmed = 0; ease = ease < 1.5 ? 1.5 : 2.5; Look.ease?.(ease); } else if (calmed <= 42) slowed = 0; return; }
+    if (calmed > 42 && ++slowed > 90 && sharp > 1) { slowed = 0; calmed = 0; sharp = sharp > 1.5 ? 1.5 : sharp > 1.25 ? 1.25 : 1; Look.ease?.(sharp > 1.25 ? 1.5 : 2.5); } else if (calmed <= 42) slowed = 0;
   }
   function fit() { const r = res(), w = cv.clientWidth, h = cv.clientHeight; if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); } }
   // 視点: 操作に合わせて目標へなめらかに寄せる
@@ -634,18 +636,21 @@
     const key = x0 + ',' + y0 + ',' + x1 + ',' + y1 + ',' + mistAt; if (mistKey !== key || mistFor !== g) { mistKey = key; mistFor = g; mistOn = false; for (let y = y0; y < y1 && !mistOn; y++) for (let x = x0; x < x1; x++) if (!(g.s.fog[y * M + x] & 1)) { mistOn = true; break; } }
     if (mistOn) { ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'low'; ctx.drawImage(mist, x0, y0, x1 - x0, y1 - y0, x0 * CELL, y0 * CELL, (x1 - x0) * CELL, (y1 - y0) * CELL); }
   }
+  // 王たちの影響範囲: 外側を暗くして見せる。線は引かない
+  let veil = null, veilOf = null;
+  function drawZone(z) {
+    if (veilOf !== z || !veil) { veilOf = z; veil ||= Object.assign(document.createElement('canvas'), { width: M, height: M }); const c = veil.getContext('2d'), img = c.createImageData(M, M); for (let i = 0; i < M * M; i++) { img.data[i * 4] = 24; img.data[i * 4 + 1] = 28; img.data[i * 4 + 2] = 44; img.data[i * 4 + 3] = z.m[i] ? 0 : 112; } c.putImageData(img, 0, 0); }
+    ctx.imageSmoothingEnabled = true; ctx.drawImage(veil, 0, 0, SIZE, SIZE * KY());
+  }
   function draw(now) {
-    fit(); const ease = 1 - Math.exp(-Math.min(.1, (now - drawn) / 1000) * 13);
+    fit(); Look.run?.(going()); const ease = 1 - Math.exp(-Math.min(.1, (now - drawn) / 1000) * 13);
     if (aimCam) { clampCam(aimCam); for (const k of ['x', 'y', 'z']) cam[k] += (aimCam[k] - cam[k]) * ease; if (Math.abs(aimCam.z - cam.z) < .002 && Math.hypot(aimCam.x - cam.x, aimCam.y - cam.y) * cam.z < .4) { Object.assign(cam, aimCam); aimCam = null; } }
     clampCam(cam); glide(now);
     if (g.fresh?.length) { const l = g.fresh.splice(0), xs = l.map(c => c % M), ys = l.map(c => (c / M) | 0); retouch(Math.max(0, Math.min(...xs) - 2) * CELL, Math.max(0, Math.min(...ys) - 2) * CELL, Math.min(M, Math.max(...xs) + 3) * CELL, Math.min(M, Math.max(...ys) + 3) * CELL); }
     paintLand(); const s = g.s, r = res(), k = cam.z * r;
     if (Look.on) Look.ground(ctx, cv, cam, k); else drawGround(k); ctx.setTransform(k, 0, 0, k, cv.width / 2 - cam.x * k, cv.height / 2 - cam.y * k);
     // 自動の土地開発が届く範囲。王族の欄を開いているときと、場所を選ぶときに出す
-    if (spanned()) {
-      ctx.fillStyle = '#ffffff16'; ctx.strokeStyle = '#ffffffd0'; ctx.lineWidth = 2 / Math.max(.5, cam.z); const box = (c, r) => { ctx.beginPath(); const e = (r + Sim.RULE.brim + .5) * CELL; ctx.ellipse(X(c) + CELL / 2, Y(c) + CELL / 2 * KY(), e, e * KY(), 0, 0, 7); };
-      for (const d of Sim.domains(g, 0)) { box(d.cell, d.r); ctx.fill(); ctx.stroke(); }
-    }
+    const show = span || Wheel.zone; if (show && !founding) drawZone(Sim.zone(g, 0, show.id ? show : undefined));
     const scale = Math.max(1.2, Math.min(1.8, 1.4 / cam.z));
     const L = cam.x - cv.clientWidth / 2 / cam.z - 60, Rr = cam.x + cv.clientWidth / 2 / cam.z + 60, Tp = cam.y - cv.clientHeight / 2 / cam.z - 60, Bt = cam.y + cv.clientHeight / 2 / cam.z + 80, seen = ([x, y]) => x > L && x < Rr && y > Tp && y < Bt;
     const streets = !Look.on && cam.z >= .5; if (streets) drawStreet(k, L, Tp, Rr, Bt);
@@ -756,7 +761,7 @@
 
 
   /* ---------- パネル ---------- */
-  let held = false; addEventListener('pointerdown', () => { held = true; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = false; if (g) panel(); }, 0), true);
+  let held = false; addEventListener('pointerdown', () => { held = true; if (g) Far.settle(g, true); }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => setTimeout(() => { held = false; if (g) panel(); }, 0), true);
   const put = (el, html) => { if (el._h !== html && !(held && el._h !== undefined)) {   // 押している間は描き直さない(押したボタンが消えないように)
       el._h = html; el.innerHTML = html; } };
   const cost = k => Sim.price(g, k);                    // 今の物価での費用
@@ -836,7 +841,7 @@
     else { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d && !e.target.matches('#info *, #set *, #hud *')) { const o = aimCam || cam; lookAt(o.x + d[0] * 90 / o.z, o.y + d[1] * 90 / o.z); } }
   });
   // 取り消し: 命令の前の記録に戻す
-  function rewound(s) { const old = g.s.terr; Sim.rewind(g, s); const l = []; for (let c = 0; c < s.terr.length; c++) if (s.terr[c] !== old[c]) l.push(c); if (l.length) (g.fresh ||= []).push(...l); seenAt.clear(); before.clear(); ghosts = []; flying = []; tool = null; plotted = ''; landNext = 0; debt = 0; panel(); }
+  function rewound(s) { Far.touch(); const old = g.s.terr; Sim.rewind(g, s); const l = []; for (let c = 0; c < s.terr.length; c++) if (s.terr[c] !== old[c]) l.push(c); if (l.length) (g.fresh ||= []).push(...l); seenAt.clear(); before.clear(); ghosts = []; flying = []; tool = null; plotted = ''; landNext = 0; debt = 0; panel(); }
   const tie = {
     get founding() { return founding; }, settle: c => settle(c), pick: c => pick(c), M, CELL, X, Y, VX, VY, get tilt() { return KY(); }, cv, Sim, hash, icons: ICON, known, shownTo, cost, pos: u => pos(u), cellAt, fenceLine, lookAt, zoom, pan, start, halt, gear, pace, setup, refresh: panel, rewind: rewound, paces: PACE,
     get g() { return g; }, get cam() { return cam; }, get playing() { return playing; }, tool: t => t === undefined ? tool : (tool = t), hover: (x, y) => { if (tool) tool.hover = cellAt(x, y); }, info: on => on === undefined ? !$('info').hidden : info(on),
@@ -941,15 +946,15 @@ const per = (v, k) => v ? (v * k).toFixed(1).replace(/\.0$/, '') : '0';
   const seenCam = { x: 0, y: 0, z: 0, t: 0 };
   function frame(now) {
     if (growing) { last = now; return requestAnimationFrame(frame); } const dt = Math.min(.1, (now - last) / 1000); last = now;
+    if (Wheel.busy) { Far.touch(); Far.settle(g, true); }   // 命令を選んでいる間は止まる。閉じたら、裏の計算は今の記録からやり直す
     if (playing && !Wheel.busy) {
-      debt += dt * rate; const t = performance.now(); while (debt >= 1 && performance.now() - t < 24) { remember(); Stages.step(Sim, g); debt--; if (g.s.over) break; } if (debt > 4) debt = 4;
+      debt += dt * rate; const t = performance.now(); if (Far.ready(g)) { debt = Math.min(debt, 6); debt -= Far.take(g, Math.floor(debt), dt, remember); if (debt > 2) debt = 2; } else while (debt >= 1 && performance.now() - t < 10) { remember(); Stages.step(Sim, g); debt--; if (g.s.over) break; } if (debt > 2) debt = 2;
       if (g.s.day - savedDay >= 100 || savedDay > g.s.day) save();
       if (g.s.over && stage()) stageEnd(); else if (g.s.over) { playing = false; save(); $('endr').textContent = ''; $('again2').textContent = 'ステージを選ぶ'; $('again').textContent = '同じ地形でもう一度'; $('endt').textContent = g.s.over === 'win' ? '三国を取った' : `${g.s.nations[0].name}は滅びた`; $('endp').textContent = g.s.over === 'win' ? `${g.s.day}日で統一しました。` : `${g.s.day}日で国が絶えました。王族を分けて置くと、城が落ちても国が残ります。`; $('end').showModal(); }
     }
     if (now - lastPanel > 200) { lastPanel = now; panel(); }
-    if (playing) pace_(dt * 1000);
-    // 止まっていて、地図も動いていないときは、1秒に12回だけ描き直す
-    const still = !playing && !aimCam && !held && !founding && !Wheel.at && !Wheel.lift && !Wheel.aim && !Tutor.on && !Look.busy && cam.x === seenCam.x && cam.y === seenCam.y && cam.z === seenCam.z; if (!still || now - seenCam.t > 80) { Object.assign(seenCam, cam, { t: now }); draw(now); }
+        // 止まっていて、地図も動いていないときは、1秒に12回だけ描き直す
+    const still = !playing && !aimCam && !held && !founding && !Wheel.at && !Wheel.lift && !Wheel.aim && !Tutor.on && !Look.busy && cam.x === seenCam.x && cam.y === seenCam.y && cam.z === seenCam.z; if (!still || now - seenCam.t > 80) { if (!still) pace_(dt * 1000); Object.assign(seenCam, cam, { t: now }); draw(now); }
     Wheel.tick(dt); if ($('title').hidden) Tutor.tick(now); requestAnimationFrame(frame);
   }
   const wait = f => { $('wait').hidden = false; setTimeout(async () => { try { await f(); } finally { $('wait').hidden = true; } }, 60); };   // 数秒かかるので先に知らせる
@@ -958,7 +963,7 @@ const per = (v, k) => v ? (v * k).toFixed(1).replace(/\.0$/, '') : '0';
   function start0(data) {
     if (data?.s?.ver === 6) { load(Sim.restore(data.s)); cam = data.cam; if ((data.tilt || 1) !== KY()) cam.y *= KY() / (data.tilt || 1); rate = data.rate; if (g.s.tutor && !g.s.villages.length) front(true); else { front(false); if (g.s.tutor) Tutor.loaded(tie); } }
     else {
-      const ask = /^#(\d+)-(\d)(?:-(\d))?(?:-([0-2]))?(?:-([01]))?$/.exec(location.hash), any = l => Math.floor(Math.random() * l.length); ask ? begin(+ask[1], +ask[2], +(ask[3] || 0), +(ask[4] || 0), +(ask[5] ?? 1)) : begin(fresh(), landform(), any(Terrain.RELIEFS)); let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY)); } catch { }
+      const ask = /^#(\d+)-(\d+)(?:-(\d+))?(?:-([0-2]))?(?:-([01]))?$/.exec(location.hash), any = l => Math.floor(Math.random() * l.length); ask ? begin(+ask[1], +ask[2], +(ask[3] || 0), +(ask[4] || 0), +(ask[5] ?? 1)) : begin(fresh(), landform(), any(Terrain.RELIEFS)); let kept = null; try { kept = JSON.parse(localStorage.getItem(KEY)); } catch { }
       if (kept?.ver === 6) { $('resume').hidden = false; $('resume').onclick = () => { $('intro').close(); front(false); wait(() => load(Sim.restore(kept))); }; }
       if (ask) { front(false); $('intro').showModal(); } else front(true);   // 番号つきで開いたときは、その地図で始める
     }
