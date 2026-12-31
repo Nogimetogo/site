@@ -1432,7 +1432,7 @@ const topGrid = () => {
     if (n.download) {   // PC 用のダウンロード版（zip）
       const p = el('p', 'game-dl', ''), d = Object.assign(document.createElement('a'), { href: n.download, textContent: 'PC にダウンロードして遊ぶ ↓' });
       d.setAttribute('download', 'REGNOTAXIS-PC.zip');
-      p.append(d, el('span', '', 'zip、27MB。Windows の Edge と Chrome 向け。')); head.append(p);
+      p.append(d, el('span', '', 'zip、約4MB。Windows の Edge と Chrome 向け。')); head.append(p);
     }
   }
   function gameBody(n) {   // イメージ画像 → 実際のゲームの画面 → 名前の由来

@@ -31,7 +31,7 @@ window.SITE_READY = (async () => {
   works.push({ title: 'Ride × Wind', year: 'Cycle data', ride: true, summary: 'サイクルデータを風情報と重ね合わせて、自動で ride 記録を作成するツール。' });
 
   // REGNOTAXIS：ブラウザで遊べるゲーム。説明は閲覧ウィンドウ、本体は games/regnotaxis/
-  works.push({ name: 'REGNOTAXIS', title: 'REGNOTAXIS', year: 'Game', game: './games/regnotaxis/', download: './games/regnotaxis-download/REGNOTAXIS-PC.zip?v=20261230-1516', img: './assets/top-grid/regnotaxis.jpg',
+  works.push({ name: 'REGNOTAXIS', title: 'REGNOTAXIS', year: 'Game', game: './games/regnotaxis/', download: './games/regnotaxis-download/REGNOTAXIS-PC.zip?v=20261231-1443', img: './assets/top-grid/regnotaxis.jpg',
     summary: '王を自由に配置し、村を育て、領土を広げる箱庭型の国取りシミュレーション。',
     pics: ['05-planet', '06-play'].map((f) => `./assets/games/regnotaxis/${f}.jpg`),
     art: [['image-1-kingdom', '王国の全景', 'image-1-kingdom-phone'], ['image-2-village', '村を育てる'], ['image-3-battle', '敵と戦う']]  });
