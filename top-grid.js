@@ -1435,7 +1435,7 @@ const topGrid = () => {
       p.append(d, el('span', '', 'zip、約4MB。Windows の Edge と Chrome 向け。')); head.append(p);
     }
   }
-  function gameBody(n) {   // イメージ画像 → 実際のゲームの画面 → 名前の由来
+  function gameBody(n) {   // 遊び方 → ゲームの画面 → 7つの秩序 → イメージ画像 → 名前の由来
     const d = document.createElement('div'), dir = './assets/games/regnotaxis/';
     const block = (title) => {
       const h = Object.assign(document.createElement('h3'), { className: 'game-h', textContent: title }), box = document.createElement('div');
@@ -1446,10 +1446,21 @@ const topGrid = () => {
       if (phone) p.append(Object.assign(document.createElement('source'), { media: '(max-width: 700px)', srcset: phone }));
       p.append(im); f.append(p); if (cap) f.append(Object.assign(document.createElement('figcaption'), { textContent: cap })); box.append(f);
     };
-    const art = block('イメージ画像');
-    n.art.forEach(([f, cap, phone]) => fig(art, Object.assign(new Image(), { alt: `REGNOTAXIS のイメージ画像：${cap}`, src: `${dir}${f}.jpg` }), cap, phone && `${dir}${phone}.jpg`));
+    const how = document.createElement('div'); how.className = 'game-about project-summary';
+    how.innerHTML = '<p>町は、選んだ秩序の形で自分で育ち、広がります。税率や徴兵率を決め、王、王族、王子の軍に攻めと守りを任せて、敵の国の城をすべて落とすと征服です。</p>';
+    d.append(how);
     const shots = block('ゲームの画面');
-    n.pics.forEach((src, i) => fig(shots, Object.assign(new Image(), { loading: 'lazy', alt: `REGNOTAXIS のゲームの画面 ${i + 1}`, src })));
+    n.pics.forEach(([f, cap]) => fig(shots, Object.assign(new Image(), { loading: 'lazy', alt: `REGNOTAXIS のゲームの画面：${cap}`, src: `${dir}${f}.jpg` }), cap));
+    const orders = block('7つの秩序');
+    fig(orders, Object.assign(new Image(), { loading: 'lazy', alt: 'REGNOTAXIS の秩序を選ぶ画面', src: `${dir}10-orders.jpg` }));
+    const dl = document.createElement('dl'); dl.className = 'game-orders';
+    n.orders.forEach(([name, kana, text]) => {
+      const t = Object.assign(document.createElement('dt'), { textContent: name }); t.append(Object.assign(document.createElement('span'), { textContent: kana }));
+      dl.append(t, Object.assign(document.createElement('dd'), { textContent: text }));
+    });
+    d.append(dl);
+    const art = block('イメージ画像');
+    n.art.forEach(([f, cap, phone]) => fig(art, Object.assign(new Image(), { loading: 'lazy', alt: `REGNOTAXIS のイメージ画像：${cap}`, src: `${dir}${f}.jpg` }), cap, phone && `${dir}${phone}.jpg`));
     const w = document.createElement('div'); w.className = 'game-origin project-summary';
     w.innerHTML = '<h3>名前の由来</h3><p>Regnum（王国）＋ Taxis（配置・秩序）。</p>';
     d.append(w); return d;

@@ -410,6 +410,11 @@ body.is-reading .rw-go { display:none !important; }
 .read .game-images figure { background:none; }
 .read .game-images figure:last-child:nth-child(even) { grid-column:1 / -1; }
 .read .game-images figcaption { padding:8px 0 4px; color:var(--muted); font-size:12px; line-height:1.6; }
+.read .game-about { margin:0 0 clamp(32px, 5vw, 56px); }
+.read .game-orders { display:grid; grid-template-columns:auto 1fr; gap:10px 24px; margin:20px 0 clamp(40px, 6vw, 72px); font-size:14px; line-height:1.6; }
+.read .game-orders dt { color:var(--ink); letter-spacing:.04em; }
+.read .game-orders dt span { display:block; color:var(--muted); font-size:11px; letter-spacing:0; }
+.read .game-orders dd { margin:0; color:var(--muted); }
 .read .game-h { margin:0 0 14px; color:var(--ink); font-size:14px; font-weight:500; }
 .read .game-images + .game-h { margin-top:clamp(40px, 6vw, 72px); }
 @media (max-width:700px) { .read .game-images:has(figcaption) { grid-template-columns:1fr; gap:18px; } }

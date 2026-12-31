@@ -32,8 +32,9 @@ window.SITE_READY = (async () => {
 
   // REGNOTAXIS：ブラウザで遊べるゲーム。説明は閲覧ウィンドウ、本体は games/regnotaxis/
   works.push({ name: 'REGNOTAXIS', title: 'REGNOTAXIS', year: 'Game', game: './games/regnotaxis/', download: './games/regnotaxis-download/REGNOTAXIS-PC.zip?v=20261231-1443', img: './assets/top-grid/regnotaxis.jpg',
-    summary: '王を自由に配置し、村を育て、領土を広げる箱庭型の国取りシミュレーション。',
-    pics: ['05-planet', '06-play'].map((f) => `./assets/games/regnotaxis/${f}.jpg`),
+    summary: '真っ白な大地に王を置くと、町が生まれて育つ、箱庭型の国取りシミュレーション。7つの秩序から1つを選び、20のステージの征服をめざします。',
+    pics: [['07-planet', '惑星アルテラと20のステージ'], ['08-orbis', 'ORBIS の町'], ['09-lumen', 'LUMEN の町']],
+    orders: [['CENTRUM', 'ケントルム', '中央から放射状に大きくなる'], ['ORBIS', 'オルビス', '円を重ねて広がる'], ['LINEA', 'リネア', '川と道と山のふもとに沿って伸びる'], ['GRID', 'グリッド', '同じ間隔で規則正しく広がる'], ['LUMEN', 'ルーメン', '色の点のように散らばって広がる'], ['RHIZOMA', 'リゾーマ', '中心を持たず、つながって広がる'], ['VOID', 'ヴォイド', '空白を囲んで形をつくる']],
     art: [['image-1-kingdom', '王国の全景', 'image-1-kingdom-phone'], ['image-2-village', '村を育てる'], ['image-3-battle', '敵と戦う']]  });
 
   let news = [];
