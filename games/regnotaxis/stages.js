@@ -11,15 +11,15 @@ const Stages = (() => {
     { id: 'void', name: 'VOID', kana: 'ヴォイド', text: '空白を囲んで形をつくる', good: '空白を守ると幸福が上がる', bad: '空白に敵が入ると幸福が大きく下がる', hard: 4, ink: '#5d5851' },
   ];
   const LANDS = ['アルデン大陸', 'シノメ大陸', 'ルミエ大陸', 'カルグ大陸'], LAND = [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 3, 3, 3];    // 20の領地がどの大陸にあるか
-  // 難しさは、敵の戦略(wit)、敵の強さ(might)、始まりの地形(rough)の3つ。どれも1〜5で、合計が難易度ごとに決まる。どれが難しいかはステージごとに違う
+  // 難しさは、敵の戦略(wit)、敵の強さ(might)、始まりの地形(rough)の3つ。どれも1〜5。どれが難しいかはステージごとに違う
   const WIT = [null, ['のんびり', 'ほとんど攻めてこない'], ['用心深い', 'はっきり勝てるときだけ攻めてくる'], ['抜け目ない', '主力が遠くへ出ると、すきを突いてくる'], ['同盟', '敵どうしは戦わず、時期を合わせて攻めてくる'], ['名将', '同盟を組み、王族の城と都を早くからねらう']];
   // pow: 敵の徴兵率の倍率、soft: 敵の兵のもろさ、gold: 始めのお金、men: 始めの兵士、boon: 毎日得るお金、know: 武器の知識、easy: 敵の国づくりがゆっくり
   const MIGHT = [null,
     { word: '弱い', pow: .2, soft: 2.6, gold: 60, men: 15, boon: 0, know: 0, easy: true },
-    { word: 'やや弱い', pow: .35, soft: 2.3, gold: 200, men: 40, boon: 0, know: 0, easy: true },
-    { word: 'ふつう', pow: .42, soft: 2.1, gold: 260, men: 50, boon: 0, know: 0 },
-    { word: '強い', pow: .5, soft: 1.95, gold: 500, men: 80, boon: .4, know: 400 },
-    { word: 'とても強い', pow: .62, soft: 1.75, gold: 1000, men: 140, boon: 1, know: 2500 },
+    { word: 'やや弱い', pow: .5, soft: 2.1, gold: 260, men: 45, boon: .3, know: 0 },
+    { word: 'ふつう', pow: .58, soft: 1.9, gold: 400, men: 60, boon: .5, know: 0 },
+    { word: '強い', pow: .66, soft: 1.75, gold: 600, men: 90, boon: .8, know: 400 },
+    { word: 'とても強い', pow: .72, soft: 1.65, gold: 1000, men: 150, boon: 1.5, know: 2500 },
   ];
   const ROUGH = [null, '豊かな平野', '平地が多い', '平地が少ない', 'けわしい', 'ほとんど平地がない'];
   const FEATURE = { wood: '森に囲まれる', peak: '山に囲まれる', bog: '沼に囲まれる', water: '川と水辺に囲まれる', open: '' };
@@ -29,24 +29,24 @@ const Stages = (() => {
   const TABLE = [
     ['アルデン', 1007, 0, 0, 62658, [[1, 77088, 'grid']], 'open', [1, 1, 1]],
     ['ソルナ', 1398, 0, 1, 62670, [[3, 47283, 'orbis']], 'open', [1, 1, 1]],
-    ['グレイモア', 3671, 0, 2, 27090, [[2, 9834, 'linea']], 'peak', [1, 1, 3]],
-    ['オブシディア', 4418, 6, 0, 77847, [[3, 80667, 'void']], 'water', [3, 1, 1]],
-    ['白鳥の渡し', 4113, 6, 4, 21237, [[2, 29832, 'orbis'], [3, 11688, 'grid']], 'water', [3, 2, 1]],
-    ['風切り谷', 4448, 0, 2, 54915, [[1, 38556, 'centrum'], [2, 34764, 'rhizoma']], 'wood', [1, 3, 2]],
-    ['トルンの森', 2286, 0, 2, 31794, [[2, 33777, 'linea'], [3, 26931, 'void']], 'water', [4, 2, 1]],
-    ['大岩の門', 4506, 5, 5, 76905, [[2, 74097, 'grid'], [3, 88377, 'lumen']], 'peak', [1, 2, 4]],
-    ['月見峠', 3035, 5, 4, 31758, [[1, 11586, 'orbis'], [2, 42261, 'linea']], 'water', [3, 3, 2]],
-    ['ハルドラ', 2295, 0, 0, 54900, [[3, 54006, 'centrum'], [1, 44292, 'grid']], 'wood', [2, 4, 2]],
-    ['カラ・ブルー', 2702, 5, 0, 75912, [[3, 75969, 'lumen'], [1, 56688, 'rhizoma'], [2, 96060, 'centrum']], 'peak', [3, 3, 3]],
-    ['狼の谷', 2367, 0, 3, 85638, [[1, 67368, 'rhizoma'], [2, 92424, 'void'], [3, 92295, 'linea']], 'wood', [2, 2, 5]],
-    ['クルタン', 4589, 5, 5, 41445, [[2, 42339, 'grid'], [3, 19338, 'orbis'], [1, 57777, 'centrum']], 'peak', [2, 5, 3]],
-    ['星読みの塔', 1999, 0, 5, 42333, [[3, 66342, 'void'], [1, 23136, 'lumen'], [2, 55827, 'linea']], 'wood', [3, 2, 5]],
-    ['レオーネ', 2797, 6, 0, 30042, [[2, 12717, 'orbis'], [3, 55020, 'rhizoma'], [1, 5079, 'grid']], 'wood', [3, 5, 4]],
-    ['鉄の峠', 3907, 0, 2, 54012, [[2, 75096, 'centrum'], [3, 52965, 'linea'], [1, 37647, 'void']], 'wood', [5, 3, 4]],
-    ['暁の宮', 3190, 5, 0, 15537, [[2, 46260, 'linea'], [3, 31797, 'grid'], [1, 6822, 'orbis']], 'wood', [5, 4, 4]],
-    ['朝霧の都', 4314, 6, 4, 63645, [[2, 93408, 'rhizoma'], [3, 76059, 'lumen'], [1, 42543, 'centrum']], 'water', [4, 4, 5]],
-    ['天空の砦', 3944, 0, 5, 59673, [[3, 75924, 'void'], [1, 33720, 'orbis'], [2, 70296, 'linea']], 'wood', [4, 5, 4]],
-    ['白の玉座', 4705, 0, 2, 31836, [[1, 30789, 'centrum'], [2, 52935, 'grid'], [3, 22293, 'void']], 'peak', [4, 5, 4]],
+    ['グレイモア', 3671, 0, 2, 27090, [[2, 9834, 'linea']], 'peak', [2, 2, 3]],
+    ['オブシディア', 4418, 6, 0, 77847, [[3, 80667, 'void']], 'water', [3, 2, 1]],
+    ['白鳥の渡し', 4113, 6, 4, 21237, [[2, 29832, 'orbis'], [3, 11688, 'grid']], 'water', [3, 3, 1]],
+    ['風切り谷', 4448, 0, 2, 54915, [[1, 38556, 'centrum'], [2, 34764, 'rhizoma']], 'wood', [2, 3, 2]],
+    ['トルンの森', 2286, 0, 2, 31794, [[2, 33777, 'linea'], [3, 26931, 'void']], 'water', [4, 3, 1]],
+    ['大岩の門', 4506, 5, 5, 76905, [[2, 74097, 'grid'], [3, 88377, 'lumen']], 'peak', [2, 3, 4]],
+    ['月見峠', 3035, 5, 4, 31758, [[1, 11586, 'orbis'], [2, 42261, 'linea']], 'water', [3, 4, 2]],
+    ['ハルドラ', 2295, 0, 0, 54900, [[3, 54006, 'centrum'], [1, 44292, 'grid']], 'wood', [3, 4, 2]],
+    ['カラ・ブルー', 2702, 5, 0, 75912, [[3, 75969, 'lumen'], [1, 56688, 'rhizoma'], [2, 96060, 'centrum']], 'peak', [3, 4, 3]],
+    ['狼の谷', 2367, 0, 3, 85638, [[1, 67368, 'rhizoma'], [2, 92424, 'void'], [3, 92295, 'linea']], 'wood', [3, 3, 5]],
+    ['クルタン', 4589, 5, 5, 41445, [[2, 42339, 'grid'], [3, 19338, 'orbis'], [1, 57777, 'centrum']], 'peak', [3, 5, 3]],
+    ['星読みの塔', 1999, 0, 5, 42333, [[3, 66342, 'void'], [1, 23136, 'lumen'], [2, 55827, 'linea']], 'wood', [4, 3, 5]],
+    ['レオーネ', 2797, 6, 0, 30042, [[2, 12717, 'orbis'], [3, 55020, 'rhizoma'], [1, 5079, 'grid']], 'wood', [4, 5, 4]],
+    ['鉄の峠', 3907, 0, 2, 54012, [[2, 75096, 'centrum'], [3, 52965, 'linea'], [1, 37647, 'void']], 'wood', [5, 4, 4]],
+    ['暁の宮', 3190, 5, 0, 15537, [[2, 46260, 'linea'], [3, 31797, 'grid'], [1, 6822, 'orbis']], 'wood', [5, 5, 4]],
+    ['朝霧の都', 4314, 6, 4, 63645, [[2, 93408, 'rhizoma'], [3, 76059, 'lumen'], [1, 42543, 'centrum']], 'water', [4, 5, 5]],
+    ['天空の砦', 3944, 0, 5, 59673, [[3, 75924, 'void'], [1, 33720, 'orbis'], [2, 70296, 'linea']], 'wood', [5, 5, 4]],
+    ['白の玉座', 4705, 0, 2, 31836, [[1, 30789, 'centrum'], [2, 52935, 'grid'], [3, 22293, 'void']], 'peak', [5, 5, 4]],
   ];
   /*END*/
   const LIST = TABLE.map(([name, seed, shape, relief, home, foes, feature, [wit, might, rough]], id) => ({ id, name, land: LAND[id], level: id + 1, tier: (id >> 1) + 1, seed, shape, relief, home, foes: foes.map(f => f[0]), seats: foes.map(f => f[1]), kinds: foes.map(f => f[2]), feature, wit, might, rough }));
@@ -97,8 +97,10 @@ const Stages = (() => {
   const vista = (Sim, id) => { if (!grown || LIST[id].tier < 3) return null; const s = JSON.parse(grown.text); s.nations[0].alive = true; const g = Sim.restore(s); Sim.claim(g); Sim.link(g); return g; };
   // 長引いた戦いで、敵国は少しずつ弱る: TIRE 日を過ぎると、2500日ごとに兵のもろさが始めの1倍ぶん増え、徴兵も減る。ステージが終わらなくなるのを防ぐ
   const TIRE = 1500, tired = day => 1 + Math.max(0, day - TIRE) / 2500 + Math.max(0, (day - 3000) / 1500) ** 1.5;
+  // 難易度2からは、好戦的で、兵舎や櫓も使う (Sim の ART と dig)
+  const artOf = t => t.tier > 1 ? t.tier : 0;
   function step(Sim, g) {
-    const s = g.s; if (s.stage?.set === LIST.length && !s.over) { const L = MIGHT[LIST[s.stage.id].might], k = tired(s.day); for (const n of s.nations) if (n.id && n.alive) { n.gold += L.boon; n.soft = L.soft * k; n.pow = L.pow / Math.sqrt(k); } }
+    const s = g.s; if (s.stage?.set === LIST.length && !s.over) { const L = MIGHT[LIST[s.stage.id].might], k = tired(s.day); for (const n of s.nations) if (n.id && n.alive) { n.gold += L.boon; n.soft = L.soft * k; n.pow = L.pow / Math.sqrt(k); n.wit = LIST[s.stage.id].wit; n.art = artOf(LIST[s.stage.id]); } }
     Sim.step(g);
   }
   // 評価: 征服で1つ、王族を一人も失わずに1つ、失った兵より多くの敵の兵を倒して1つ
