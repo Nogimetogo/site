@@ -79,13 +79,13 @@ const Far = (() => {
     epoch++; box = []; out = 0; wait = 0; dirty = false; of = g; rec = g.s; at = g.s.day; settle(g, true); const m = { e: epoch, s: g.s }; if (mapOf !== g.map) { m.map = g.map; mapOf = g.map; } w.postMessage(m);
   }
   return {
-    differ, apply, runner, settle, touch() { dirty = true; }, get days() { return days; }, get off() { return off; },
+    differ, apply, runner, settle, touch() { dirty = true; if (typeof Brush !== 'undefined') Brush.touch(); }, get days() { return days; }, get off() { return off; },
     // この面を裏で計算できるか。チュートリアルは画面の側で進める
     ready(g) { if (off || g.s.tutor || g.s.over) return false; if (!w) open(); return !off; },
     // 進めてよい日数だけ、届いている変化を入れる。入れた日数を返す
     take(g, most, dt, before) {
-      if (dirty || of !== g || rec !== g.s || at !== g.s.day) sync(g); let n = 0; const t = performance.now();
-      while (n < most && box.length && performance.now() - t < 12) { before(); apply(g, box.shift()); n++; days++; at = g.s.day; if (g.s.over) break; }
+      if (dirty || of !== g || rec !== g.s || at !== g.s.day) { if (typeof Brush !== 'undefined') Brush.touch(); sync(g); } let n = 0; const t = performance.now();
+      while (n < most && box.length && performance.now() - t < 12) { before(); const d = box.shift(); if (typeof Brush !== 'undefined') Brush.day(d); apply(g, d); n++; days++; at = g.s.day; if (g.s.over) break; }
       if (n) { Sim.stakes(g); settle(g); } const ask = LEAD - out - box.length; if (ask > 0 && !g.s.over) { out += ask; w.postMessage({ e: epoch, go: ask }); }
       if (!box.length && out) { wait += dt; if (wait > 12) quit('返事がない'); } return n;
     },

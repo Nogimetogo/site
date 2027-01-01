@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id), M = Terrain.M, CELL = 16, SIZE = M * CELL, KEY = 'regnotaxis-save-6';
   const cv = $('view'), mini = $('mini'); mini.width = mini.height = M;
-  let ctx = cv.getContext('2d');
+  let ctx = cv.getContext('2d'), base = null, baseCtx = null, baseKey = '';
   let coins = [], span = false, g, landKey = '', landNext = 0, cam = { x: SIZE / 2, y: SIZE / 2, z: 1 }, tool = null, playing = false, rate = 14, lens = false, debt = 0, savedDay = 0;
   const X = c => (c % M + .5) * CELL, KY = () => Look.tilt, Y = c => (((c / M) | 0) + .5) * CELL * KY(), me = () => g.s.nations[0];
   const mid = v => v.keep === 3 ? CELL : Sim.big(v) || v.no ? CELL / 2 : 0, VX = v => X(v.cell) + mid(v), VY = v => Y(v.cell) + mid(v) * KY();   // 4マスの村は区画の中心
@@ -83,12 +83,14 @@
     const s = g.s, now = performance.now();
     if (!sig || now >= landNext) {
       landNext = now + (going() ? 700 : 260); const own = new Map(s.villages.map(v => [v.id, v.n])), next = new Int32Array(M * M), first = !sig;
-      who = new Int8Array(M * M).fill(-1); for (let i = 0; i < M * M; i++) if (s.land[i]) who[i] = own.get(s.land[i]) ?? -1; digs = new Set(); paveLook = g.road.slice();
+      who = new Int8Array(M * M).fill(-1); { const land = s.land; let id = 0, n = -1; for (let i = 0; i < M * M; i++) { const l = land[i]; if (!l) continue; if (l !== id) { id = l; n = own.get(l) ?? -1; } who[i] = n; } } digs = new Set(); paveLook = g.road.slice();
       for (const e of g.segs) { const o = Sim.roadOf(g, e), k = Sim.paved(g, e); if (o.build && e.a.n === e.b.n) e.cells.forEach((c, i) => { if (i < k) paveLook[c] = Math.max(paveLook[c], o.lv + 1); else if (i === k) digs.add(c); }); }   // 舗装は端から1マスずつ進んで見える
       paveOld = paveLook.map(k => [0, 1, 1, 1, 2, 2][k]);   // 5段階をまだ描かない look.js のための値
-      for (let i = 0; i < M * M; i++) { const w = g.wall[i], f = s.fence[i]; next[i] = who[i] + 1 | (g.at[i] >= 0) << 3 | (paveLook[i] & 3) << 4 | paveLook[i] >> 2 << 24 | digs.has(i) << 6 | !!s.bridge[i] << 7 | (f ? f.lv | f.n << 2 : 0) << 8 | s.terr[i] << 12 | (w ? 1 + (w.build / 20 | 0) + (Sim.wallHp(w, i) > 0 ? 8 : 0) + w.n * 16 + (w.lv || 0) * 64 : 0) << 16; }
-      const bend = new Int16Array(M * M); for (let i = 0; i < M * M; i++) if (g.road[i]) bend[i] = g.tidy[i] + 4 * (32 + Math.round(g.bend[i * 2] * 32)) + 256 * (32 + Math.round(g.bend[i * 2 + 1] * 32));   // 道が引き直されたところ
-      let any = first; for (let i = 0; i < M * M; i++) if (first || next[i] !== sig[i] || bend[i] !== bent[i]) { any = true; const x = i % M, y = (i / M) | 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = Math.floor((x + a) / TILE), v = Math.floor((y + b) / TILE); if (u >= 0 && v >= 0 && u < TN && v < TN) { dirty.add(v * TN + u); Look.touch(v * TN + u); } } }
+      { const at = g.at, terr = s.terr, W = who, P = paveLook; for (let i = 0; i < M * M; i++) next[i] = W[i] + 1 | (at[i] >= 0) << 3 | (P[i] & 3) << 4 | P[i] >> 2 << 24 | terr[i] << 12; }
+      for (const i of digs) next[i] |= 1 << 6; for (const i in s.bridge) if (s.bridge[i]) next[i] |= 1 << 7; for (const i in s.fence) { const f = s.fence[i]; if (f) next[i] |= (f.lv | f.n << 2) << 8; }   // 数の少ない物は、ある所だけを足す
+      const walls_ = g.wall; for (let i = 0; i < M * M; i++) { const w = walls_[i]; if (w) next[i] |= (w ? 1 + (w.build / 20 | 0) + (Sim.wallHp(w, i) > 0 ? 8 : 0) + w.n * 16 + (w.lv || 0) * 64 : 0) << 16; }
+      const bend = new Int16Array(M * M), road_ = g.road; for (let i = 0; i < M * M; i++) if (road_[i]) bend[i] = g.tidy[i] + 4 * (32 + Math.round(g.bend[i * 2] * 32)) + 256 * (32 + Math.round(g.bend[i * 2 + 1] * 32));   // 道が引き直されたところ
+      let any = first; for (let i = 0; i < M * M; i++) if (first || next[i] !== sig[i] || bend[i] !== bent[i]) { any = true; if (Look.on) { if (Brush.on) break; Look.spot(i); continue; } const x = i % M, y = (i / M) | 0; for (const a of [-1, 1]) for (const b of [-1, 1]) { const u = Math.floor((x + a) / TILE), v = Math.floor((y + b) / TILE); if (u >= 0 && v >= 0 && u < TN && v < TN) { dirty.add(v * TN + u); Look.touch(v * TN + u); } } }
       sig = next; bent = bend; if (any) miniDue = true;
     }
     if (miniDue && who && (!going() || now >= miniNext)) { miniDue = false; miniNext = now + 2000; paintMini(who); }   // 小さい地図は、進行中は2秒に1回まで
@@ -101,11 +103,13 @@
     const cv = old || layer(TPX / q); paintTile(cv, t % TN * TPX, ((t / TN) | 0) * TPX, t, q); return cv;
   }
   function chunk(t, q) { const x = t % TN * TPX, y = ((t / TN) | 0) * TPX, o = { base: layer(TPX / q), land: null, used: frameNo }; paintTerrain(o.base, x, y, [x, y, x + TPX, y + TPX], q); o.land = landOf(t, q); chunks.set(t * 4 + q, o); return o; }
-  function retouch(X0, Y0, X1, Y1) { Look.fresh(X0, Y0, X1, Y1);                   // 開拓で変わったマスのまわりだけを描き直す
+  function retouch(X0, Y0, X1, Y1) { Look.fresh(X0, Y0, X1, Y1); if (Look.on) return;                  // 開拓で変わったマスのまわりだけを描き直す
     paintTerrain(far, 0, 0, [X0, Y0, X1, Y1], OV);
     for (const [key, o] of chunks) { const q = key % 4, t = (key - q) / 4, x = t % TN * TPX, y = ((t / TN) | 0) * TPX, a = [Math.max(X0, x), Math.max(Y0, y), Math.min(X1, x + TPX), Math.min(Y1, y + TPX)]; if (a[0] < a[2] && a[1] < a[3]) paintTerrain(o.base, x, y, a, q); }
   }
   // 地面を描く。まだ細かい絵がない区画は粗い絵で見せておき、画面の中央に近い区画から少しずつ仕上げる
+  // 広場の印: 噴水
+  function fountain(t) { ctx.save(); ctx.translate(0, 21); ctx.fillStyle = '#16211c55'; ctx.beginPath(); ctx.ellipse(0, 2, 13, 7, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#f4efe2'; ctx.beginPath(); ctx.ellipse(0, 0, 12, 6.500, 0, 0, 7); ctx.fill(); ctx.fillStyle = '#57b4d8'; ctx.beginPath(); ctx.ellipse(0, -.5, 9, 4.500, 0, 0, 7); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; const h = 11 + Math.sin(t / 260) * 1.2; ctx.beginPath(); for (const k of [-6, 6]) { ctx.moveTo(0, -1); ctx.quadraticCurveTo(k * .3, -h - 2, k, -1.5); } ctx.moveTo(0, -1); ctx.lineTo(0, -h); ctx.stroke(); ctx.restore(); }
   function drawGround(k) {
     const W = cv.width, H = cv.height, q = k >= .6 ? 1 : k >= .27 ? 2 : 0, sx = v => Math.round((v - cam.x) * k + W / 2), sy = v => Math.round((v - cam.y) * k + H / 2); frameNo++;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingQuality = 'high'; const lack = [];
@@ -247,7 +251,9 @@
   function paintMini(who) {
     const own = Look.theme?.mini;
     const c = mini.getContext('2d'), img = c.createImageData(M, M), rgb = g.s.nations.map(n => [1, 3, 5].map(k => parseInt(n.color.substr(k, 2), 16)));
-    for (let i = 0; i < M * M; i++) { const t = g.s.terr[i], k = t === 8 && Look.SEA ? Look.SEA.deep.map(v => v / .8) : own ? own[t] : t === 7 ? [91, 147, 180] : COLOR[t], n = who[i]; for (let q = 0; q < 3; q++) img.data[i * 4 + q] = g.at[i] >= 0 ? 245 : n >= 0 ? k[q] * .3 + rgb[n][q] * .7 : k[q] * .8; img.data[i * 4 + 3] = 255; }
+    // 色は、国と地形の組み合わせごとに先に決めておく
+    const tone = [], clip = new Uint8ClampedArray(4), d = new Uint32Array(img.data.buffer), terr = g.s.terr, at = g.at, one = new Uint32Array(clip.buffer); for (let n = -1; n < rgb.length; n++) for (let t = 0; t < 9; t++) { const k = t === 8 && Look.SEA ? Look.SEA.deep.map(v => v / .8) : own ? own[t] : t === 7 ? [91, 147, 180] : COLOR[t]; for (let h = 0; h < 2; h++) { for (let q = 0; q < 3; q++) clip[q] = h ? 245 : n >= 0 ? k[q] * .3 + rgb[n][q] * .7 : k[q] * .8; clip[3] = 255; tone[(n + 1) * 18 + t * 2 + h] = one[0]; } }
+    for (let i = 0; i < M * M; i++) d[i] = tone[(who[i] + 1) * 18 + terr[i] * 2 + (at[i] >= 0)];
     c.putImageData(img, 0, 0);
     if (founding) for (const f of founding.rivals) { const x = f.cell % M + 1, y = ((f.cell / M) | 0) + 1; c.beginPath(); c.arc(x, y, 13, 0, 7); c.fillStyle = f.color; c.fill(); c.lineWidth = 5; c.strokeStyle = '#fff'; c.stroke(); c.lineWidth = 2; c.strokeStyle = '#2b3230'; c.beginPath(); c.arc(x, y, 16, 0, 7); c.stroke(); }   // 王を置く前に、敵の都を印で示す
   }
@@ -587,6 +593,7 @@
     '王族': ['#ff9fcb', 'M-7 0L-8.4 -5.2A2.7 2.7 0 1 1 -4.6 -5.6L-1.8 -8A2.9 2.9 0 1 1 1.8 -8L4.6 -5.6A2.7 2.7 0 1 1 8.4 -5.2L7 0Z'],
   };
   for (const k in MARK) MARK[k].push(new Path2D(MARK[k][1]));
+  const crest = () => Math.max(1, 1.3 / cam.z), rise = k => Math.max(0, k - 1.5) * 7;          // 王たちの印の倍率。地図を引いても、画面の上では同じ大きさに見せる
   function crown(x, y, role, k = 1, order) {
     if (Look.theme?.orders && order !== undefined) return Order.badge(ctx, x, y, k, order, role); const [col, , shape] = MARK[role]; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.lineJoin = 'round'; ctx.strokeStyle = '#2a1d0a'; ctx.lineWidth = 3; ctx.stroke(shape); ctx.fillStyle = col; ctx.fill(shape); ctx.restore();
   }
@@ -648,7 +655,13 @@
     clampCam(cam); glide(now);
     if (g.fresh?.length) { const l = g.fresh.splice(0), xs = l.map(c => c % M), ys = l.map(c => (c / M) | 0); retouch(Math.max(0, Math.min(...xs) - 2) * CELL, Math.max(0, Math.min(...ys) - 2) * CELL, Math.min(M, Math.max(...xs) + 3) * CELL, Math.min(M, Math.max(...ys) + 3) * CELL); }
     paintLand(); const s = g.s, r = res(), k = cam.z * r;
-    if (Look.on) Look.ground(ctx, cv, cam, k); else drawGround(k); ctx.setTransform(k, 0, 0, k, cv.width / 2 - cam.x * k, cv.height / 2 - cam.y * k);
+    if (Look.on) {      // 地面は下の1枚に描き、視点と地面が変わったコマだけ描き直す。動く物は上の1枚に描く
+      if (!base) { base = document.createElement('canvas'); base.id = 'ground'; base.setAttribute('aria-hidden', 'true'); base.style.cssText = 'position:absolute;pointer-events:none'; cv.before(base); if (getComputedStyle(cv).position === 'static') cv.style.position = 'relative'; }
+      const l = cv.offsetLeft + 'px', t = cv.offsetTop + 'px', w = cv.offsetWidth + 'px', h = cv.offsetHeight + 'px', b = base.style; if (b.left !== l) b.left = l; if (b.top !== t) b.top = t; if (b.width !== w) b.width = w; if (b.height !== h) b.height = h;
+      if (base.width !== cv.width || base.height !== cv.height) { base.width = cv.width; base.height = cv.height; baseKey = ''; }
+      const key = cam.x + ',' + cam.y + ',' + k + ',' + (Look.id); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+      if (key !== baseKey || Look.news || !Brush.on) { baseKey = key; Look.ground(baseCtx ||= base.getContext('2d', { alpha: false }), cv, cam, k); } else Look.idle();
+    } else drawGround(k); ctx.setTransform(k, 0, 0, k, cv.width / 2 - cam.x * k, cv.height / 2 - cam.y * k);
     // 自動の土地開発が届く範囲。王族の欄を開いているときと、場所を選ぶときに出す
     const show = span || Wheel.zone; if (show && !founding) drawZone(Sim.zone(g, 0, show.id ? show : undefined));
     const scale = Math.max(1.2, Math.min(1.8, 1.4 / cam.z));
@@ -668,6 +681,7 @@
         if (lens) { ctx.fillStyle = mood(o.happy); ctx.globalAlpha = .6; ctx.beginPath(); ctx.arc(0, 0, 20, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
         if (o.keep && Wheel.moving(o)) ctx.globalAlpha = .32; drawVillage(o, col, k); ctx.globalAlpha = 1;
         if (o.siege > 0) { ctx.fillStyle = '#16211c'; ctx.fillRect(-12, 13, 24, 4); ctx.fillStyle = '#ff7a4d'; ctx.fillRect(-12, 13, .24 * Math.min(100, o.siege), 4); }
+        if (o.fair) fountain(playing ? now : 0);
         if (!o.linked && o.n === 0) { ctx.fillStyle = '#16211c'; ctx.fillRect(9, -15, 5, 11); ctx.fillStyle = '#ffd34d'; ctx.fillRect(10.5, -14, 2, 5); ctx.fillRect(10.5, -7.5, 2, 2); }
       } else if (o.kind === 'army') {
         const n = o.men < 25 ? 1 : o.men < 70 ? 2 : o.men < 150 ? 3 : o.men < 350 ? 5 : 7, bob = o.path.length && playing ? Math.sin((seenAt.get(o.id)?.step || 0) / 3.2 + o.id) * 1.1 : 0;
@@ -681,9 +695,9 @@
     }
     for (const b of garrison) { const m = Sim.campMen(g, b); if (m >= 1) { ctx.save(); ctx.translate(VX(b), VY(b) - 34 - (b.lv > 1 ? Sim.campFar(b) * CELL * .82 * KY() : 0)); ctx.scale(scale, scale); badge(0, 0, Math.round(m), s.nations[0].color, 1, '#58b368'); ctx.restore(); } }
     for (const o of s.royals) if (o.alive) {
-      if (!o.n) { const p = Wheel.crownAt(o); if (p) crown(p[0], p[1], o.role, o.at === 'road' ? scale * .95 : Math.max(1, Math.min(1.5, 1.1 / cam.z)), s.nations[0].order); continue; }
+      if (!o.n) { const p = Wheel.crownAt(o); if (p) { const k = o.at === "road" ? Math.max(scale * .95, crest()) : crest(); crown(p[0], p[1] - rise(k), o.role, k, s.nations[0].order); } continue; }
       const c = Sim.royalCell(g, o); if (c === undefined || o.n && !known(c)) continue; const u = o.at === 'village' ? null : Sim.unit(g, o.ref), [x, y] = u ? pos(u) : (v => [VX(v), VY(v)])(Sim.village(g, o.ref));
-      const kin = s.royals.filter(q => q.alive && q.at === o.at && q.ref === o.ref), i = kin.indexOf(o); crown(x + (i - (kin.length - 1) / 2) * 23 * scale, y - (u?.kind === 'royal' ? 16 : (!u && Look.crown?.(Sim.village(g, o.ref))) || (!u && Sim.village(g, o.ref)?.keep === 3 ? Look.on ? 46 : 92 : 31)) * (u ? scale : 1.05), o.role, scale * .95, s.nations[o.n].order);
+      const kin = s.royals.filter(q => q.alive && q.at === o.at && q.ref === o.ref), i = kin.indexOf(o), big = Math.max(scale * .95, crest()); crown(x + (i - (kin.length - 1) / 2) * 24 * big, y - (u?.kind === 'royal' ? 16 : (!u && Look.crown?.(Sim.village(g, o.ref))) || (!u && Sim.village(g, o.ref)?.keep === 3 ? Look.on ? 46 : 92 : 31)) * (u ? scale : 1.05) - rise(big), o.role, big, s.nations[o.n].order);
     }
     for (const b of s.barracks) if (b.move && !b.n) {      // 兵舎の移り先
       const c = b.move.cell, x = c % M * CELL, y = ((c / M) | 0) * CELL * KY(), k = 1 - b.move.left / Sim.RULE.barrackDays; ctx.strokeStyle = '#ffe07a'; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]); ctx.strokeRect(x + 1, y + 1, CELL * 2 - 2, CELL * 2 * KY() - 2); ctx.beginPath(); ctx.moveTo(VX(b), VY(b)); ctx.lineTo(x + CELL, y + CELL * KY()); ctx.stroke(); ctx.setLineDash([]);
@@ -792,13 +806,30 @@
     let want = 0, pop = 0, cut = 0, bad = 0; for (const v of s.villages) if (v.n === 0) { if (v.happy < Sim.RULE.gloom) bad++; want += Sim.wantedHappy(g, v) * v.pop; pop += v.pop; if (!v.linked) cut++; }
     const net = b.income * (1 - Sim.RULE.plowShare) - b.spend, busy = s.villages.filter(v => v.n === 0 && v.build).length, dig = g.segs.filter(e => e.a.n === 0 && Sim.roadOf(g, e).build).length;
     put($('forecast'), [`収支は10日で${net >= 0 ? '+' : ''}${(net * 10).toFixed(0)}です。開拓費は${Math.round(n.till || 0)}たまっています。${n.gold < 0 ? `借金で幸福と士気が下がり、兵士が逃げます。${net > 0 ? `約${Math.ceil(-n.gold / net)}日で返せます。` : '借金は増え続けています。'}` : net < 0 ? `約${Math.ceil(n.gold / -net)}日でお金がマイナスになります。` : ''}${b.seat < 1 ? '王が城にいないため、税は半分です。' : ''}${cut ? `${cut}つの村は道が切れ、税が届きません。` : ''}`,
-      `幸福は${Math.round(want / (pop || 1))}へ${n.grief >= 1 ? `(負け戦で-${Math.round(n.grief)})` : ''}${n.glory >= 1 ? `(撃退で+${Math.round(n.glory)})` : ''}${n.peace >= 1 ? `(守りで+${Math.floor(n.peace)})` : ''}、兵士は${Math.round((b.pop + b.men) * n.draft / 100)}人へ向かいます。${bad ? `${bad}つの村で住民が去っています。` : ''}`,
+      `兵士は${Math.round((b.pop + b.men) * n.draft / 100)}人へ向かいます。${bad ? `${bad}つの村で住民が去っています。` : ''}`,
       `工事中は村${busy}、道路${dig}です。ものの値段は、始めの${Sim.rise(g).toFixed(2)}倍です。兵舎は${s.barracks.filter(b => !b.n).length}/${Sim.RULE.barracks}です。`, ...(s.orders?.length ? [`予約した命令: ${s.orders.map(o => `${Sim.orderName(g, o)}(費用${Sim.orderFee(g, o)})`).join('、')}`] : [])].map(t => `<p>${t}</p>`).join(''));
+    courtiers(); feelings();
     const stock = n.stock.reduce((a, b) => a + b, 0), cover = men ? own.reduce((a, u) => a + Sim.armed(u) * u.men, 0) / men : 0, str = men ? own.reduce((a, u) => a + Sim.strong(u) * u.men, 0) / men : 1, nx = Sim.ARMS[n.tech], from = n.tech ? Sim.ARMS[n.tech - 1].know : 0;
     put($('arms'), `<p>${nx ? `${nx.name}を開発中です(${Math.floor((n.know - from) / (nx.know - from) * 100)}%)。` : 'すべての武器を開発しました。'}兵士の${Math.round(cover * 100)}%に武器が行き渡り、強さは${str.toFixed(2)}倍です。在庫は${Math.round(stock)}、生産は10日で${((n.made || 0) * 10).toFixed(0)}です。</p>` + Sim.townWalls(g, 0).map(o => `<p>${o.name}の町の城壁: ${townText(o)}</p>`).join(''));
     const seen_ = force.reduce((a, v, i) => a + (met[i] ? v : 0), 0) || 1;
     put($('nations'), s.nations.map((o, i) => o.absent ? '' : `<div><span><i style="background:${hue(i)}"></i>${o.name}</span>${!met[i] ? '<span></span><span>未発見</span>' : !o.alive ? '<span></span><span>滅亡</span>' : `<b>${Math.round(force[i] / seen_ * 100)}%</b><span>${Math.round(force[i])}人 ${s.villages.filter(v => v.n === i).length}村<small${o.gold < 0 ? ' class="debt"' : ''}>お金 ${Math.round(o.gold)}</small></span>`}</div>`).join(''));
     put($('log'), s.log.filter(l => (l.n === 0 || l.cell === undefined || known(l.cell) || /滅び/.test(l.text)) && (l.n === 0 || /滅び|王位|捕ら|城を|城壁/.test(l.text) || l.text.includes(n.name))).slice(-8).reverse().map(l => `<li><button data-cell="${l.cell ?? ''}">${l.day}日 ${l.text}</button></li>`).join('') || '<li>まだ何も起きていません。</li>');
+  }
+  // 王たちの情報: 居場所、軍の人数と動き、影響範囲の中の村。触れるとその場所へ行く
+  function courtiers() {
+    const s = g.s, ORD = { 王: 0, 王子: 1, 王族: 2 }, base = Sim.bases(g, 0), dom = Sim.domains(g, 0), army = Sim.armies(g, 0), mine = s.villages.filter(v => !v.n);
+    put($('court'), s.royals.filter(r => !r.n).sort((a, b) => ORD[a.role] - ORD[b.role] || (a.no || 1) - (b.no || 1)).map(r => {
+      const name = Sim.royalName(r); if (!r.alive) return `<div class="gone"><b>${name}</b><span>捕らえられた</span><small>${r.held ? `${s.nations[r.held.by].name}にいる` : ''}</small></div>`;
+      const c = Sim.royalCell(g, r), v = r.at === 'village' && Sim.village(g, r.ref), own = v && (r.role === '王' || !v.castle), id = r.role === '王' ? 0 : r.id, b = base.find(o => o.id === id), men = b ? army.reduce((a, u) => a + ((u.base || 0) === id ? u.men : 0), 0) : 0, d = dom.find(o => o.id === r.id), hold = d ? mine.filter(o => Math.hypot(o.cell % M - d.cell % M, ((o.cell / M) | 0) - ((d.cell / M) | 0)) <= d.r + Sim.RULE.brim) : [];
+      const place = r.at === 'road' ? '移動中' : r.fresh ? '王の城。城を構えられる' : r.role === '王' ? (v?.castle ? `都(${Sim.STAGE[v.level]})` : `${Sim.STAGE[v.level]}の城`) : own ? `${Sim.STAGE[v.level]}の城` : '王の城';
+      return `<button data-cell="${c ?? ''}"><b>${name}</b><span>${place}　兵士${Math.round(men)}人${b ? '、' + (b.ref.mode === 'attack' ? '攻め' : '守り') : ''}</span><small>${d ? `範囲に村${hold.length}、住民${Math.round(hold.reduce((a, o) => a + o.pop, 0))}人、` : ''}${r.at === 'village' ? `幸福+${Math.round(22 * r.power)}まで` : '着くまで、幸福は上がらない'}</small></button>`;
+    }).join('') + s.royals.filter(r => r.held && !r.held.by).map(r => `<div class="gone"><b>${Sim.royalName(r)}</b><span>${s.nations[r.n].name}から捕らえている</span><small>あと${Math.max(1, Sim.RULE.captive - s.day + r.held.day)}日で、味方の王族になる</small></div>`).join(''));
+  }
+  // 幸福の内訳: 国じゅうの平均が、何で上がり、何で下がっているか
+  const MOODS = { base: 'もとの幸福', royal: '王たちのそば', fair: '広場', peace: '守りを続けている', glory: '撃退と戦勝', fete: '祭り', tax: '税率', draft: '徴兵率', far: '城から遠い村', grief: '負け戦', debt: '借金' };
+  function feelings() {
+    const m = Sim.moods(g), row = (k, v, c = '') => `<li class="${c}"><span>${k}</span><b>${v}</b></li>`;
+    put($('mood'), `<p>いま${Math.round(m.now)}、これから${Math.round(m.want)}へ向かいます。</p><ul>${Object.keys(MOODS).map(k => { const v = Math.round(m.parts[k]); return row(MOODS[k], (v > 0 && k !== 'base' ? '+' : '') + v, v < 0 ? 'dn' : v ? '' : 'no'); }).join('')}</ul>`);
   }
   const toast = (t, ms) => Wheel.tell(t, null, ms);
 
@@ -833,6 +864,7 @@
   $('zoomin').onclick = () => zoom(1.4); $('zoomout').onclick = () => zoom(1 / 1.4); $('lens').onclick = e => { lens = !lens; e.currentTarget.setAttribute('aria-pressed', lens); };
   const look = e => { const b = $('map').getBoundingClientRect(); lookAt((e.clientX - b.left) / b.width * SIZE, (e.clientY - b.top) / b.height * SIZE * KY()); };
   $('map').addEventListener('pointerdown', e => { $('map').setPointerCapture(e.pointerId); look(e); }); $('map').addEventListener('pointermove', e => { if (e.buttons) look(e); });
+  $('court').onclick = e => { const c = e.target.closest('[data-cell]')?.dataset.cell; if (c) { info(false); lookAt(X(+c), Y(+c)); } };
   $('log').onclick = e => { const c = e.target.closest('[data-cell]')?.dataset.cell; if (c) lookAt(X(+c), Y(+c)); };
   addEventListener('keydown', e => {
     if (e.target.matches('input') || document.querySelector('dialog[open]') || !$('title').hidden) return;
@@ -841,9 +873,15 @@
     else { const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (d && !e.target.matches('#info *, #set *, #hud *')) { const o = aimCam || cam; lookAt(o.x + d[0] * 90 / o.z, o.y + d[1] * 90 / o.z); } }
   });
   // 取り消し: 命令の前の記録に戻す
+  // 命令を取り消す: 命令の前の記録に戻し、その命令がなかったものとして、同じ日まで進め直す。日付は戻らない
+  function replay(s, day) { if (day - s.day > 12) wait(() => replays(s, day)); else replays(s, day); }
+  function replays(s, day) {
+    const me = g.s.nations[0], late = day - s.day, keep = ['tax', 'draft', 'lean'].map(k => [k, me[k]]); rewound(s); if (late > 0) for (const [k, v] of keep) s.nations[0][k] = v;
+    for (let i = 0; i < late && !g.s.over; i++) Stages.step(Sim, g); g.gains = []; g.joys = []; g.woes = []; g.arrows = []; before.clear(); Far.touch(); panel();
+  }
   function rewound(s) { Far.touch(); const old = g.s.terr; Sim.rewind(g, s); const l = []; for (let c = 0; c < s.terr.length; c++) if (s.terr[c] !== old[c]) l.push(c); if (l.length) (g.fresh ||= []).push(...l); seenAt.clear(); before.clear(); ghosts = []; flying = []; tool = null; plotted = ''; landNext = 0; debt = 0; panel(); }
   const tie = {
-    get founding() { return founding; }, settle: c => settle(c), pick: c => pick(c), M, CELL, X, Y, VX, VY, get tilt() { return KY(); }, cv, Sim, hash, icons: ICON, known, shownTo, cost, pos: u => pos(u), cellAt, fenceLine, lookAt, zoom, pan, start, halt, gear, pace, setup, refresh: panel, rewind: rewound, paces: PACE,
+    get founding() { return founding; }, settle: c => settle(c), pick: c => pick(c), M, CELL, X, Y, VX, VY, get tilt() { return KY(); }, cv, Sim, hash, icons: ICON, known, shownTo, cost, pos: u => pos(u), cellAt, fenceLine, lookAt, zoom, pan, start, halt, gear, pace, setup, refresh: panel, rewind: rewound, replay, paces: PACE,
     get g() { return g; }, get cam() { return cam; }, get playing() { return playing; }, tool: t => t === undefined ? tool : (tool = t), hover: (x, y) => { if (tool) tool.hover = cellAt(x, y); }, info: on => on === undefined ? !$('info').hidden : info(on),
     castle: v => drawVillage(v, g.s.nations[0].color, cam.z * res()), crown: keep => Look.crown?.({ keep }) ?? (keep === 3 ? 92 : 31),
   }; Wheel.bind(tie);

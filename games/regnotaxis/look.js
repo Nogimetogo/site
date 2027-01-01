@@ -4,11 +4,11 @@
 var Look = (() => {
   const THEMES = {
     white: {
-      name: '白い惑星', note: '真っ白な大地が、秩序の町の色に染まっていく', sheet: 'white', orders: true, streets: 'orders', lone: true, mini: [[292, 292, 291], [284, 284, 283], [264, 264, 264], [256, 256, 256], [236, 236, 237], [278, 279, 278], [284, 286, 286], [250, 255, 256], [246, 252, 253]],
-      ground: [[240, 240, 239], [236, 236, 235], [233, 233, 232], [231, 231, 230], [225, 225, 225], [231, 232, 231], [233, 235, 235], [235, 235, 234], [214, 219, 220]],
-      sea: { deep: [208, 214, 216], shallow: [226, 230, 231], reach: 12 }, wet: { deep: [168, 208, 198], shallow: [206, 230, 222], reach: 12 },
+      name: '白い惑星', note: '真っ白な大地が、秩序の町の色に染まっていく', sheet: 'white', orders: true, streets: 'orders', lone: true, mini: [[292, 292, 291], [284, 284, 283], [264, 264, 264], [256, 256, 256], [236, 236, 237], [278, 279, 278], [284, 286, 286], [222, 264, 252], [246, 252, 253]],
+      ground: [[240, 240, 239], [236, 236, 235], [233, 233, 232], [231, 231, 230], [225, 225, 225], [221, 233, 226], [233, 235, 235], [235, 235, 234], [214, 219, 220]],
+      sea: { deep: [160, 207, 195], shallow: [204, 231, 221], reach: 12 },   // 海、湖、川は、だれも占領していない所でも始めから水の色
       sun: [.50, .48, .43], sky: [.645, .66, .69], relief: .42, shadow: .46,
-      river: [['#e9ebeb', 2.6], ['#d3d9da', 0]], stream: [['#dfe9e2', 2.6], ['#b3d8cd', 0]], glint: 'rgba(255,255,255,.28)', verge: 'rgba(255,255,255,0)', grain: 0,
+      river: [['#dfe9e2', 2.6], ['#acd5c9', 0]], glint: 'rgba(255,255,255,.28)', verge: 'rgba(255,255,255,0)', grain: 0,
       trail: '#cfc5b4', dirt: ['rgba(150,136,116,.32)', '#e9e1d2'], stone: ['#b9afa0', '#ebe5da', '#d6cec1'],
       border: .34, fog: [236, 233, 226], fogVary: 6, glow: [255, 240, 214], glowPower: 0,
     },
@@ -22,34 +22,53 @@ var Look = (() => {
   const canvas = (w, h = w) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; };
 
   /* ---------- 部品の絵 ---------- */
-  const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
-  const shrink = a => { const list = []; let pic = a; for (let m = 0; m < 5; m++) { const c = canvas(a.width / 2 ** m, a.height / 2 ** m), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(pic, 0, 0, c.width, c.height); list.push(c); pic = c; } return list; };
+  const load = typeof Image === 'undefined' ? src => self.PICS(src) : src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(src)); i.src = src; });
+  const shrink = a => { const list = []; let pic = a; for (let m = 0; m < 5; m++) { const c = canvas(a.width / 2 ** m, a.height / 2 ** m), x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(pic, 0, 0, c.width, c.height); list.push(c); pic = c; } a.close?.(); return list; };
   async function use(next) {                            // 絵を読み込んでから切り替える。読めなければ今の見た目のまま
     if (!THEMES[next]) next = 'arcade'; const t = THEMES[next];
     if (t.sheet) {
-      const [a, b] = await Promise.all([load(`look/${t.sheet}.webp?v=5294710bda`), load(`look/${t.sheet}-tint.webp?v=5294710bda`)]);
+      const [a, b] = await Promise.all([load(`look/${t.sheet}.webp?v=08f4435095`), load(`look/${t.sheet}-tint.webp?v=08f4435095`)]);
       mips = shrink(a); tint = b; grain ||= makeGrain();
     } else { mips = []; tint = null; }
-    id = next; T = t.sheet ? t : null; cache.clear(); held = 0; town = lane = wide = null; if (t.orders) pave(next, t); glowPic = null; paving = null; reset(g);
+    id = next; T = t.sheet ? t : null; cache.clear(); held = 0; town = lane = wide = null; if (t.orders) paved = pave(next, t); glowPic = null; paving = null; reset(g);
   }
   // 街路の部品(斜めの家、広場、公園、街路樹)。上半分が本体、下半分が影だけ。名前の頭に / を付けると put がこの表を見る
   // THEMES の streets: 'street0' は、町の形を増やす前の枠で描いた絵(描き直したら、その指定と表 street0 を消す)
-  let lane = null, wide = null; async function pave(now, t) { try { const [a, b] = await Promise.all([load(`look/${t.sheet}-street.webp?v=5294710bda`), load(`look/${t.sheet}-street-tint.webp?v=5294710bda`)]); await a.decode?.(); if (id !== now) return; const j = t.orders ? null : await Promise.all([load(`look/${t.sheet}-join.webp?v=5294710bda`), load(`look/${t.sheet}-join-tint.webp?v=5294710bda`)]).catch(() => null); if (id !== now) return; wide = j && { mips: shrink(j[0]), tint: j[1], table: SHEETS.join }; lane = { mips: shrink(a), tint: b, table: SHEETS[t.streets || 'street'], few: !!t.streets }; marks = null; if (g) for (let k = 0; k < E.TN * E.TN; k++) touch(k); } catch { } }
+  let paved = null, lane = null, wide = null; async function pave(now, t) { try { const [a, b] = await Promise.all([load(`look/${t.sheet}-street.webp?v=08f4435095`), load(`look/${t.sheet}-street-tint.webp?v=08f4435095`)]); await a.decode?.(); if (id !== now) return; const j = t.orders ? null : await Promise.all([load(`look/${t.sheet}-join.webp?v=08f4435095`), load(`look/${t.sheet}-join-tint.webp?v=08f4435095`)]).catch(() => null); if (id !== now) return; wide = j && { mips: shrink(j[0]), tint: j[1], table: SHEETS.join }; lane = { mips: shrink(a), tint: b, table: SHEETS[t.streets || 'street'], few: !!t.streets }; marks = null; if (g) for (let k = 0; k < E.TN * E.TN; k++) touch(k); } catch { } }
   // 部品を1つ描く。(x, y) は部品の足元、k は大きさ、need は画面の1単位あたりのドット数。n は国の番号(なければ塗らない)
   // 斜め上空からの見え方: 地面だけを縦に縮め、立っている物は縮めない。区画の絵では、あとで縮む分だけ物を縦に伸ばしておく
   let laid = false; const tilt = () => T?.orders ? .72 : 1;
+  // 裏の側では、新しい canvas を絵として使うたびに、画面の側の手が空くまで待たされる。そこで、決まった大きさの canvas を使い回す
+  const BACK = typeof importScripts === 'function', desks = new Map(), desk = (name, w, h = w) => { let c = desks.get(name); if (!c) { desks.set(name, c = canvas(w, h).getContext('2d')); c.save(); } else { c.restore(); c.save(); } return c; };
+  // 色を塗った部品は、1枚の大きな紙 (2048×2048) に並べてためる。いっぱいになったら、始めからためなおす
+  const SIDE = 2048; let sx_ = 0, sy_ = 0, row_ = 0;
+  function stamp(pic, dye, table, s, q, n) {
+    const w = Math.max(1, Math.round(s.w * q)), h = Math.max(1, Math.round(s.h * q)); if (sx_ + w + 2 > SIDE) { sx_ = 0; sy_ += row_ + 2; row_ = 0; } if (sy_ + h + 2 > SIDE) { sx_ = sy_ = row_ = 0; cache.clear(); desk('book', SIDE).clearRect(0, 0, SIDE, SIDE); }
+    const x = sx_, y = sy_, o = desk('book', SIDE), d = desk('ink', 512), r = dye.width / table.W, own = typeof n === 'string', rgb = [1, 3, 5].map(i => parseInt((own ? n.replace('=', '') : g.s.nations[n].color).substr(i, 2), 16)); sx_ += w + 2; row_ = Math.max(row_, h);
+    d.clearRect(0, 0, 512, 512); d.beginPath(); d.rect(0, 0, w, h); d.clip(); d.imageSmoothingQuality = 'high'; if (n[0] === '=') d.drawImage(pic, s.x * q, s.y * q, s.w * q, s.h * q, 0, 0, w, h); else d.drawImage(dye, s.x * r, s.y * r, s.w * r, s.h * r, 0, 0, w, h);
+    d.globalCompositeOperation = 'source-in'; d.fillStyle = `rgb(${rgb.map(v => own ? Math.min(255, v * 1.08 + 4) : Math.min(255, v * 1.2 + 10)).join()})`; d.fillRect(0, 0, w, h);
+    o.beginPath(); o.rect(x, y, w, h); o.clip(); o.drawImage(pic, s.x * q, s.y * q, s.w * q, s.h * q, x, y, w, h); o.globalCompositeOperation = 'multiply'; o.drawImage(d.canvas, 0, 0, w, h, x, y, w, h); o.globalCompositeOperation = 'source-atop'; o.globalAlpha = .16; o.drawImage(d.canvas, 0, 0, w, h, x, y, w, h);
+    return { page: o.canvas, x, y, w, h, width: 0, height: 0 };
+  }
+  // 始まる前に、使う canvas をすべて1回ずつ描いておく。待つのは、このときだけになる
+  function warm() {
+    const { TPX: P } = E, l = []; paving ||= makePaving(); for (const [n, w] of [['base' + (P / 2 + 2), P / 2 + 2], ['base' + (P / 4 + 2), P / 4 + 2], ['ink', 512], ...[.25, 1].map(s => ['dusk' + P * s, P * s]), ['book', SIDE]]) l.push(desk(n, w).canvas);
+    const to = desk('try', 4); for (const c of [...l, ...mips, ...(lane?.mips || []), ...grain, ...paving.pics.filter(Boolean), ...(farBase ? [farBase] : [])]) { if (c !== farBase && l.includes(c)) c.getContext('2d').clearRect(0, 0, 1, 1); to.drawImage(c, 0, 0, 1, 1, 0, 0, 1, 1); }
+  }
   function put(c, name, x, y, need, k = 1, n = -1) {
     const pack = name[0] === '/' ? lane : name[0] === '+' ? wide : town, own = pack?.table.slots[name[0] === '/' || name[0] === '+' ? name.slice(1) : name], table = own ? pack.table : SHEETS[T.table || 'parts'], s = own || table.slots[name], pics = own ? pack.mips : mips; if (!s) return; const C = E.CELL * k, V = laid ? C / tilt() : C, want = need * C / PX; let m = 0; while (m < 4 && want <= .5 ** (m + 1) * 1.15) m++;
     const q = PX / 2 ** m;
     if (n < 0 || n === undefined) { c.drawImage(pics[m], s.x * q, s.y * q, s.w * q, s.h * q, x - s.ax * C, y - s.ay * V, s.w * C, s.h * V); return; }
     const key = name + '|' + n + '|' + m; let p = cache.get(key);
     if (!p && spent > 7) { c.drawImage(pics[m], s.x * q, s.y * q, s.w * q, s.h * q, x - s.ax * C, y - s.ay * V, s.w * C, s.h * V); return; }   // 1コマに塗りすぎない。残りは次のコマで塗る
+    if (!p && BACK && s.w * q <= 512 && s.h * q <= 512) { p = stamp(pics[m], own ? pack.tint : tint, table, s, q, n); cache.set(key, p); }
+    if (p?.page) { c.drawImage(p.page, p.x, p.y, p.w, p.h, x - s.ax * C, y - s.ay * V, s.w * C, s.h * V); return; }
     if (!p) {
-      const t0 = performance.now(); if (held > 48e6) { for (const [k, o] of cache) { cache.delete(k); held -= o.width * o.height * 4; if (held < 30e6) break; } }
+      const t0 = performance.now(); if (held > 48e6) { for (const [k, o] of cache) { cache.delete(k); held -= o.width * o.height * 4; o.width = o.height = 1; if (held < 30e6) break; } }
       p = canvas(s.w * q, s.h * q); const o = p.getContext('2d'); o.drawImage(pics[m], s.x * q, s.y * q, s.w * q, s.h * q, 0, 0, p.width, p.height);
       const u = canvas(p.width, p.height), d = u.getContext('2d'), dye = own ? pack.tint : tint, r = dye.width / table.W; d.imageSmoothingQuality = 'high'; d.drawImage(dye, s.x * r, s.y * r, s.w * r, s.h * r, 0, 0, u.width, u.height); d.globalCompositeOperation = 'source-in';
       if (n[0] === '=') { d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, u.width, u.height); d.drawImage(pics[m], s.x * q, s.y * q, s.w * q, s.h * q, 0, 0, u.width, u.height); d.globalCompositeOperation = 'source-in'; } const own_ = typeof n === 'string', rgb = [1, 3, 5].map(i => parseInt((own_ ? n.replace('=', '') : g.s.nations[n].color).substr(i, 2), 16)); d.fillStyle = `rgb(${rgb.map(v => own_ ? Math.min(255, v * 1.08 + 4) : Math.min(255, v * 1.2 + 10)).join()})`; d.fillRect(0, 0, u.width, u.height);
-      o.globalCompositeOperation = 'multiply'; o.drawImage(u, 0, 0); o.globalCompositeOperation = 'source-atop'; o.globalAlpha = .16; o.drawImage(u, 0, 0); cache.set(key, p); held += p.width * p.height * 4; spent += performance.now() - t0;
+      o.globalCompositeOperation = 'multiply'; o.drawImage(u, 0, 0); o.globalCompositeOperation = 'source-atop'; o.globalAlpha = .16; o.drawImage(u, 0, 0); u.width = u.height = 1; cache.set(key, p); held += p.width * p.height * 4; spent += performance.now() - t0;
     }
     c.drawImage(p, x - s.ax * C, y - s.ay * V, s.w * C, s.h * V);
   }
@@ -205,13 +224,13 @@ var Look = (() => {
     for (let d = 1; SEA && d <= SEA.reach; d++) { const next = []; for (const c of edge) { const x = c % M; for (const e of [x ? c - 1 : -1, x < M - 1 ? c + 1 : -1, c - M, c + M]) if (e >= 0 && e < M * M && t[e] === 8 && !off[e]) { off[e] = d; next.push(e); } } edge = next; }
   }
   // 地面の色を、q0 単位ごとに1点で作る
-  function paintBase(c, X0, Y0, W, H, q0, water) {
-    const { N } = g.map, { M, CELL, SIZE, hash } = E, terr = g.s.terr, k = N / SIZE, ctx = c.getContext('2d'), img = ctx.createImageData(W, H), d = img.data, G = T.ground, S = T.sun, A = T.sky;
+  function paintBase(c, X0, Y0, W, H, q0) {
+    const { N } = g.map, { M, CELL, SIZE, hash } = E, terr = g.s.terr, k = N / SIZE, img = new ImageData(W, H), d = img.data, G = T.ground, S = T.sun, A = T.sky;
     const R = paintBase.r ||= Float32Array.from({ length: 65536 }, (_, i) => hash(i, 7) - .5);
     const soft = (x, y, s) => { const u = x / s, v = y / s, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, p = (j & 255) << 8, q = (j + 1 & 255) << 8, m = i & 255, n = i + 1 & 255; return (R[p + m] * (1 - a) + R[p + n] * a) * (1 - b) + (R[q + m] * (1 - a) + R[q + n] * a) * b; };
     const n0 = T.steps, band = v => { const u = v / 1.5 * n0, i = Math.floor(u), f = Math.max(0, Math.min(1, (u - i - .5) * 9 + .5)); return (i + f) / n0 * 1.5; };   // 絵の具を重ねたような段
     const lim = v => v < 0 ? 0 : v > M - 1 ? M - 1 : v;
-    const sea = water || T.sea || SEA, deep = SEA && Array.from({ length: SEA.reach + 1 }, (_, i) => { const k = i ? ((i - 1) / SEA.reach) ** .7 : 1; return sea.shallow.map((v, n) => (v + (sea.deep[n] - v) * k) / (A[n] + S[n] * (T.hard ? .86 : .72))); }), hue = c => deep && terr[c] === 8 ? deep[off[c]] : G[terr[c]];   // 光をかけたあとに、決めた色になるように割っておく
+    const sea = T.sea || SEA, deep = SEA && Array.from({ length: SEA.reach + 1 }, (_, i) => { const k = i ? ((i - 1) / SEA.reach) ** .7 : 1; return sea.shallow.map((v, n) => (v + (sea.deep[n] - v) * k) / (A[n] + S[n] * (T.hard ? .86 : .72))); }), hue = c => deep && terr[c] === 8 ? deep[off[c]] : G[terr[c]];   // 光をかけたあとに、決めた色になるように割っておく
     for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
       const x = X0 + (px + .5) * q0, y = Y0 + (py + .5) * q0, wx = x + 19 * soft(x, y, 13) + 8 * soft(x + 900, y, 5), wy = y + 19 * soft(x, y + 700, 13) + 8 * soft(x, y + 300, 5);
       const cu = wx / CELL - .5, cw = wy / CELL - .5, ci = Math.floor(cu), cj = Math.floor(cw); let a = cu - ci, b = cw - cj; a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
@@ -221,43 +240,75 @@ var Look = (() => {
       for (let n = 0; n < 3; n++) d[z + n] = ((p[n] * (1 - a) + q[n] * a) * (1 - b) + (r[n] * (1 - a) + s[n] * a) * b) * (A[n] + S[n] * l) * t;
       d[z + 3] = 255;
     }
-    ctx.putImageData(img, 0, 0);
+    c?.getContext('2d').putImageData(img, 0, 0); return img;
   }
 
   /* ---------- 区画の絵 ---------- */
   const LIMIT = 90e6;
-  function reset(next) { g = next; stained = null; urban.clear(); squares.clear(); drawn.clear(); marks = null; chunks = new Map(); bytes = 0; todo = new Set(); bucket = null; far = farBase = null; if (!T || !g) return; shine(); const n = E.SIZE / 4; farBase = canvas(n); paintBase(farBase, 0, 0, n, n, 4); far = canvas(n); far.getContext('2d').drawImage(farBase, 0, 0); for (let t = 0; t < E.TN * E.TN; t++) todo.add(t); }
-  const touch = t => { if (!T) return; todo.add(t); for (const s of [.5, 1, 2, 4]) { const o = chunks.get(t + '|' + s); if (o) o.stale = true; } };
+  function reset(next) { if (away && T?.orders && !lane) pave(id, T); away = false; g = next; stained = null; urban.clear(); squares.clear(); drawn.clear(); marks = null; chunks = new Map(); bytes = 0; todo = new Set(); farBad.clear(); bucket = null; far = farBase = null; if (!T || !g) return; shine(); const n = E.SIZE / 4; farBase = canvas(n); paintBase(farBase, 0, 0, n, n, 4); far = canvas(n); far.getContext('2d').drawImage(farBase, 0, 0); for (let t = 0; t < E.TN * E.TN; t++) { todo.add(t); farBad.set(t, whole(t)); } }
+  const whole = t => { const n = E.TILE, x = t % E.TN * n, y = (t / E.TN | 0) * n; return [x, y, x + n, y + n]; }, grow = (a, b) => a ? [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])] : b;
+  // 変わった範囲 (マス) を区画ごとに覚える。q がなければ区画の全体
+  const touch = (t, q) => { if (!T || away) return; const w = whole(t), z = q ? [Math.max(w[0], q[0]), Math.max(w[1], q[1]), Math.min(w[2], q[2]), Math.min(w[3], q[3])] : w; if (z[0] >= z[2] || z[1] >= z[3]) return; todo.add(t); farBad.set(t, grow(farBad.get(t), z)); for (const s of [.5, 1, 2, 4]) { const o = chunks.get(t + '|' + s); if (o) { o.stale = true; o.bad = grow(o.bad, z); } } };
+  const spoil = (x0, y0, x1, y1) => { const { TILE: n, TN } = E, q = [x0, y0, x1, y1]; for (let v = Math.max(0, Math.floor(y0 / n)); v <= Math.min(TN - 1, Math.floor((y1 - 1) / n)); v++) for (let u = Math.max(0, Math.floor(x0 / n)); u <= Math.min(TN - 1, Math.floor((x1 - 1) / n)); u++) touch(v * TN + u, q); };
+  const spot = (i, w = 1) => { const x = i % E.M, y = i / E.M | 0; spoil(x - 2, y - 5, x + 4 + w, y + 3 + w); };   // 1マスの物が絵に出る範囲。影は右へ、建物は奥へのびる
+  const farBad = new Map();
   function fresh(X0, Y0, X1, Y1) {                      // 開拓で地形が変わったところ
-    if (!T) return; const P = E.TPX, n = Math.ceil((X1 - X0) / 4), m = Math.ceil((Y1 - Y0) / 4), x = Math.floor(X0 / 4) * 4, y = Math.floor(Y0 / 4) * 4, c = canvas(n, m); paintBase(c, x, y, n, m, 4); farBase.getContext('2d').drawImage(c, x / 4, y / 4);
-    for (let v = Math.max(0, Math.floor((Y0 - 32) / P)); v <= Math.min(E.TN - 1, (Y1 + 32) / P); v++) for (let u = Math.max(0, Math.floor((X0 - 32) / P)); u <= Math.min(E.TN - 1, (X1 + 32) / P); u++) { const t = v * E.TN + u; touch(t); for (const [k, o] of chunks) if (k.startsWith(t + '|')) o.base = null; }
+    if (!T || away) return; const P = E.TPX, n = Math.ceil((X1 - X0) / 4), m = Math.ceil((Y1 - Y0) / 4), x = Math.floor(X0 / 4) * 4, y = Math.floor(Y0 / 4) * 4, img = paintBase(null, x, y, n, m, 4); farBase.getContext('2d').putImageData(img, x / 4, y / 4);
+    const C = E.CELL; spoil(Math.floor(X0 / C) - 3, Math.floor(Y0 / C) - 5, Math.ceil(X1 / C) + 4, Math.ceil(Y1 / C) + 4);
+    for (const [k, o] of chunks) if (o.base) { const t = parseInt(k), u = t % E.TN * P - o.q, v = (t / E.TN | 0) * P - o.q, q = o.q, a = Math.max(0, Math.floor((X0 - 32 - u) / q)), b = Math.max(0, Math.floor((Y0 - 32 - v) / q)), e = Math.min(o.base.width, Math.ceil((X1 + 32 - u) / q)), f = Math.min(o.base.height, Math.ceil((Y1 + 32 - v) / q)); if (a < e && b < f) o.rough = grow(o.rough, [a, b, e, f]); }
+  }
+  // 裏の側: 次に描く1枚を選んで描く。まだない区画、変わった区画 (古い順)、遠くから見た絵の順
+  let sheet = null;
+  function piece(t, s) {
+    const P = E.TPX, C = E.CELL, x = t % E.TN * P, y = ((t / E.TN) | 0) * P, key = t + '|' + s, isFar = s === .25; let o = isFar ? null : chunks.get(key), R;
+    if (isFar) { R = farBad.get(t) || whole(t); farBad.delete(t); todo.delete(t); }
+    else {
+      if (!o) chunks.set(key, o = {}); const q = s < 1 ? 4 : 2, n = P / q + 2; if (!o.base) { o.q = q; o.base = paintBase(null, x - q, y - q, n, n, q); o.rough = null; }
+      if (o.rough) { const [a, b, e, f] = o.rough, p = paintBase(null, x - q + a * q, y - q + b * q, e - a, f - b, q); for (let j = b; j < f; j++) o.base.data.set(p.data.subarray((j - b) * (e - a) * 4, (j - b + 1) * (e - a) * 4), (j * n + a) * 4); o.rough = null; } R = o.made && o.bad || whole(t);
+    }
+    const cv = sheet ||= canvas(1), c = cv.getContext('2d'); cv.width = (R[2] - R[0]) * C * s; cv.height = (R[3] - R[1]) * C * s; c.setTransform(s, 0, 0, s, -R[0] * C * s, -R[1] * C * s); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    if (isFar) c.drawImage(farBase, x / 4, y / 4, P / 4, P / 4, x, y, P, P); else { const b = desk('base' + o.base.width, o.base.width); b.putImageData(o.base, 0, 0); c.drawImage(b.canvas, x - o.q, y - o.q, P + 2 * o.q, P + 2 * o.q); }
+    compose(c, t, s, R); const again = !!o?.made; if (o) { o.stale = false; o.bad = null; o.made = performance.now(); } return { t, s, R, again, pic: c.getImageData(0, 0, cv.width, cv.height) };   // transferToImageBitmap は、画面の側の手が空くまで待たされる
+  }
+  function next(v, may, mayFar) {
+    const { TN, TPX: P } = E, near = (a, b) => a.d - b.d; if (v.s > .25) { const none = [], old = []; for (let y = v.v0; y <= v.v1; y++) for (let x = v.u0; x <= v.u1; x++) { const t = y * TN + x, o = chunks.get(t + '|' + v.s); if (!o?.made) none.push({ t, d: Math.hypot((x + .5) * P - v.x, (y + .5) * P * tilt() - v.y) }); else if (o.stale) old.push({ t, d: o.made }); } if (none.length) return piece(none.sort(near)[0].t, v.s); if (may && old.length) return piece(old.sort(near)[0].t, v.s); }
+    if (todo.size && (v.s === .25 || mayFar)) { let best = -1, d = 1e9; for (const t of todo) { const k = Math.hypot((t % TN + .5) * P - v.x, ((t / TN | 0) + .5) * P * tilt() - v.y); if (k < d) { d = k; best = t; } } return piece(best, .25); } return null;
+  }
+  const drop = l => { for (const k of l) chunks.delete(k); }, swap = n => { if (stained === g) stained = n; g = n; bucket = bucket; };
+  // 画面の側: 届いた絵を、その区画の絵に重ねる
+  let away = false, news = true, seenView = null; const idle = () => { tick++; spent = 0; if (seenView) Brush.view(g, seenView); }, remote = v => { away = v; if (v) { todo.clear(); for (const o of cache.values()) o.width = o.height = 1; cache.clear(); held = 0; for (const c of lane?.mips || []) c.width = c.height = 1; lane = null; paving = null; farBase = null; for (const o of chunks.values()) o.base = null; } };   // 裏で描くので、町の部品の絵は画面の側では持たない
+  function receive({ t, s, R, pic }) { news = true;
+    const P = E.TPX, C = E.CELL; if (s === .25) return far.getContext('2d').putImageData(pic, R[0] * C / 4, R[1] * C / 4); const key = t + '|' + s; let o = chunks.get(key); if (!o) { o = { cv: canvas(P * s), used: tick }; chunks.set(key, o); bytes += o.cv.width ** 2 * 4; }
+    o.cv.getContext('2d').putImageData(pic, (R[0] * C - t % E.TN * P) * s, (R[1] * C - ((t / E.TN) | 0) * P) * s); o.made = 1; o.stale = false;
   }
   function make(t, s) {
     const P = E.TPX, x = t % E.TN * P, y = ((t / E.TN) | 0) * P, key = t + '|' + s; let o = chunks.get(key);
     if (!o) { o = { cv: canvas(P * s), used: tick }; chunks.set(key, o); bytes += o.cv.width ** 2 * 4; }
-    if (!o.base) { const q = s < 1 ? 4 : 2, n = P / q + 2; o.base = canvas(n); o.q = q; paintBase(o.base, x - q, y - q, n, n, q); }
-    const c = o.cv.getContext('2d'); c.setTransform(s, 0, 0, s, -x * s, -y * s); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(o.base, x - o.q, y - o.q, P + 2 * o.q, P + 2 * o.q); compose(c, t, s); o.stale = false; o.made = performance.now(); return o;
+    if (!o.base) { const q = s < 1 ? 4 : 2, n = P / q + 2; o.base = canvas(n); o.q = q; paintBase(o.base, x - q, y - q, n, n, q); o.rough = null; }
+    if (o.rough) { const [a, b, e, f] = o.rough, p = canvas(e - a, f - b); paintBase(p, x - o.q + a * o.q, y - o.q + b * o.q, e - a, f - b, o.q); o.base.getContext('2d').drawImage(p, a, b); o.rough = null; }
+    const R = o.made && o.bad || whole(t), C = E.CELL, c = o.cv.getContext('2d'); c.save(); c.setTransform(s, 0, 0, s, -x * s, -y * s); c.beginPath(); c.rect(R[0] * C, R[1] * C, (R[2] - R[0]) * C, (R[3] - R[1]) * C); c.clip(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(o.base, x - o.q, y - o.q, P + 2 * o.q, P + 2 * o.q); compose(c, t, s, R); c.restore(); o.stale = false; o.bad = null; o.made = performance.now(); return o;
   }
-  function makeFar(t) { const P = E.TPX, x = t % E.TN * P, y = ((t / E.TN) | 0) * P, c = far.getContext('2d'); c.save(); c.setTransform(.25, 0, 0, .25, 0, 0); c.beginPath(); c.rect(x, y, P, P); c.clip(); c.drawImage(farBase, x / 4, y / 4, P / 4, P / 4, x, y, P, P); compose(c, t, .25); c.restore(); }
+  function makeFar(t) { const P = E.TPX, x = t % E.TN * P, y = ((t / E.TN) | 0) * P, c = far.getContext('2d'), R = farBad.get(t) || whole(t), C = E.CELL; farBad.delete(t); c.save(); c.setTransform(.25, 0, 0, .25, 0, 0); c.beginPath(); c.rect(R[0] * C, R[1] * C, (R[2] - R[0]) * C, (R[3] - R[1]) * C); c.clip(); c.drawImage(farBase, x / 4, y / 4, P / 4, P / 4, x, y, P, P); compose(c, t, .25, R); c.restore(); }
   let slack = 1, live = false; const ease = k => { slack = k; }, run = v => { live = v; };   // live: 時間が進んでいる間。描き直しの間を広げる
     // 動きが重い端末では、育った町の描き直しの間をあける
   let redraw = 0, farNext = 0, drawn = new Set();
   function ground(ctx, cv, cam, k) {
-    const { TPX: P, TN, SIZE } = E, W = cv.width, H = cv.height, s = k >= 2.2 ? 4 : k >= 1.05 ? 2 : k >= .52 ? 1 : k >= .27 ? .5 : .25, sx = v => Math.round((v - cam.x) * k + W / 2), Z = tilt(), sy = v => Math.round((v * Z - cam.y) * k + H / 2), t0 = performance.now(); tick++; spent = 0; watch();
+    const { TPX: P, TN, SIZE } = E, W = cv.width, H = cv.height, s = k >= 2.2 ? 4 : k >= 1.05 ? 2 : k >= .52 ? 1 : k >= .27 ? .5 : .25, sx = v => Math.round((v - cam.x) * k + W / 2), Z = tilt(), sy = v => Math.round((v * Z - cam.y) * k + H / 2), t0 = performance.now(); tick++; spent = 0; if (!away) watch();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'medium';
     const u0 = Math.max(0, Math.floor((cam.x - W / 2 / k) / P)), u1 = Math.min(TN - 1, Math.floor((cam.x + W / 2 / k) / P)), v0 = Math.max(0, Math.floor((cam.y - H / 2 / k) / P / Z)), v1 = Math.min(TN - 1, Math.floor((cam.y + H / 2 / k) / P / Z));
-    if (s > .25) {
+    if (typeof Brush !== 'undefined' && T.orders) news = false, Brush.view(g, seenView = { u0, u1, v0, v1, s, x: Math.round(cam.x / 64) * 64, y: Math.round(cam.y / 64) * 64, gap: window.BRUSH_GAP ?? 150, farGap: 1500 });
+    if (s > .25 && !away) {
       const lack = []; for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) { const t = v * TN + u, o = chunks.get(t + '|' + s); if (!o || o.stale) lack.push([Math.hypot((u + .5) * P - cam.x, (v + .5) * P * Z - cam.y) + (o ? 9e3 : 0), t]); }
       lack.sort((a, b) => a[0] - b[0]); for (const [, t] of lack) { const o = chunks.get(t + '|' + s); if (o) { if (t0 < redraw) break; redraw = t0 + 350 * slack; make(lack.filter(l => l[0] >= 9e3).reduce((a, l) => (chunks.get(l[1] + '|' + s).made || 0) < (chunks.get(a + '|' + s).made || 0) ? l[1] : a, t), s); break; } make(t, s); if (performance.now() - t0 > 8) break; }   // もう絵がある区画の描き直しは、古い順に少しずつ
     }
-    if (todo.size && performance.now() - t0 < 5 && (s === .25 || t0 > farNext)) { const near = [...todo].map(t => [Math.hypot((t % TN + .5) * P - cam.x, (((t / TN) | 0) + .5) * P * Z - cam.y), t]).sort((a, b) => a[0] - b[0]); for (const [, t] of near) { makeFar(t); todo.delete(t); if (s > .25 && drawn.has(t)) { farNext = t0 + 1500 * slack; break; } drawn.add(t); if (performance.now() - t0 > 7) break; } }
+    if (!away && todo.size && performance.now() - t0 < 5 && (s === .25 || t0 > farNext)) { const near = [...todo].map(t => [Math.hypot((t % TN + .5) * P - cam.x, (((t / TN) | 0) + .5) * P * Z - cam.y), t]).sort((a, b) => a[0] - b[0]); for (const [, t] of near) { makeFar(t); todo.delete(t); if (s > .25 && drawn.has(t)) { farNext = t0 + 1500 * slack; break; } drawn.add(t); if (performance.now() - t0 > 7) break; } }
     if (s === .25) { ctx.drawImage(far, sx(0), sy(0), sx(SIZE) - sx(0), sy(SIZE) - sy(0)); shineTowns(ctx, cv, cam, k); return; }
     for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) {
       const t = v * TN + u, x = sx(u * P), y = sy(v * P), w = sx((u + 1) * P) - x, h = sy((v + 1) * P) - y; let o = chunks.get(t + '|' + s); if (!o) for (const q of [2, 1, 4, .5]) if ((o = chunks.get(t + '|' + q))) break;
       if (o) { o.used = tick; ctx.drawImage(o.cv, x, y, w, h); } else ctx.drawImage(far, u * P / 4, v * P / 4, P / 4, P / 4, x, y, w, h);
     }
     shineTowns(ctx, cv, cam, k);
-    if (bytes > LIMIT) for (const [key, o] of [...chunks].filter(o => o[1].used < tick).sort((a, b) => a[1].used - b[1].used)) { chunks.delete(key); bytes -= o.cv.width ** 2 * 4; o.cv.width = o.cv.height = 0; if (bytes < LIMIT * .8) break; }
+    if (bytes > LIMIT) for (const [key, o] of [...chunks].filter(o => o[1].used < tick).sort((a, b) => a[1].used - b[1].used)) { chunks.delete(key); if (away) Brush.drop([key]); bytes -= o.cv.width ** 2 * 4; o.cv.width = o.cv.height = 0; if (bytes < LIMIT * .8) break; }
   }
 
   /* ---------- 街路に沿った町 ---------- */
@@ -273,15 +324,15 @@ var Look = (() => {
   }
   let dusk = null;
   function shades(c, l, x0, y0, s) {                    // 影は1枚にまとめてから塗る。重なっても濃くならない
-    if (!l.length) return; const { TPX, CELL } = E, H = lane.table.H, w = TPX * s; dusk ||= canvas(1); dusk.width = dusk.height = w; const d = dusk.getContext('2d'); d.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); d.imageSmoothingQuality = 'high'; let m = 0; while (m < 4 && s * CELL / PX <= .5 ** (m + 1) * 1.15) m++; const q = PX / 2 ** m;
+    if (!l.length) return; const { TPX, CELL } = E, H = lane.table.H, w = TPX * s; let d; if (BACK) { d = desk('dusk' + w, w); d.clearRect(0, 0, w, w); } else { dusk ||= canvas(1); dusk.width = dusk.height = w; d = dusk.getContext('2d'); } d.setTransform(s, 0, 0, s, -x0 * s, -y0 * s); d.imageSmoothingQuality = 'high'; let m = 0; while (m < 4 && s * CELL / PX <= .5 ** (m + 1) * 1.15) m++; const q = PX / 2 ** m;
     for (const o of l) { if (o.q) continue; const k = lane.table.slots[o.name.slice(1)]; const f = lane.table.half ? .5 : 1; if (k) d.drawImage(lane.mips[m], k.x * q * f, (k.y * f + H) * q, k.w * q * f, k.h * q * f, o.x - k.ax * CELL, o.y - k.ay * CELL, k.w * CELL, k.h * CELL); }
     if (T.orders) { d.fillStyle = 'rgb(46,42,58)'; d.beginPath(); for (const o of l) if (o.q) cast(d, o); else if (o.name[0] === '*') for (const [x, y, w, e, h] of MARKS[+o.name.slice(1)][1]) cast(d, { o: 3, f: h / TIER, q: [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, b]) => [o.x + x + a * w / 2, o.y + y + b * e / 2]) }); d.globalAlpha = .9; d.fill(); d.globalAlpha = 1; }
-    c.globalAlpha = T.orders ? .62 : lane.table.dark?.[id] ?? .56; c.drawImage(dusk, x0, y0, TPX, TPX); c.globalAlpha = 1;
+    c.globalAlpha = T.orders ? .62 : lane.table.dark?.[id] ?? .56; c.drawImage(d.canvas, x0, y0, TPX, TPX); c.globalAlpha = 1;
   }
   let marks = null, seen = 0; const squares = new Map();
   function watch() {                                    // 街路の並びが変わった区画だけを描き直す
     if (!lane || !T.orders && typeof Street === 'undefined' || !g.road) return; const now = performance.now(); if (now < seen) return; const pace = live ? 3 : 1; seen = now + 300 * pace;
-    const { M, TILE, TN } = E, near = i => { const x = i % M, y = (i / M) | 0; for (const a of [-1, 2]) for (const b of [-1, 2]) { const u = Math.floor((x + a) / TILE), w = Math.floor((y + b) / TILE); if (u >= 0 && w >= 0 && u < TN && w < TN) touch(w * TN + u); } };
+    const { M, TILE, TN } = E, near = i => spot(i);
     if (T.orders) spread(pace); const next = T.orders ? Order.mark(g) : Street.mark(g); if (next !== marks) { if (marks) for (let i = 0; i < next.length; i++) if (next[i] !== marks[i]) near(i); marks = next; }
     for (const v of g.s.villages) { const k = plain(v) ? v.level > 6 ? 2 : 1 : 0; if ((squares.get(v.id) || 0) !== k) { squares.set(v.id, k); near(v.cell); } }
   }
@@ -292,12 +343,12 @@ var Look = (() => {
     const first = stained !== g, live = new Set(); if (first) { stains.clear(); stained = g; }
     for (const v of g.s.villages) {
       live.add(v.id); const want = Order.stainOf(v), o = stains.get(v.id), turn = Math.round((v.turn || 0) / 4), [x, y] = Order.mid(g, v).map(q => q * E.CELL);
-      if (!o) { stains.set(v.id, { r: first ? want : 6, d: first ? want : 6, x, y, turn, v }); wash(x, y, want); continue; }
-      o.v = v; if (o.x !== x || o.y !== y) { wash(o.x, o.y, o.d); o.x = x; o.y = y; o.d = -9; } o.r += Math.max(-1.2 * pace, Math.min(1.2 * pace, want - o.r)); if (Math.abs(o.r - o.d) >= 3 || o.r === want && o.d !== want || o.turn !== turn) { o.d = o.r; o.turn = turn; wash(x, y, o.r + 4); }
+      if (!o) { stains.set(v.id, { r: first ? want : 6, d: first ? want : 6, x, y, turn, v, town: v.level > 2 }); wash(x, y, want); continue; }
+      o.v = v; if (o.x !== x || o.y !== y) { wash(o.x, o.y, o.d); o.x = x; o.y = y; o.d = -9; } o.r += Math.max(-1.2 * pace, Math.min(1.2 * pace, want - o.r)); if (Math.abs(o.r - o.d) >= 3 || o.r === want && Math.abs(o.d - want) >= 1 || o.turn !== turn || o.town !== v.level > 2) { o.d = o.r; o.turn = turn; o.town = v.level > 2; wash(x, y, o.r + 4); }
     }
     for (const [k, o] of stains) if (!live.has(k)) { stains.delete(k); wash(o.x, o.y, o.d); }
   }
-  const FACET = 34, wash = (x, y, r) => { const P = E.TPX; r += FACET * 1.5; for (let v = Math.max(0, Math.floor((y - r) / P)); v <= Math.min(E.TN - 1, (y + r) / P); v++) for (let u = Math.max(0, Math.floor((x - r) / P)); u <= Math.min(E.TN - 1, (x + r) / P); u++) touch(v * E.TN + u); };
+  const FACET = 34, wash = (x, y, r) => { r += FACET * 1.5; const C = E.CELL; spoil(Math.floor((x - r) / C), Math.floor((y - r) / C), Math.ceil((x + r) / C), Math.ceil((y + r) / C)); };
   // 三角の小片。step は1辺、角は少しずつずらす
   function* shards(x0, y0, w, step) {
     const H = Order.rnd, at = (i, j) => { const h = i * 977 + j; return [(i + .5 * (j & 1) + (H(h, 91) - .5) * .5) * step, (j + (H(h, 92) - .5) * .5) * step * .88]; };
@@ -306,13 +357,13 @@ var Look = (() => {
   const tri = (c, [a, b, d]) => { c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.closePath(); };
   // その点の染まりの強さ(0〜1)と、いちばん強く染めている村
   let around = [];
-  const nearby = (x0, y0) => { if (stained !== g) spread(); const P = E.TPX, e = FACET * 1.5; return [...stains.values()].filter(o => o.x + o.r > x0 - e && o.x - o.r < x0 + P + e && o.y + o.r > y0 - e && o.y - o.r < y0 + P + e); };
-  function soak(x, y) { let best = 0, own = null; for (const o of around) { const k = 1 - Math.hypot(x - o.x, y - o.y) / o.r; if (k > best) { best = k; own = o; } } const t = Math.min(1, best / .5); return { k: t * (2 - t), best, own }; }
+  const nearby = (x0, y0) => { if (stained !== g) spread(); const P = E.TPX, e = FACET * 1.5; return [...stains.values()].filter(o => o.x + o.d > x0 - e && o.x - o.d < x0 + P + e && o.y + o.d > y0 - e && o.y - o.d < y0 + P + e); };
+  function soak(x, y) { let best = 0, own = null; for (const o of around) { const k = 1 - Math.hypot(x - o.x, y - o.y) / o.d; if (k > best) { best = k; own = o; } } const t = Math.min(1, best / .5); return { k: t * (2 - t), best, own }; }
   // 三角1枚の色。もとの大地の三角と同じ形のまま、秩序の色を1つ選ぶ
   function tint_(px, py, h) {
     const H = Order.rnd, { best, own } = soak(px, py); if (!own) return null;
-    const v = own.v, k = v.was && H(h, 82) * 100 >= (v.turn || 0) ? v.was.o : v.order, hub = v.hub, L = Order.LIST[k]; if (k === Order.VOID && hub && Math.max(Math.abs(px - hub[0]), Math.abs(py - hub[1])) < (hub[2] ? 11 : Order.RULE.hole * E.CELL - 2)) return null;
-    const core = v.level > 2 && best > .46 + H(h, 83) * .22, l = core ? L.core : L.field; return [l[H(h, 84) * l.length | 0], core];
+    const v = own.v, k = v.was && H(h, 82) * 100 >= own.turn * 4 ? v.was.o : v.order, hub = v.hub, L = Order.LIST[k]; if (k === Order.VOID && hub && Math.max(Math.abs(px - hub[0]), Math.abs(py - hub[1])) < (hub[2] ? 11 : Order.RULE.hole * E.CELL - 2)) return null;
+    const core = own.town && best > .46 + H(h, 83) * .22, l = core ? L.core : L.field; return [l[H(h, 84) * l.length | 0], core];
   }
   const rgb_ = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16)), blend = (a, b, k) => { const p = rgb_(a), q = rgb_(b); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
   // 三角の3つの角の強さを、1枚のグラデーションでつなぐ。1枚ごとの濃さを主にして、三角の形が読めるようにする
@@ -321,14 +372,9 @@ var Look = (() => {
     if (hi <= .01) return false; if (G < 1e-9 || hi - lo < .02) { c.fillStyle = rgba((p + q + r) / 3); return true; }
     const l = c.createLinearGradient(a[0] + gx * (lo - p) / G, a[1] + gy * (lo - p) / G, a[0] + gx * (hi - p) / G, a[1] + gy * (hi - p) / G); l.addColorStop(0, rgba(lo)); l.addColorStop(1, rgba(hi)); c.fillStyle = l; return true;
   }
-  let pool = null;
-  function stain(c, x0, y0, s) {
+  function stain(c, x0, y0, s, R) {
     const { M, CELL, TPX } = E, terr = g.s.terr, cellAt = (x, y) => x < 0 || y < 0 || x >= M * CELL || y >= M * CELL ? 8 : terr[(y / CELL | 0) * M + (x / CELL | 0)], H = Order.rnd, light_ = new Map(), lit = (x, y) => { const N = g.map.N, k = N / E.SIZE, i = Math.max(0, Math.min(N - 1, y * k | 0)) * N + Math.max(0, Math.min(N - 1, x * k | 0)); return light[i]; };
-    const all = [], mid_ = t => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3]; for (const t of shards(x0, y0, TPX, FACET)) all.push(t);
-    if (around.length) {                                // 湖は、染まった岸に近いところだけ水の色になる
-      let lake = false; for (let y = y0 / CELL; !lake && y < (y0 + TPX) / CELL; y++) for (let x = x0 / CELL; x < (x0 + TPX) / CELL; x++) if (terr[y * M + x] === 8) { lake = true; break; }
-      if (lake) { const n = TPX / 4 + 2; pool ||= canvas(n); const d = pool.getContext('2d'); d.globalCompositeOperation = 'source-over'; paintBase(pool, x0 - 4, y0 - 4, n, n, 4, T.wet); const m = canvas(n), e = m.getContext('2d'), w = 13, I = e.createImageData(w, w); for (let j = 0; j < w; j++) for (let i = 0; i < w; i++) I.data[(j * w + i) * 4 + 3] = 255 * soak(x0 - 4 + (i + .5) * n * 4 / w, y0 - 4 + (j + .5) * n * 4 / w).k; const q = canvas(w); q.getContext('2d').putImageData(I, 0, 0); e.imageSmoothingQuality = 'high'; e.drawImage(q, 0, 0, n, n); d.globalCompositeOperation = 'destination-in'; d.drawImage(m, 0, 0); c.drawImage(pool, x0 - 4, y0 - 4, n * 4, n * 4); }
-    }
+    const all = [], mid_ = t => [(t[0][0] + t[1][0] + t[2][0]) / 3, (t[0][1] + t[1][1] + t[2][1]) / 3]; const A = R.map(v => v * CELL); for (const t of shards(x0, y0, TPX, FACET)) { const xs = [t[0][0], t[1][0], t[2][0]], ys = [t[0][1], t[1][1], t[2][1]]; if (Math.max(...xs) > A[0] - 2 && Math.min(...xs) < A[2] + 2 && Math.max(...ys) > A[1] - 2 && Math.min(...ys) < A[3] + 2) all.push(t); }
     for (const t of all) { const [px, py] = mid_(t); if (cellAt(px, py) === 8) continue; const l = (lit(px, py) * 2 + t.reduce((a, p) => a + (p.length ? lit(p[0], p[1]) : 0), 0)) / 5 + (H(t[3], 71) - .5) * .16, q = Math.max(-8, Math.min(5, Math.round((l - .72) * 9))); light_.has(q) ? light_.get(q).push(t) : light_.set(q, [t]); }
     light_.forEach((l, q) => { c.beginPath(); for (const t of l) tri(c, t); c.fillStyle = q > 0 ? `rgba(255,255,255,${q * .13})` : `rgba(116,117,122,${.02 - q * .068})`; c.fill(); if (s >= .5) { c.strokeStyle = 'rgba(128,129,132,.17)'; c.lineWidth = .7; c.stroke(); } });
     if (!around.length) return; const cores = [];
@@ -345,10 +391,10 @@ var Look = (() => {
     else if (f === 'blob') { const n = 7, p = Array.from({ length: n }, (_, k) => { const t = k / n * 2 * Math.PI, q = .84 + H(o.h + k, 95) * .2; return [Math.cos(t) * w / 2 * q, Math.sin(t) * d / 2 * q]; }); for (let k = 0; k < n; k++) { const a = p[k], b = p[(k + 1) % n], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (!k) { const z = p[n - 1]; c.moveTo((a[0] + z[0]) / 2, (a[1] + z[1]) / 2); } c.quadraticCurveTo(a[0], a[1], m[0], m[1]); } c.closePath(); }
     else c.rect(-w / 2, -d / 2, w, d);
   }
-  function patches(c, x0, y0, s) {
+  function patches(c, x0, y0, s, R) {
     const P = E.TPX, H = Order.rnd, tile = n => { paving ||= makePaving(); const p = c.createPattern(paving.pics[n], 'repeat'); p.setTransform(new DOMMatrix().scale(1 / 8)); return p; };
     for (const o of Order.ground(g)) {
-      const r = Math.hypot(o.w, o.d) / 2 + 2; if (o.x + r < x0 || o.x - r > x0 + P || o.y + r < y0 || o.y - r > y0 + P) continue; const L = Order.LIST[o.o], hue = (k, l) => l[H(o.h, k) * l.length | 0]; c.save(); c.translate(o.x, o.y); c.rotate(o.a); shape(c, o);
+      const r = Math.hypot(o.w, o.d) / 2 + 2; if (o.x + r < R[0] * E.CELL || o.x - r > R[2] * E.CELL || o.y + r < R[1] * E.CELL || o.y - r > R[3] * E.CELL) continue; const L = Order.LIST[o.o], hue = (k, l) => l[H(o.h, k) * l.length | 0]; c.save(); c.translate(o.x, o.y); c.rotate(o.a); shape(c, o);
       if (o.k === 'root') { const go = (w, col) => { c.beginPath(); o.p.forEach((q, i) => { if (!i) c.moveTo(q[0], q[1]); else if (i === o.p.length - 1) c.lineTo(q[0], q[1]); else { const e = o.p[i + 1]; c.quadraticCurveTo(q[0], q[1], (q[0] + e[0]) / 2, (q[1] + e[1]) / 2); } }); c.lineWidth = w; c.strokeStyle = col; c.stroke(); }; c.lineCap = c.lineJoin = 'round'; const wd = o.lv < 6 ? .5 : o.lv < 8 ? .72 : 1; if (o.lv > 7) go(9.6, '#f1eedb'); go(8.4 * wd, o.lv > 7 ? '#cfcab0' : '#d9d4ba'); go(4 * wd, '#f4efdc'); }   // RHIZOMA の太い根: 緑の帯を通る道
       else if (o.k === 'street') { const col = o.high ? '#dcd8d0' : blend(PLAZA[o.o], L.core[0], .30); c.fillStyle = c.strokeStyle = col; c.lineWidth = .8; c.fill(); c.stroke(); }
       else if (o.k === 'yard') {                        // 街区の中: 石畳か、育つと緑の中庭
@@ -370,26 +416,26 @@ var Look = (() => {
   function leafOf(i) { const { M, CELL } = E, dry = '#f8f9f9', { k, own } = soak((i % M + .5) * CELL, ((i / M | 0) + .5) * CELL), q = Math.round(k * 3) / 3; if (!own || !q) return dry; const l = Order.LIST[own.v.order].tree; return blend(dry, l[Order.rnd(i, 85) * l.length | 0], q); }
   // 岩山の色: 支配している国の秩序の色に染まる。村の近くほど濃く、領地の山は村から離れていても薄く色が付く。白い土地では元の絵のまま
   function rockOf(i) { const { M, CELL } = E, { k, own } = soak((i % M + .5) * CELL, ((i / M | 0) + .5) * CELL), held = E.who?.[i] ?? -1, near = own && k >= .04, q = Math.min(1, Math.ceil(Math.max(near ? k : 0, held >= 0 ? .5 : 0) * 4) / 4); if (!q) return -1; const o = Order.LIST[near ? own.v.order : g.s.nations[held].order]; return '=' + blend('#ffffff', blend(o.field[Order.rnd(i, 86) * o.field.length | 0], o.color, .42), q); }
-  function compose(c, t, s) { const past = spent; spent = -1e9; laid = true; try { layers(c, t, s); } finally { spent = past; laid = false; } }   // 区画の絵は残るので、塗り残さない
-  function layers(c, t, s) {
+  function compose(c, t, s, R) { const past = spent; spent = -1e9; laid = true; try { layers(c, t, s, R); } finally { spent = past; laid = false; } }   // 区画の絵は残るので、塗り残さない
+  function layers(c, t, s, R = whole(t)) {
     const { M, CELL, TILE, TN, TPX, hash, Sim } = E, S = g.s, terr = S.terr, who = E.who, X = E.X, Y = E.Y, tx = t % TN * TILE, ty = ((t / TN) | 0) * TILE, x0 = tx * CELL, y0 = ty * CELL, fine = s >= 1;
-    const list = []; for (let y = Math.max(0, ty - 1); y < Math.min(M, ty + TILE + 1); y++) for (let x = Math.max(0, tx - 1); x < Math.min(M, tx + TILE + 1); x++) list.push(y * M + x);
+    const list = []; for (let y = Math.max(0, R[1] - 2); y < Math.min(M, R[3] + 2); y++) for (let x = Math.max(0, R[0] - 2); x < Math.min(M, R[2] + 2); x++) list.push(y * M + x);
     if (fine) { const p = c.createPattern(grain[s < 2 ? 1 : 0], 'repeat'), q = s < 2 ? .5 : .25; c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = T.grain; c.scale(q, q); c.fillStyle = p; c.fillRect(x0 / q, y0 / q, TPX / q, TPX / q); c.restore(); }
-    if (T.orders) { around = nearby(x0, y0); stain(c, x0, y0, s); } rivers(c, x0, y0, s);
+    if (T.orders) { around = nearby(x0, y0); stain(c, x0, y0, s, R); } rivers(c, x0, y0, s);
     if (who) {
       if (!T.orders) for (const i of list) if (who[i] >= 0 && terr[i] < 2) farm(c, i, s);
       c.lineCap = 'round'; if (!T.orders) for (const i of list) if (who[i] >= 0) {   // 白い大地では、領地は色だけで示し、境の線は引かない
         const x = i % M, y = (i / M) | 0; c.beginPath(); for (const [a, b, x1, y1, x2, y2] of [[1, 0, 15, 1, 15, 15], [-1, 0, 1, 1, 1, 15], [0, 1, 1, 15, 15, 15], [0, -1, 1, 1, 15, 1]]) { const u = x + a, v = y + b; if (u >= 0 && v >= 0 && u < M && v < M && who[v * M + u] === who[i]) continue; c.moveTo(x * CELL + x1, y * CELL + y1); c.lineTo(x * CELL + x2, y * CELL + y2); }
         if (!T.orders) { c.globalAlpha = T.border * .35; c.strokeStyle = '#000'; c.lineWidth = 3.4; c.stroke(); } c.globalAlpha = T.border; c.strokeStyle = S.nations[who[i]].color; c.lineWidth = T.orders ? .9 : 2; c.stroke(); c.globalAlpha = 1;
       }
-      if (T.orders && lane && g.road) patches(c, x0, y0, s);
+      if (T.orders && lane && g.road) patches(c, x0, y0, s, R);
       roads(c, list, s);
       for (const i of list) if (S.bridge[i]) { const wet = [[1, 0, 0], [1, 1, 3], [0, 1, 2], [1, -1, 1]].map(([a, b, k]) => [k, (terr[i + b * M + a] >= 6) + (terr[i - b * M - a] >= 6)]).sort((a, b) => b[1] - a[1])[0][0]; put(c, 'br' + (wet + 2) % 4, X(i), Y(i), s); }
     }
-    const built = T.orders && lane && g.road ? Order.mark(g) : null, row = streets(tx - 4, ty - 3, tx + TILE + 1, ty + TILE + 4).filter(o => fine || !o.small); let at = 0; shades(c, row, x0, y0, s);
+    const built = T.orders && lane && g.road ? Order.mark(g) : null, row = streets(R[0] - 4, R[1] - 3, R[2] + 1, R[3] + 4).filter(o => fine || !o.small); let at = 0; shades(c, row, x0, y0, s);
     // 立っている物は、奥から順に描く
-    for (let y = Math.max(0, ty - 2); y < Math.min(M, ty + TILE + 3); y++) {
-      for (let x = Math.max(0, tx - 3); x < Math.min(M, tx + TILE + 2); x++) {
+    for (let y = Math.max(0, R[1] - 2); y < Math.min(M, R[3] + 3); y++) {
+      for (let x = Math.max(0, R[0] - 3); x < Math.min(M, R[2] + 2); x++) {
         const i = y * M + x, k = terr[i], a = x * CELL, b = y * CELL, h = n => hash(i, n), rock = T.orders && (k === 3 || k === 4) ? rockOf(i) : -1;
         if (T.orders && k < 3) { if (built?.[i] || g.road[i]) { } else if (k === 2) { const n = leafOf(i); put(c, 'wood' + (h(11) * 6 | 0), a + 4 + h(12) * 8, b + 7 + h(13) * 6, s, .72 + h(14) * .2, n); if (h(15) < .4) put(c, 'tree' + (h(16) * 4 | 0), a + h(17) * 16, b + 10 + h(18) * 5, s, .8, n); } else if (h(3) < (k ? .07 : .018)) put(c, 'tree' + (h(11) * 4 | 0), a + h(12) * 16, b + 4 + h(13) * 12, s, .65 + h(14) * .3, leafOf(i)); }
         else if (k === 2) { if (s < .5) put(c, 'wood' + (h(11) * 6 | 0), a + 8, b + 11, s, 1.05); else { put(c, 'wood' + (h(11) * 6 | 0), a + 4 + h(12) * 5, b + 5 + h(13) * 2, s, .78 + h(14) * .16); if (!T.lone) put(c, 'wood' + (h(15) * 6 | 0), a + 7 + h(16) * 6, b + 12 + h(17) * 3, s, .78 + h(18) * .16); } }
@@ -411,7 +457,7 @@ var Look = (() => {
   function rivers(c, x0, y0, s) {
     const { N, rivers } = g.map, { SIZE, TN, TPX, M, CELL, hash } = E, k = N / SIZE, p = v => (v + .5) / k;
     if (!bucket) { const next = new Map(rivers.map(r => [r[1] * N + r[0], r])); bucket = Array.from({ length: TN * TN }, () => []); for (const r of rivers) bucket[Math.min(TN - 1, (p(r[1]) / TPX) | 0) * TN + Math.min(TN - 1, (p(r[0]) / TPX) | 0)].push([...r, next.get(r[3] * N + r[2])]); }
-    if (T.orders) { const l = Order.rivers(g).filter(r => Math.min(r.a[0], r.b[0]) < x0 + TPX + 30 && Math.max(r.a[0], r.b[0]) > x0 - 30 && Math.min(r.a[1], r.b[1]) < y0 + TPX + 30 && Math.max(r.a[1], r.b[1]) > y0 - 30), h = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; c.lineCap = c.lineJoin = 'round'; for (const r of l) r.wet = Math.round(soak(...r.b).k * 6) / 6; for (const [z, [col, add]] of [...T.river, [T.glint, -99]].entries()) { for (const r of l) { c.strokeStyle = r.wet && T.stream[z] ? blend(col, T.stream[z][0], r.wet) : col; c.lineWidth = add < -9 ? r.w * .12 : r.w + add; const p = h(r.a, r.b), q = r.next && h(r.b, r.next.b); c.beginPath(); c.moveTo(...(r.head ? r.a : p)); if (r.head) c.lineTo(...p); if (q) c.quadraticCurveTo(...r.b, ...q); else c.lineTo(...r.b); c.stroke(); } } return; }
+    if (T.orders) { const l = Order.rivers(g).filter(r => Math.min(r.a[0], r.b[0]) < x0 + TPX + 30 && Math.max(r.a[0], r.b[0]) > x0 - 30 && Math.min(r.a[1], r.b[1]) < y0 + TPX + 30 && Math.max(r.a[1], r.b[1]) > y0 - 30), h = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; c.lineCap = c.lineJoin = 'round'; for (const [z, [col, add]] of [...T.river, [T.glint, -99]].entries()) { for (const r of l) { c.strokeStyle = col; c.lineWidth = add < -9 ? r.w * .12 : r.w + add; const p = h(r.a, r.b), q = r.next && h(r.b, r.next.b); c.beginPath(); c.moveTo(...(r.head ? r.a : p)); if (r.head) c.lineTo(...p); if (q) c.quadraticCurveTo(...r.b, ...q); else c.lineTo(...r.b); c.stroke(); } } return; }
     const near = [], u0 = x0 / TPX, v0 = y0 / TPX; for (let v = Math.max(0, v0 - 1); v <= Math.min(TN - 1, v0 + 1); v++) for (let u = Math.max(0, u0 - 1); u <= Math.min(TN - 1, u0 + 1); u++) near.push(...bucket[v * TN + u]);
     const run = (col, add, k = 1, dx = 0) => { c.strokeStyle = col; for (const [x, y, u, v, f, n] of near) { c.lineWidth = Math.max(.4, (Math.min(11, 2.6 + 2.5 * Math.log2(f + .3)) + add) * k); c.beginPath(); c.moveTo((p(x) + p(u)) / 2 + dx, (p(y) + p(v)) / 2); if (n) c.quadraticCurveTo(p(u) + dx, p(v), (p(u) + p(n[2])) / 2 + dx, (p(v) + p(n[3])) / 2); else c.lineTo(p(u) + dx, p(v)); c.stroke(); } };
     c.lineCap = c.lineJoin = 'round'; if (near.length) { run(T.river[0][0], T.river[0][1]); run(T.river[1][0], 0); if (s >= 1) run(T.glint, 0, .16, .9); }
@@ -537,7 +583,7 @@ var Look = (() => {
   function village(c, v, need) {
     const lv = v.level, full = v.pop / v.cap, r = v.keep ? 1.2 + v.keep * .55 : lv < 3 ? .8 : 1.1 + lv * .07;
     if (T.glowPower && need > .4 && v.pop > 1) { glowPic ||= (() => { const o = canvas(64), x = o.getContext('2d'), q = x.createRadialGradient(32, 32, 0, 32, 32, 32), k = T.glow.join(); q.addColorStop(0, `rgba(${k},1)`); q.addColorStop(.45, `rgba(${k},.36)`); q.addColorStop(1, `rgba(${k},0)`); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return o; })(); const m = c.getTransform(); lamps.push(m.e, m.f, r * E.CELL * 1.5, c.globalAlpha * T.glowPower * (.35 + lv * .055)); }
-    const dense = lv > 4 && !v.keep; if ((urban.get(v.id) || false) !== dense) { urban.set(v.id, dense); const { M, TILE, TN } = E, x = v.cell % M, y = (v.cell / M) | 0; for (const a of [-1, 2]) for (const b of [-1, 2]) { const u = Math.floor((x + a) / TILE), w = Math.floor((y + b) / TILE); if (u >= 0 && w >= 0 && u < TN && w < TN) touch(w * TN + u); } }
+    const dense = lv > 4 && !v.keep; if (!T.orders && (urban.get(v.id) || false) !== dense) { urban.set(v.id, dense); const { M, TILE, TN } = E, x = v.cell % M, y = (v.cell / M) | 0; for (const a of [-1, 2]) for (const b of [-1, 2]) { const u = Math.floor((x + a) / TILE), w = Math.floor((y + b) / TILE); if (u >= 0 && w >= 0 && u < TN && w < TN) touch(w * TN + u); } }
     if (T.orders) { if (v.keep) put(c, (v.keep === 3 ? 'k' : 'q') + (lv > 8 ? 2 : lv > 4 ? 1 : 0), 0, 0, need, 1, Order.LIST[v.order ?? g.s.nations[v.n || 0].order].roof[0]); return; }   // 家は区画の絵に入れてある
     if (plain(v)) return;   // 広場は区画の絵に入れてある
     const pair = joined(v); if (pair) return put(c, pair, 0, 0, need, 1, v.n);
@@ -553,6 +599,6 @@ var Look = (() => {
   const crown = v => !T || !v ? undefined : v.keep === 3 ? 56 : v.keep ? 46 : 31;   // 王冠を出す高さ
 
   return { monument, MARKS, 
-    part: put, ease, run, get SEA() { return SEA && (T?.sea || SEA); }, THEMES, bends, trace, along, crown, use, reset, touch, fresh, ground, village, barrack, man, turn, bind(e) { E = e; }, get on() { return !!T; }, get id() { return id; }, get theme() { return T; }, get tilt() { return tilt(); }, get busy() { return todo.size; }, get towns() { return !!town; }, get stat() { return { chunks: chunks.size, mb: Math.round(bytes / 1e6), cache: cache.size }; },
+    part: put, ease, run, get SEA() { return SEA && (T?.sea || SEA); }, THEMES, bends, trace, along, crown, use, reset, touch, spot, spoil, fresh, next, drop, swap, warm, again: () => reset(g), remote, idle, get news() { return news; }, receive, watch, ready: () => paved, ground, village, barrack, man, turn, bind(e) { E = e; }, get on() { return !!T; }, get id() { return id; }, get theme() { return T; }, get tilt() { return tilt(); }, get busy() { return todo.size; }, get towns() { return !!town; }, get stat() { return { chunks: chunks.size, mb: Math.round(bytes / 1e6), cache: cache.size }; },
   };
 })();
