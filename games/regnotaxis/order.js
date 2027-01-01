@@ -549,6 +549,8 @@ if (k === 's' && v.level < 5) k = 'h'; if (o === ORBIS && k === 'h' && v.level >
     if (job) { const t = now(); let e; do e = job.it.next(); while (!e.done && now() - t < 4); if (e.done) { pack(g, job.sign, e.value); job = null; due = now() + 1200; } return memo; }
     if (memo.day === g.s.day && memo.version === g.version || now() < due) return memo; memo.day = g.s.day; memo.version = g.version; due = now() + 1200; const sign = signOf(g); if (sign !== memo.sign) job = { sign, it: layout(g) }; return memo;
   }
+  // 裏の側: 変わっていれば、いちどに並べ直す
+  function tidy(g) { if (memo.g !== g) { if (!memo.g) return fresh(g, true); memo.g = g; memo.day = -1; } if (memo.day === g.s.day && memo.version === g.version) return; memo.day = g.s.day; memo.version = g.version; due = 1e15; const sign = signOf(g); if (sign === memo.sign) return; const it = layout(g); let e; while (!(e = it.next()).done); pack(g, sign, e.value); }
   const at = (g, X0, Y0, X1, Y1) => { const m = fresh(g), l = [], x0 = X0 * CELL, x1 = (X1 + 1) * CELL; for (let y = Math.max(0, Y0); y <= Math.min(m.rows.length - 1, Y1); y++) for (const o of m.rows[y]) if (o.x >= x0 && o.x < x1) l.push(o); return l; };
 
   /* ---------- 見た目: 大地の染まり方 ---------- */
@@ -571,6 +573,6 @@ if (k === 's' && v.level < 5) k = 'h'; if (o === ORBIS && k === 'h' && v.level >
     if (role) { c.translate(0, -R - 1.6); c.scale(.42, .42); c.fillStyle = '#fffefb'; c.lineWidth = 1.7; c.fill(glyphs.c[role]); c.stroke(glyphs.c[role]); } c.restore();
   }
   const svg = (o, size = 22) => `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><path d="${GLYPH[o][0]}" fill="none" stroke="currentColor" stroke-width="4.5"/><path d="${GLYPH[o][1]}" fill="currentColor"/></svg>`;
-  return { POWER, power, capAt, lined, fort, round, badge, svg, rivers, LIST, RULE, CENTRUM, ORBIS, LINEA, GRID, LUMEN, RHIZOMA, VOID, deal, dress, of, plan, hubOf, adopt, seize, stepTurn, restore, grid, hole, at, FLOORS, TOP, HIGH, ripe, lushOf, tall, gap: l => gap(l), ground: g => fresh(g).ground, lane: g => fresh(g).lane, trunks: g => fresh(g).trunks || [], royals, ROYAL, mark: g => fresh(g).mark, settle: g => fresh(g, true), stainOf, mid, rnd };
+  return { POWER, power, capAt, lined, fort, round, badge, svg, rivers, LIST, RULE, CENTRUM, ORBIS, LINEA, GRID, LUMEN, RHIZOMA, VOID, deal, dress, of, plan, hubOf, adopt, seize, stepTurn, restore, grid, hole, at, FLOORS, TOP, HIGH, ripe, lushOf, tall, gap: l => gap(l), ground: g => fresh(g).ground, lane: g => fresh(g).lane, trunks: g => fresh(g).trunks || [], royals, ROYAL, mark: g => fresh(g).mark, tidy, settle: g => fresh(g, true), stainOf, mid, rnd };
 })();
 if (typeof module !== 'undefined') module.exports = Order;

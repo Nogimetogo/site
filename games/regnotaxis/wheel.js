@@ -3,7 +3,7 @@ const Wheel = (() => {
   let E, W = null, G = null, aim = null, lift = null, say = null, sayT = 0, bump = 0, last = { x: 0, y: 0 }, was = 0;   // W: 開いている輪  aim: 行き先を選んでいる命令  lift: 持ち上げている城  G: いま触れている指
   const $ = i => document.getElementById(i), R = 150, C = 54, MID = 104; let K = 1, low = false;
   const S = () => E.g.s, me = () => S().nations[0], M = () => E.M, col = c => c % E.M, row = c => (c / E.M) | 0, now_ = () => performance.now();
-  const EX = { tax: 'M12 3a9 9 0 100 18 9 9 0 000-18zM8 7l4 5 4-5M12 12v6M9 13h6M9 16h6', star: 'M12 3l2.700 5.800 6.300.8-4.600 4.400 1.200 6.300L12 17.200 6.400 20.300l1.200-6.300L3 9.600l6.300-.8z' };
+  const EX = { fete: 'M4 5c5 3.500 11 3.500 16 0M6.500 6.300l1.500 5 2.200-4M13.800 7.300l2.200 4 1.500-5M12 13v3M7 15l1.500 2M17 15l-1.500 2M12 19v2M8 20h8', fair: 'M4 17c0 2 3.500 3.500 8 3.500s8-1.500 8-3.500-3.500-3.500-8-3.500S4 15 4 17zM12 17V8M12 8c-1-3-4-3-5 0M12 8c1-3 4-3 5 0M12 5V3', tax: 'M12 3a9 9 0 100 18 9 9 0 000-18zM8 7l4 5 4-5M12 12v6M9 13h6M9 16h6', star: 'M12 3l2.700 5.800 6.300.8-4.600 4.400 1.200 6.300L12 17.200 6.400 20.300l1.200-6.300L3 9.600l6.300-.8z' };
   const RI = { 王: 'court', 王子: 'star', 王族: 'court' }, ORD = { 王: 0, 王子: 1, 王族: 2 }, NAME = r => E.Sim.royalName(r), ri = b => RI[who(b).replace(/\d+$/, '')] || 'army';
 
   /* ---------- 座標と、触れたもの ---------- */
@@ -26,9 +26,10 @@ const Wheel = (() => {
   // fn は、できなかった理由の文か、なし(できた)を返す。inv があれば取り消しに使い、なければ命令の前の記録まで戻す
   function act(label, fn, inv) {
     const keep = inv ? null : JSON.stringify(S()), day = S().day, e = (Far.touch(), fn()); if (typeof e === 'string') { tell(e); E.refresh(); return false; }
-    tell(typeof label === 'function' ? label() : label, inv ? () => { Far.touch(); inv(); tell('取り消しました'); } : () => { const late = S().day > day; E.rewind(JSON.parse(keep)); tell(late ? `取り消しました。${day}日に戻りました` : '取り消しました'); }); E.refresh(); return true;
+    tell(typeof label === 'function' ? label() : label, inv ? () => { Far.touch(); inv(); tell('取り消しました'); } : () => { E.replay(JSON.parse(keep), S().day); tell('取り消しました'); }, 0, !!inv); E.refresh(); return true;
   }
-  function tell(t, undo, ms) { say = t ? { t, undo } : null; clearTimeout(sayT); if (t) sayT = setTimeout(() => { say = null; hint(); }, ms || (undo ? 6500 : 3800)); hint(); }
+  const LATE = 60;   // 命令を取り消せる日数
+  function tell(t, undo, ms, any) { say = t ? { t, undo, any, day: E?.g ? S().day : 0 } : null; clearTimeout(sayT); if (t) sayT = setTimeout(() => { say = null; hint(); }, ms || (undo ? 6500 : 3800)); hint(); }
 
   /* ---------- 軍: 王、王子、王族 ---------- */
   const seats = () => E.Sim.bases(E.g, 0).filter(b => !b.ref.no), camps = () => E.Sim.bases(E.g, 0).filter(b => b.ref.no), who = b => b.ref.no ? '兵舎' + b.ref.no : b.seat ? b.seat[0] : '王', menOf = id => E.Sim.armies(E.g, 0).reduce((a, u) => a + ((u.base || 0) === id ? u.men : 0), 0), baseFor = r => seats().find(b => b.id === (r.role === '王' ? 0 : r.id)) || seats()[0], armyName = b => who(b) + (b.ref.no ? '' : 'の軍');
@@ -47,7 +48,7 @@ const Wheel = (() => {
   /* ---------- 作るもの ---------- */
   const line = (kind, a, b) => {
     if (kind === 'way') { const p = E.Sim.wayEnd(E.g, 0, a), q = E.Sim.wayEnd(E.g, 0, b), bad = '道の端には、急斜面と川と海、ほかの国の土地は選べません'; if (p < 0 || q < 0) return tell(bad); const w = E.Sim.planWay(E.g, 0, p, q); if (w.why) return tell(w.why); return act(`道の工事に向かいます。費用は${w.cost}、着工から約${w.days}日です`, () => E.Sim.buildWay(E.g, 0, p, q) || undefined); }
-    const l = E.fenceLine(a, b); if (!l.length) return tell('ここには作れません。空いた土地か、できている柵を通るように選んでください'); const c = E.Sim.fenceCost(E.g, l); return act(() => `近くの兵士が${E.g.teams}組、${l.length}マスの柵作りに向かいます。費用は${c}です${E.g.missed ? `。${E.g.missed}マスは手が足りません` : ''}`, () => E.Sim.fenceCrew(E.g, 0, l) || undefined);
+    const l = E.fenceLine(a, b); if (!l.length) return tell('ここには作れません。柵は、ほかの国の領地のほかの、空いた土地に作れます'); const c = E.Sim.fenceCost(E.g, l); return act(() => `近くの兵士が${E.g.teams}組、${l.length}マスの柵作りに向かいます。費用は${c}です${E.g.missed ? `。${E.g.missed}マスは手が足りません` : ''}`, () => E.Sim.fenceCrew(E.g, 0, l) || undefined);
   };
   const road = t => ({ ic: 'way', t: '道を作る', c: E.cost(E.Sim.WAY[Terrain.PLAIN].cost) + 'から', d: '行き先まで結ぶ。山も越え、川には橋が架かる', off: E.Sim.wayEnd(E.g, 0, cellOf(t)) < 0 && 'ここは道の端にできない', kind: 'way', pull: b => line('way', cellOf(t), cellOf(b)) });
   const mult = k => Order.power(E.g, 0, k);   // 秩序ごとの費用の倍率
@@ -55,13 +56,15 @@ const Wheel = (() => {
   // 費用のかかる命令。お金だけが足りなければ、予約になる
   const pay = (label, o) => act(() => E.g.booked ? `お金が足りないので予約しました。お金があと${Math.ceil(E.g.booked - me().gold)}たまると始まります` : label(), () => E.Sim.order(E.g, o) || undefined);
   const booked = f => (S().orders || []).find(f), unbook = o => o ? { ic: 'halt', t: '予約をやめる', c: E.Sim.orderFee(E.g, o), d: `「${E.Sim.orderName(E.g, o)}」は、${o.late !== undefined ? '始められるのを待っている' : `お金があと${Math.max(0, Math.ceil(E.Sim.orderFee(E.g, o) - me().gold))}で始まる`}`, go: () => act(`「${E.Sim.orderName(E.g, o)}」の予約をやめました`, () => E.Sim.unorder(E.g, o)) } : null;
-  const bookedAt = c => booked(o => o.k === 'seat' ? E.Sim.orderGoal(E.g, o) === c : E.Sim.dist(o.cell, c) <= 2);
+  const bookedAt = c => booked(o => o.k === 'seat' || o.k === 'fair' ? E.Sim.orderGoal(E.g, o) === c : E.Sim.dist(o.cell, c) <= 2);
   const call = t => ({ ic: 'army', t: '部隊を作成', c: E.cost((E.Sim.ownCamp(E.g, cellOf(t)) ? E.Sim.RULE.joinCost : E.Sim.RULE.troopCost) * mult('troop')), off: !E.Sim.ownCamp(E.g, cellOf(t)) && !E.Sim.inCourt(E.g, 0, cellOf(t)) && '王たちの影響範囲の外', d: '1つの部隊がここへ来て、兵舎を1つ建てる', go: () => pay(() => E.g.called.old ? `${E.g.called.men}人の部隊が、兵舎${E.g.called.old.no}に加わります` : `${E.g.called.men}人の部隊が向かいます。着くと兵舎が建ちます`, { k: 'troop', cell: cellOf(t) }) });
   // 新しく生まれて、まだ城を持たない王族。予約のない人が先
   const fresh = () => { const l = kings().filter(homeless); return l.find(r => !booked(o => (o.k === 'seat' || o.k === 'found') && o.id === r.id)) || l[0]; };
   const found = (r, c) => pay(() => `${NAME(r)}が出発しました。費用は${E.g.seated?.fee || 0}。着くと城が建ちます`, { k: 'found', id: r.id, cell: c });
   const raise = t => { const r = fresh(); return r ? { ic: 'court', t: '城を構える', c: E.Sim.seatCost(E.g, r, cellOf(t)), d: `${NAME(r)}が来て城を建てる。遠いほど高い`, off: t.o?.keep ? 'ここにはもう城がある' : '', go: () => t.k === 'village' ? settle(r, t.o) : found(r, cellOf(t)) } : null; };
-  const makes = t => [call(t), unbook(bookedAt(cellOf(t))), road(t), null, raise(t), null, fence(t), null];
+  const makes = t => [call(t), unbook(bookedAt(cellOf(t))), road(t), t.k === 'village' ? plaza(t.o) : null, raise(t), null, fence(t), null];
+  const plaza = v => ({ ic: 'fair', t: '広場', c: v.fair ? 'あり' : E.Sim.fairFee(E.g), off: E.Sim.fairSite(E.g, v), d: `まわり${E.Sim.RULE.fairFar}マスの村の幸福が${E.Sim.RULE.fair}上がる`, go: () => pay(() => `広場ができました。${E.g.shared}か所の村の幸福が上がります`, { k: 'fair', id: v.id }) });
+  const fete = () => unbook(booked(o => o.k === 'fete')) || (w => ({ ic: 'fete', t: '祭り', c: w ? `あと${w}日` : E.Sim.feteFee(me()), off: !S().day ? '日が進みはじめてから開ける' : w && `次の祭りまで、あと${w}日`, d: '国じゅうの幸福がすぐ上がり、だんだん戻る', go: () => pay(() => '祭りを開きました。国じゅうの幸福が上がります', { k: 'fete' }) }))(E.Sim.feteWait(E.g, me()));
   const SEALED = true;   // 封印: 「村を作る」「発展」「一帯発展」「城下を発展」。false にすると輪に戻る
   // 発展: l の村を、お金の続くかぎり育てる
   const ripe = ok => { const hub = E.Sim.seatsOf(E.g, 0), l = S().villages.filter(v => !v.n && ok(v) && E.Sim.canGrow(E.g, v)).sort((a, b) => E.Sim.seatFar(E.g, a, hub) - E.Sim.seatFar(E.g, b, hub)); return { all: l, l, cost: 0 }; };
@@ -110,7 +113,7 @@ const Wheel = (() => {
       return [{ ic: 'plot', t: '村を作る', c: E.cost(E.Sim.RULE.villageCost * mult('village')), off: E.Sim.plotSite(E.g, 0, c) || '', d: '近い村の住民がここへ来て村を作る', go: () => act(() => { const k = E.Sim.trek(E.g, 0, c); return k >= .95 ? '住民が村を作りに向かいます' : k >= .3 ? `村を作りに向かいます。遠いので住民の約${Math.round((1 - k) * 100)}%が倒れます` : '遠すぎるので、近くに村か道ができてから向かいます'; }, () => { me().plots = [...l, c]; E.Sim.stepPlots(E.g, me()); }) }, road(t), fence(t), call(t)];
     },
     flag: t => [nation[t.f]()],
-    nation: () => [nation.tax(), nation.draft(), nation.dev(), null, null, null, null, null],
+    nation: () => [nation.tax(), nation.draft(), nation.dev(), null, fete(), null, null, null],
     time: () => { const p = E.playing, k = E.pace(); return [{ ic: p ? 'pause' : 'play', t: p ? '止める' : S().day ? '進める' : '始める', d: '日数を止める、進める', go: () => { p ? E.halt() : E.start(); } }, { ic: 's3', t: '速く', c: E.paces[k], stay: 1, off: k >= E.paces.length - 1 && 'これがいちばん速い', d: '1段階速くする', go: () => E.gear(k + 1) }, null, auto()[0], { ic: 'gear', t: '設定', d: '見た目、新しい地図、ステージ、遊び方', go: () => E.setup(true) }, auto()[2], null, { ic: 's1', t: '遅く', c: E.paces[k], stay: 1, off: k < 2 && 'これがいちばん遅い', d: '1段階遅くする', go: () => E.gear(k - 1) }]; },
   };
   const auto = () => { const n = me(); return [flip('自動開拓', 'clear', !n.idle, on => E.Sim.digging(E.g, 0, on), '王たちの近くの森と沼を平地に変える'), null, flip('自動修復', 'repair', n.repair !== false, on => { n.repair = on ? undefined : false; if (!on) for (const u of E.Sim.armies(E.g, 0)) if (u.job?.mend) { u.job = null; u.work = 0; u.path = []; } }, '壊された柵を兵士が直す')]; };
@@ -121,7 +124,7 @@ const Wheel = (() => {
   const says = {
     village: t => `住民 ${Math.round(t.o.pop)}/${Math.round(t.o.cap)}人　幸福 ${Math.round(t.o.happy)}　往来 ${Math.floor(E.Sim.flowOf(t.o) * 100)}${t.o.linked === false ? '　道が切れている' : ''}`, piece: t => { const b = baseFor(t.o); return `兵士 ${Math.round(menOf(b?.id || 0))}人　引くと城ごと動く`; },
     camp: t => `${Math.round(E.Sim.campMen(E.g, t.o))}人が駐留　${t.o.lv || 1}段階${t.o.ate?.length ? `　村を${t.o.ate.length}つ取り込み` : ''}`, foe: t => `守り およそ${Math.round(E.Sim.needFor(E.g, t.o))}人　攻める軍を選ぶ`, unit: t => `${Math.round(t.o.men)}人${t.o.rout ? '(敗走中)' : ''}　迎え撃つ軍を選ぶ`,
-    worker: t => t.o.wait ? '費用がたまるのを待っている' : t.o.path.length ? '工事の場所へ向かっている' : '工事をしている', flag: () => '国全体の割合を決める', nation: () => '国全体の割合を決める', time: () => `${S().day}日　${E.playing ? E.paces[E.pace()] : '止まっている'}`,
+    worker: t => t.o.wait ? '費用がたまるのを待っている' : t.o.path.length ? '工事の場所へ向かっている' : '工事をしている', flag: () => '国全体の割合を決める', nation: () => { const m = E.Sim.moods(E.g); return `幸福は今${Math.round(m.now)}、${Math.round(m.want)}へ向かう`; }, time: () => `${S().day}日　${E.playing ? E.paces[E.pace()] : '止まっている'}`,
     ground: t => t.cell < 0 ? '' : ({ 0: '王たちの近くなら、住民が村を作る', [Terrain.FOREST]: '兵士が遅くなる', [Terrain.CLIFF]: '道を通すと越えられる', [Terrain.RIVER]: '道を通すと橋が架かる', [Terrain.SEA]: '渡れない' })[S().terr[t.cell]] ?? '命令を選ぶ',
   };
   const menu = t => MENU[t.k]?.(t) || [], alive = t => !t.o || (t.k === 'piece' ? t.o.alive : (t.o.no ? S().barracks : t.o.kind ? S().units : S().villages).includes(t.o));
@@ -135,7 +138,8 @@ const Wheel = (() => {
     if (!i) return { x, y, main: v.keep > 0, big, small: !v.keep, raise: v.keep ? 1 : .35 + (v.raise || 0) / 160, w: big ? 62 : 44, h: big ? 60 : 46, v }; const d = i > 2 ? [0, -36, 36][i % 3] : (big ? 47 : 34) * (i === 1 ? -1 : 1), e = i > 2 ? (big ? 48 : 34) + 26 * (i / 3 - 1 | 0) : big ? 17 : 10;   /* 4人目からは手前に並ぶ */ return { x: x + d, y: y + e, small: 1, w: 34, h: 40, v };
   }
   const pieceAt = r => { const q = seatOf(r); return q ? { x: q.x, y: q.y - 8 } : at(home()); };
-  function pieceHit(px, py) { const p = toW(px, py), z = E.cam.z, c = E.cellAt(px, py), on = c >= 0 && E.Sim.villageAt(E.g, c), sat = on && kings().some(r => r.at === 'village' && r.ref === on.id); if (on && !sat) return null; let b = null, bd = 1e9; for (const r of kings()) { const q = seatOf(r); if (!q) continue; const w = Math.max(q.w / 2, 19 / z), dx = Math.abs(p.x - q.x), up = q.y + Math.max(14, 14 / z) - p.y; if (dx > w || up < 0 || up > Math.max(q.h + 24, 46 / z)) continue; const d = dx + (q.big ? 14 : 0); if (d < bd) { bd = d; b = r; } } return b; }
+  function markHit(px, py) { if (E.cam.z > .54) return null; let b = null, bd = 17; for (const r of kings()) { const c = r.at === 'village' && crownAt(r); if (!c) continue; const s = toS({ x: c[0], y: c[1] }), d = Math.hypot(px - s.x, py - s.y + 11); if (d < bd) { bd = d; b = r; } } return b; }   // 地図を引いたときは、大きく見せている印そのものに触れられる
+  function pieceHit(px, py) { const mk = markHit(px, py); if (mk) return mk; const p = toW(px, py), z = E.cam.z, c = E.cellAt(px, py), on = c >= 0 && E.Sim.villageAt(E.g, c), sat = on && kings().some(r => r.at === 'village' && r.ref === on.id); if (on && !sat) return null; let b = null, bd = 1e9; for (const r of kings()) { const q = seatOf(r); if (!q) continue; const w = Math.max(q.w / 2, 19 / z), dx = Math.abs(p.x - (spread(r) ?? q.x)), up = q.y + Math.max(14, 14 / z) - p.y; if (dx > w || up < 0 || up > Math.max(q.h + 24, 46 / z)) continue; const d = dx + (q.big ? 14 : 0); if (d < bd) { bd = d; b = r; } } return b; }
   function under() { if (!lift?.on) return null; let b = null, bd = Math.max(26, 34 / E.cam.z); for (const v of S().villages) if (!v.n) { const d = d2(at(v), lift) - (v.keep === 3 ? 20 : 0); if (d < bd) { bd = d; b = v; } } return b; }
   function grab(r) { const q = seatOf(r); if (!q) return; lift = { r, x: q.x, y: q.y, on: false }; navigator.vibrate?.(14); hint(); }
   function carry(p) { const w = toW(p.x, p.y); lift.x = w.x; lift.y = w.y; lift.on = true; }
@@ -160,7 +164,8 @@ const Wheel = (() => {
   const dust = (c, o, big) => { if (o.dust > .5) return; const k = big ? 78 : 46; c.save(); c.globalAlpha = 1 - o.dust * 2; c.strokeStyle = '#fff'; c.lineWidth = 7 * (1 - o.dust * 2); c.beginPath(); c.ellipse(o.x, o.y + 6, k * (.5 + o.dust * 1.5), k * (.2 + o.dust * .7), 0, 0, 7); c.stroke(); c.restore(); };
   const moving = v => { const r = kings().find(r => r.at === 'village' && r.ref === v.id); return r && PO.get(r.id)?.solo ? r : null; };   // この城は持ち上がっている
   // 冠を出す場所
-  function crownAt(r) { const q = seatOf(r), o = PO.get(r.id); if (!q) return null; if (q.ride && lift?.r !== r) return [q.x, q.y - 16]; return [o?.x ?? q.x, (o?.y ?? q.y) - (o?.h || 0) * 34 - E.crown(q.big ? 3 : 2) * (q.main ? 1 : .74) * (1 + (o?.h || 0) * .12)]; }
+  function spread(r) { const k = 1.3 / E.cam.z; if (k <= 2.4 || r.at !== 'village' || lift?.r === r) return null; const l = kings().filter(o => o.at === 'village' && o.ref === r.ref), v = E.Sim.village(E.g, r.ref); return l.length > 1 && v ? E.VX(v) + (l.indexOf(r) - (l.length - 1) / 2) * 24 * k : null; }   // 地図を引いたとき、同じ城にいる王たちの印が重ならないよう横に並べる
+  function crownAt(r) { const q = seatOf(r), o = PO.get(r.id), sx = q && spread(r); if (!q) return null; if (sx !== null) return [sx, E.VY(q.v) - E.crown(E.Sim.village(E.g, r.ref).keep === 3 ? 3 : 2)]; if (q.ride && lift?.r !== r) return [q.x, q.y - 16]; return [o?.x ?? q.x, (o?.y ?? q.y) - (o?.h || 0) * 34 - E.crown(q.big ? 3 : 2) * (q.main ? 1 : .74) * (1 + (o?.h || 0) * .12)]; }
 
   /* ---------- 旗: 王の城の城壁の四隅 ---------- */
   const FL = [['tax', -1, -1, '#ffc933', 'tax'], ['draft', 1, -1, '#ff8466', 'army'], ['dev', -1, 1, '#5bdc9d', 'clear']];
@@ -279,6 +284,7 @@ const Wheel = (() => {
     const box = $('hint'), [b, s, u] = box.children, show = (k, t, l, f) => { box.hidden = false; if (b.textContent !== k) b.textContent = k; if (s.textContent !== t) s.textContent = t; u.hidden = !l; if (l && u.textContent !== l) u.textContent = l; u.onclick = f || null; };
     if (!E.g) return; if (lift) return show('', NAME(lift.r) + (homeless(lift.r) ? 'の城を、構えたい場所まで運びます' : 'の城を、置きたい村まで運びます') + (homeless(lift.r) ? '。遠いほど費用が上がります' : E.Sim.seatCost(E.g, lift.r) ? `。費用は${E.Sim.seatCost(E.g, lift.r)}` : ''), G?.piece ? '' : '戻す', cancel); if (aim) return show('→', aim.item ? `${aim.item.t}: 行き先を選んでください` : '相手の上で離してください', aim.drag ? '' : 'やめる', cancel);
     if (Tutor.on && W) return show('', Tutor.ring(W.items.filter(Boolean)), '');
+    if (say?.undo && !say.any && S().day - say.day > LATE) say.undo = null;   // 日が進みすぎた命令は、取り消せない
     if (say) return show('', say.t, say.undo ? '取り消す' : '', () => { const f = say?.undo; say = null; if (W) shut(); f?.(); E.refresh(); });
     if (E.founding) return E.founding.pick >= 0 ? show('', '点線の中に町が広がります。別の所に触れて選び直せます', '決定', () => E.settle()) : show('', '王を置く場所を選んでください', 'おまかせ', () => E.pick(E.founding.seat));
     if (Tutor.on) { box.hidden = true; return; }
@@ -321,5 +327,5 @@ const Wheel = (() => {
   }
   function hud(k) { if (aim) unaim(); if (lift) drop(); if (W) back(); if (k === 'day') return open({ k: 'time' }); open({ k: 'nation' }); if (k !== 'joy') choose({ gold: 0, men: 1, pop: 2 }[k]); }
   function reset() { if (W) shut(); if (aim) unaim(); if (lift) drop(); PO.clear(); plans.clear(); say = null; hint(); }
-  return { bind, tell, hint, hud, reset, cancel, pieces, moving, crownAt, mark, tick, camp, campGround, get busy() { return !!(W || aim || lift); }, get lift() { return !!lift; }, get zone() { if (lift) { const v = under(); const c = v ? v.cell : lift.on && homeless(lift.r) ? lotAt() : -1; return c >= 0 ? { id: lift.r.id, cell: c } : true; } const t = W?.t || aim?.t; return !!t && (aim ? aim.item?.kind === 'camp' : ['piece', 'ground', 'village', 'camp'].includes(t.k)); }, get army() { return W?.t.k === 'piece' ? baseFor(W.t.o) : W?.t.k === 'camp' && !W.t.o.build ? E.Sim.baseOf(E.g, 0, W.t.o.id) : null; }, get at() { return W; }, get aim() { return aim; }, toS, hit, corners, seatOf, kings };
+  return { __act: act, bind, tell, hint, hud, reset, cancel, pieces, moving, crownAt, mark, tick, camp, campGround, get busy() { return !!(W || aim || lift); }, get lift() { return !!lift; }, get zone() { if (lift) { const v = under(); const c = v ? v.cell : lift.on && homeless(lift.r) ? lotAt() : -1; return c >= 0 ? { id: lift.r.id, cell: c } : true; } const t = W?.t || aim?.t; return !!t && (aim ? aim.item?.kind === 'camp' : ['piece', 'ground', 'village', 'camp'].includes(t.k)); }, get army() { return W?.t.k === 'piece' ? baseFor(W.t.o) : W?.t.k === 'camp' && !W.t.o.build ? E.Sim.baseOf(E.g, 0, W.t.o.id) : null; }, get at() { return W; }, get aim() { return aim; }, toS, hit, corners, seatOf, kings };
 })();
